@@ -1,11 +1,30 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { CastProps } from "../types.ts";
+import { preloadCardArt } from "./art.ts";
 import { draftFieldsFromRecord, castTarot } from "./cast.ts";
-import { TarotCardBack } from "./Figures.tsx";
+import { TarotCardBack, TarotCardFace } from "./Figures.tsx";
+import { presentTarot, type TarotDetail } from "./present.ts";
+import { cardById } from "./catalog.ts";
 import { loadSettings, saveSettings } from "./settings.ts";
-import { POSITION_SCHEMES, SPREADS, type PositionSchemeId, type SpreadId } from "./spreads.ts";
+import {
+  resolveScheme,
+  POSITION_SCHEMES,
+  SPREADS,
+  type PositionSchemeId,
+  type SpreadId,
+} from "./spreads.ts";
 
-export function TarotCast({ question, onComplete }: CastProps) {
+function reducedMotion(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function isDetail(value: unknown): value is TarotDetail {
+  if (!value || typeof value !== "object") return false;
+  const detail = value as Partial<TarotDetail>;
+  return detail.version === 1 && Array.isArray(detail.cards) && detail.cards.length > 0;
+}
+
+export function TarotCast({ question, record, onComplete }: CastProps) {
   const initial = loadSettings();
   const [spread, setSpread] = useState<SpreadId>(initial.spread);
   const [positions, setPositions] = useState<PositionSchemeId>(
@@ -13,7 +32,20 @@ export function TarotCast({ question, onComplete }: CastProps) {
   );
   const [reversals, setReversals] = useState(initial.reversals);
   const [error, setError] = useState("");
-  const [working, setWorking] = useState(false);
+  const [motion, setMotion] = useState<{ castAt: string; open: number; shuffling: boolean } | null>(
+    null,
+  );
+  const timers = useRef<number[]>([]);
+
+  const view =
+    record && isDetail(record.detail)
+      ? presentTarot({
+          question: record.question,
+          castAt: new Date(record.castAt),
+          detail: record.detail,
+        })
+      : null;
+  const live = motion && record?.castAt === motion.castAt ? motion : null;
 
   function persist(next: { spread: SpreadId; positions: PositionSchemeId; reversals: boolean }) {
     saveSettings({
@@ -45,22 +77,44 @@ export function TarotCast({ question, onComplete }: CastProps) {
       return;
     }
     setError("");
-    setWorking(true);
     try {
-      const record = castTarot({
+      const next = castTarot({
         question: text,
         spread,
         positions: spread === "three" ? positions : "single",
         reversals,
       });
-      onComplete(draftFieldsFromRecord(record));
+      onComplete(draftFieldsFromRecord(next));
+      for (const timer of timers.current) window.clearTimeout(timer);
+      timers.current = [];
+      if (reducedMotion()) {
+        setMotion(null);
+        return;
+      }
+      const castAt = next.castAt;
+      const cards = next.detail.cards;
+      setMotion({ castAt, open: 0, shuffling: true });
+      void Promise.all(cards.map((card) => preloadCardArt(card.cardId))).then(() => {
+        setMotion((current) =>
+          current?.castAt === castAt ? { ...current, shuffling: false } : current,
+        );
+        cards.forEach((_, index) => {
+          timers.current.push(
+            window.setTimeout(() => {
+              setMotion((current) =>
+                current?.castAt === castAt ? { ...current, open: index + 1 } : current,
+              );
+            }, index * 420),
+          );
+        });
+      });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
-    } finally {
-      setWorking(false);
     }
   }
 
+  const idleScheme = resolveScheme(spread, spread === "three" ? positions : "single");
+  const shownSpread = view?.spread ?? spread;
   const threeSchemes = POSITION_SCHEMES.filter((item) => item.spread === "three");
 
   return (
@@ -128,19 +182,44 @@ export function TarotCast({ question, onComplete }: CastProps) {
         </p>
       ) : null}
 
-      <div className="deck" aria-hidden="true">
-        <TarotCardBack />
-        <TarotCardBack />
-        <TarotCardBack />
+      <div
+        id="tarot-desk"
+        className={`tarot-spread is-${shownSpread}${live?.shuffling ? " is-shuffling" : ""}`}
+        aria-live="polite"
+      >
+        {view
+          ? view.cards.map((placed, index) => (
+              <TarotCardFace
+                key={`${record?.id ?? "draw"}-${placed.positionId}`}
+                card={cardById(placed.cardId)}
+                upright={placed.upright}
+                positionLabel={placed.positionLabel}
+                revealed={index < (live ? live.open : view.cards.length)}
+              />
+            ))
+          : idleScheme.positions.map((position) => (
+              <figure key={position.id} className="tarot-card">
+                <div className="tarot-flip">
+                  <div className="tarot-flip-inner">
+                    <div className="tarot-flip-face tarot-flip-back">
+                      <TarotCardBack />
+                    </div>
+                  </div>
+                </div>
+                <p className="tarot-orient">未翻开</p>
+                <figcaption className="tarot-pos">{position.label}</figcaption>
+              </figure>
+            ))}
       </div>
+
       <div className="actions">
-        <button type="button" className="btn btn-primary" onClick={draw} disabled={working}>
-          {working ? "抽牌中" : "抽牌"}
+        <button type="button" className="btn btn-primary" onClick={draw}>
+          抽牌
         </button>
       </div>
       <p className="fine">
-        牌组在布上。抽出之后按位置逐张翻开。使用标准 Rider-Waite-Smith
-        七十八张牌，洗牌后不放回抽取。引擎只交出抽出的牌和当读的文本，不断语。
+        牌组在这一处。抽出之后按位置逐张翻开。使用标准 Rider-Waite-Smith
+        七十八张牌，洗牌后不放回抽取。
       </p>
     </div>
   );

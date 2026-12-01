@@ -6,17 +6,15 @@ import {
   type TarotRecord,
 } from "./systems/tarot/cast.ts";
 import { parsePositions, parseSpread } from "./systems/tarot/spreads.ts";
-import { CONVENTIONS, type ConventionId } from "./systems/zhouyi/present.ts";
 import {
   castZhouyi,
-  parseLineValues,
   parseNumberPair,
   type ZhouyiMethod,
   type ZhouyiRecord,
 } from "./systems/zhouyi/cast.ts";
 
 export const USAGE = `Arcane Engine — 起卦或抽牌，打印一份结构化记录。
-引擎不写命辞、预言或编造的文本。
+plainText 开头请 agent 按记录里的原文帮助解释。
 
 Usage:
   npx arcane-engine cast --question "<text>" [options]
@@ -29,13 +27,11 @@ Options:
   -h, --help                显示此说明
 
 周易（--system zhouyi）:
-  --method <name>           coins（默认，三钱法）| numbers | manual
-  --manual <v1,v2,v3,v4,v5,v6>
-                            六个爻值，由初爻到上爻。
-                            6 老阴, 7 少阳, 8 少阴, 9 老阳。
-                            也可写成六个分开的数字。
-  --numbers <A,B>           数字起卦 / 梅花两数的两个正整数。
-  --convention <id>         emblem-back（默认）或 character-back
+  --method <name>           coins（默认，三钱法）| numbers（两数）
+  --numbers <A,B>           两个正整数，由问者给出。
+                            第一个定上卦，第二个定下卦。
+
+三钱的字面计 2、光背计 3，一次摇完六爻。
 
 塔罗（--system tarot）:
   --spread <name>           three（默认，三张）或 single（单张）
@@ -44,8 +40,8 @@ Options:
   --reversals <on|off>      是否允许逆位（默认 on）
   --no-reversals            与 --reversals off 相同
 
-默认输出 JSON，形状与可视化界面保存的记录相同：这次起卦或抽牌、
-当读的文本，以及 plainText。引擎不生成解释。
+默认输出 JSON，形状与可视化界面保存的记录相同。
+--format text 打印 plainText，与界面上的「复制结果」相同。
 详见 AGENTS.md、.agents/skills/arcane-engine/SKILL.md，
 以及各体系 skill。
 `;
@@ -71,23 +67,16 @@ export type ParsedCli =
       kind: "cast";
       question?: string;
       method?: ZhouyiMethod;
-      manual?: string;
       numbers?: string;
       format: "json" | "text";
       system: string;
-      conventionId: ConventionId;
-      conventionProvided: boolean;
       spread?: SpreadId;
       positions?: PositionSchemeId;
       reversals?: boolean;
     };
 
-function isConventionId(value: string): value is ConventionId {
-  return CONVENTIONS.some((item) => item.id === value);
-}
-
 function isMethod(value: string): value is ZhouyiMethod {
-  return value === "coins" || value === "numbers" || value === "manual";
+  return value === "coins" || value === "numbers";
 }
 
 function looksLikeLauncher(arg: string): boolean {
@@ -140,12 +129,9 @@ export function parseArgv(argv: string[]): ParsedCli {
   let command: string | undefined;
   let question: string | undefined;
   let method: ZhouyiMethod | undefined;
-  let manual: string | undefined;
   let numbers: string | undefined;
   let format: "json" | "text" = "json";
   let system = "zhouyi";
-  let conventionId: ConventionId = "emblem-back";
-  let conventionProvided = false;
   let spread: SpreadId | undefined;
   let positions: PositionSchemeId | undefined;
   let reversals: boolean | undefined;
@@ -175,18 +161,24 @@ export function parseArgv(argv: string[]): ParsedCli {
         if (!isMethod(value)) {
           return {
             kind: "error",
-            message: `--method 只能是 coins、numbers 或 manual，收到 ${value}`,
+            message: `--method 只能是 coins 或 numbers，收到 ${value}`,
           };
         }
         method = value;
         i = taken.next;
         continue;
       }
-      if (arg === "--manual" || arg.startsWith("--manual=")) {
-        const taken = takeTokens(args, i, "--manual", 6);
-        manual = taken.values.join(",");
-        i = taken.next;
-        continue;
+      if (
+        arg === "--manual" ||
+        arg.startsWith("--manual=") ||
+        arg === "--convention" ||
+        arg.startsWith("--convention=")
+      ) {
+        return {
+          kind: "error",
+          message:
+            "三钱的字面计 2、光背计 3，一次摇完六爻。两数用 --numbers。已不再使用 --manual 或 --convention。",
+        };
       }
       if (arg === "--numbers" || arg.startsWith("--numbers=")) {
         const taken = takeTokens(args, i, "--numbers", 2);
@@ -207,20 +199,6 @@ export function parseArgv(argv: string[]): ParsedCli {
       if (arg === "--system" || arg.startsWith("--system=")) {
         const taken = takeTokens(args, i, "--system", 1);
         system = taken.values.join(" ");
-        i = taken.next;
-        continue;
-      }
-      if (arg === "--convention" || arg.startsWith("--convention=")) {
-        const taken = takeTokens(args, i, "--convention", 1);
-        const value = taken.values.join(" ");
-        if (!isConventionId(value)) {
-          return {
-            kind: "error",
-            message: `--convention 只能是 emblem-back 或 character-back，收到 ${value}`,
-          };
-        }
-        conventionId = value;
-        conventionProvided = true;
         i = taken.next;
         continue;
       }
@@ -269,7 +247,6 @@ export function parseArgv(argv: string[]): ParsedCli {
   if (
     command === undefined &&
     question === undefined &&
-    manual === undefined &&
     numbers === undefined &&
     method === undefined &&
     spread === undefined &&
@@ -283,12 +260,9 @@ export function parseArgv(argv: string[]): ParsedCli {
     kind: "cast",
     question,
     method,
-    manual,
     numbers,
     format,
     system,
-    conventionId,
-    conventionProvided,
     spread,
     positions,
     reversals,
@@ -303,8 +277,8 @@ function validateCast(parsed: Extract<ParsedCli, { kind: "cast" }>): string | un
     return `未知体系：${parsed.system}。可用：zhouyi、tarot。`;
   }
   if (parsed.system === "tarot") {
-    if (parsed.method || parsed.manual || parsed.numbers || parsed.conventionProvided) {
-      return "塔罗不使用 --method、--manual、--numbers 或 --convention。";
+    if (parsed.method || parsed.numbers) {
+      return "塔罗不使用 --method 或 --numbers。";
     }
     return undefined;
   }
@@ -313,35 +287,21 @@ function validateCast(parsed: Extract<ParsedCli, { kind: "cast" }>): string | un
   }
   const method = inferredMethod(parsed);
   if (!method) {
-    return "无法判断起卦方法。请使用 --method coins、--method numbers 或 --method manual。";
-  }
-  if (method === "manual" && !parsed.manual) {
-    return "手工录入需要 --manual 六个爻值，例如 --manual 7,8,9,6,7,8。";
+    return "无法判断起卦方法。请使用 --method coins 或 --method numbers。";
   }
   if (method === "numbers" && !parsed.numbers) {
     return "数字起卦需要 --numbers 两个正整数，例如 --numbers 8,4。";
   }
-  if (method === "coins" && parsed.manual) {
-    return "三钱法不使用 --manual。若要按爻值录入，请加上 --method manual。";
-  }
   if (method === "coins" && parsed.numbers) {
     return "三钱法不使用 --numbers。若要用两数起卦，请加上 --method numbers。";
-  }
-  if (method === "manual" && parsed.numbers) {
-    return "手工录入不使用 --numbers。";
-  }
-  if (method === "numbers" && parsed.manual) {
-    return "数字起卦不使用 --manual。";
   }
   return undefined;
 }
 
 function inferredMethod(parsed: Extract<ParsedCli, { kind: "cast" }>): ZhouyiMethod | undefined {
   if (parsed.method) return parsed.method;
-  if (parsed.manual && !parsed.numbers) return "manual";
-  if (parsed.numbers && !parsed.manual) return "numbers";
-  if (!parsed.manual && !parsed.numbers) return "coins";
-  return undefined;
+  if (parsed.numbers) return "numbers";
+  return "coins";
 }
 
 export type CastRecord = ZhouyiRecord | TarotRecord;
@@ -359,8 +319,6 @@ export function executeCast(parsed: Extract<ParsedCli, { kind: "cast" }>): CastR
   return castZhouyi({
     question: parsed.question ?? "",
     method,
-    conventionId: parsed.conventionId,
-    values: parsed.manual ? parseLineValues(parsed.manual) : undefined,
     numbers: parsed.numbers ? parseNumberPair(parsed.numbers) : undefined,
   });
 }

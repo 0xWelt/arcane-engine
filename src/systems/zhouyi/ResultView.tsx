@@ -102,7 +102,7 @@ export function ZhouyiResult({ record }: ResultProps) {
         </ol>
         <p className="fine">
           动爻：{moving.length ? moving.map((row) => row.position).join("、") : "无"}
-          。老阳 □ 变为阴，老阴 × 变为阳。列表自上爻读到初爻，卦画初爻在下。
+          。动爻在之卦里改画。列表自上爻读到初爻，卦画初爻在下。
         </p>
       </section>
 
@@ -129,14 +129,14 @@ export function ZhouyiResult({ record }: ResultProps) {
               用 · {view.body.yongPlace}
               {view.body.yong.name} · {view.body.yong.nature} · {view.body.yong.element}
             </p>
-            <p className="fine">体用只供对照，不另作生克推演。</p>
+            <p className="fine">体用标出卦与五行，供对照。</p>
           </div>
         ) : null}
       </section>
 
       <section className="support">
         <h3 className="section-label">参照</h3>
-        <p className="fine">这些是卦辞、彖、大象和小象，用来对照。它们不替换上面的当读。</p>
+        <p className="fine">这些是卦辞、彖、大象和小象，可与上面的当读对照。</p>
         {view.support.map((block) => (
           <div key={block.label}>
             <h4>{block.label}</h4>

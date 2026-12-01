@@ -23,6 +23,7 @@ export interface StoredReading extends ReadingDraft {
 
 export interface CastProps {
   question: string;
+  record: StoredReading | null;
   onComplete: (draft: ReadingDraft) => void;
 }
 

@@ -40,7 +40,8 @@ describe("记录格式", () => {
     expect(record.plainText).toContain("原文（Waite, 1910）");
     expect(record.plainText).toContain("简述：");
     expect(record.plainText).toContain("The Pictorial Key to the Tarot");
-    expect(record.plainText).toContain("不是必然的预言");
+    expect(record.plainText.startsWith("请根据下面这份记录帮助解释")).toBe(true);
+    expect(record.plainText).not.toContain("不是必然的预言");
     expect(JSON.parse(JSON.stringify(record))).toEqual(record);
 
     const view = presentTarot({ question: record.question, castAt, detail: record.detail });
@@ -83,7 +84,7 @@ describe("记录格式", () => {
           { cardId: "major-2", upright: true },
         ],
       }),
-    ).toThrow(/重复/);
+    ).toThrow(/只出现一次/);
 
     const record = castTarot({
       question: "问下一步",

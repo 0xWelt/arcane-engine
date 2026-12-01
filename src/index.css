@@ -10,7 +10,7 @@
 /*
   Each stage has its own light palette and its own dark palette.
   Background colors here match the anti-flash rules in index.html:
-  foyer #e6dfd2 / #0c1018, zhouyi #f3ecdf / #14110e, tarot #efe4d2 / #071512.
+  foyer #e6dfd2 / #0c1018, zhouyi #f3ecdf / #17140f, tarot #efe4d2 / #071512.
   A new system needs a [data-stage="<id>"] block in both places.
 */
 
@@ -156,28 +156,28 @@ html[data-stage="tarot"] {
 
   html[data-stage="zhouyi"]:not([data-theme="light"]) {
     color-scheme: dark;
-    --bg: #14110e;
-    --bg-elev: #231c17;
-    --ink: #f3e6d4;
-    --ink-soft: #cbb9a4;
-    --line: #3d322a;
-    --accent: #e15d52;
-    --accent-ink: #1a0e0c;
-    --accent-soft: rgba(225, 93, 82, 0.16);
-    --surface: #2c241e;
-    --danger: #ff8d7a;
-    --wash: rgba(243, 230, 212, 0.05);
+    --bg: #17140f;
+    --bg-elev: #241e18;
+    --ink: #f4ecdf;
+    --ink-soft: #c9bba8;
+    --line: #3c342c;
+    --accent: #c6a36a;
+    --accent-ink: #1c140c;
+    --accent-soft: rgba(198, 163, 106, 0.18);
+    --surface: #2b241c;
+    --danger: #d7a394;
+    --wash: rgba(244, 236, 223, 0.06);
     --shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
-    --slip: #231c17;
-    --slip-ink: #f3e6d4;
-    --slip-soft: #cbb9a4;
-    --slip-line: #3d322a;
-    --slip-surface: #2c241e;
-    --slip-accent: #e15d52;
-    --slip-accent-ink: #1a0e0c;
-    --slip-accent-soft: rgba(225, 93, 82, 0.16);
-    --slip-danger: #ff8d7a;
-    --bg-image: radial-gradient(circle at 50% -12%, rgba(226, 170, 110, 0.16), transparent 30rem);
+    --slip: #241e18;
+    --slip-ink: #f4ecdf;
+    --slip-soft: #c9bba8;
+    --slip-line: #3c342c;
+    --slip-surface: #2b241c;
+    --slip-accent: #c6a36a;
+    --slip-accent-ink: #1c140c;
+    --slip-accent-soft: rgba(198, 163, 106, 0.18);
+    --slip-danger: #d7a394;
+    --bg-image: radial-gradient(circle at 50% -12%, rgba(198, 163, 106, 0.14), transparent 30rem);
   }
 
   html[data-stage="tarot"]:not([data-theme="light"]) {
@@ -243,28 +243,28 @@ html[data-theme="dark"] {
 
 html[data-theme="dark"][data-stage="zhouyi"] {
   color-scheme: dark;
-  --bg: #14110e;
-  --bg-elev: #231c17;
-  --ink: #f3e6d4;
-  --ink-soft: #cbb9a4;
-  --line: #3d322a;
-  --accent: #e15d52;
-  --accent-ink: #1a0e0c;
-  --accent-soft: rgba(225, 93, 82, 0.16);
-  --surface: #2c241e;
-  --danger: #ff8d7a;
-  --wash: rgba(243, 230, 212, 0.05);
+  --bg: #17140f;
+  --bg-elev: #241e18;
+  --ink: #f4ecdf;
+  --ink-soft: #c9bba8;
+  --line: #3c342c;
+  --accent: #c6a36a;
+  --accent-ink: #1c140c;
+  --accent-soft: rgba(198, 163, 106, 0.18);
+  --surface: #2b241c;
+  --danger: #d7a394;
+  --wash: rgba(244, 236, 223, 0.06);
   --shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
-  --slip: #231c17;
-  --slip-ink: #f3e6d4;
-  --slip-soft: #cbb9a4;
-  --slip-line: #3d322a;
-  --slip-surface: #2c241e;
-  --slip-accent: #e15d52;
-  --slip-accent-ink: #1a0e0c;
-  --slip-accent-soft: rgba(225, 93, 82, 0.16);
-  --slip-danger: #ff8d7a;
-  --bg-image: radial-gradient(circle at 50% -12%, rgba(226, 170, 110, 0.16), transparent 30rem);
+  --slip: #241e18;
+  --slip-ink: #f4ecdf;
+  --slip-soft: #c9bba8;
+  --slip-line: #3c342c;
+  --slip-surface: #2b241c;
+  --slip-accent: #c6a36a;
+  --slip-accent-ink: #1c140c;
+  --slip-accent-soft: rgba(198, 163, 106, 0.18);
+  --slip-danger: #d7a394;
+  --bg-image: radial-gradient(circle at 50% -12%, rgba(198, 163, 106, 0.14), transparent 30rem);
 }
 
 html[data-theme="dark"][data-stage="tarot"] {
@@ -300,13 +300,6 @@ html[data-theme="dark"][data-stage="tarot"] {
   --bg-image: radial-gradient(circle at 50% -20%, rgba(20, 70, 58, 0.45), transparent 28rem);
 }
 
-html,
-body {
-  transition:
-    background-color 180ms ease,
-    color 180ms ease;
-}
-
 body {
   margin: 0;
   min-height: 100vh;
@@ -338,23 +331,33 @@ textarea {
 
 .topbar {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 0.75rem 1.15rem;
-  padding: 0.8rem 0;
-  background: var(--bg);
+  gap: 0.75rem 1rem;
+  height: 3.25rem;
+  min-height: 3.25rem;
+  max-height: 3.25rem;
+  box-sizing: border-box;
+  padding: 0;
+  background: transparent;
   border-bottom: 1px solid var(--line);
+  font-family: "Noto Sans SC", sans-serif;
+  font-size: 0.95rem;
+  line-height: 1;
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: 0.55rem;
+  min-width: 0;
   color: inherit;
   text-decoration: none;
-  font-family: var(--font-display);
-  font-size: 1.02rem;
-  letter-spacing: 0.01em;
+  font-family: inherit;
+  font-size: 0.95rem;
+  line-height: 1;
+  letter-spacing: 0;
+  white-space: nowrap;
 }
 
 .brand img {
@@ -365,6 +368,7 @@ textarea {
 
 .rooms {
   display: flex;
+  flex-wrap: nowrap;
   gap: 0.95rem;
 }
 
@@ -373,8 +377,11 @@ textarea {
   text-decoration: none;
   padding: 0.15rem 0;
   border-bottom: 2px solid transparent;
-  font-family: var(--font-display);
-  font-size: 1.05rem;
+  font-family: inherit;
+  font-size: 0.95rem;
+  line-height: 1;
+  letter-spacing: 0;
+  white-space: nowrap;
 }
 
 .rooms a[aria-current="page"] {
@@ -383,26 +390,62 @@ textarea {
 }
 
 .scheme {
+  position: relative;
   margin-left: auto;
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, 2rem);
+  align-items: center;
+  flex: 0 0 auto;
+  height: 2.3rem;
   padding: 0.15rem;
+  box-sizing: border-box;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+}
+
+.scheme-thumb {
+  position: absolute;
+  top: 0.15rem;
+  left: 0.15rem;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  background: var(--accent);
+  transform: translateX(0);
+  transition: transform 220ms ease;
+}
+
+.scheme[data-choice="light"] .scheme-thumb {
+  transform: translateX(2rem);
+}
+
+.scheme[data-choice="dark"] .scheme-thumb {
+  transform: translateX(4rem);
 }
 
 .scheme button {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  min-height: 0;
+  padding: 0;
   border: 0;
+  border-radius: 999px;
   background: transparent;
   color: var(--ink-soft);
-  border-radius: 999px;
-  min-height: 2.15rem;
-  padding: 0.15rem 0.7rem;
-  font-size: 0.86rem;
+}
+
+.scheme button svg {
+  width: 1.05rem;
+  height: 1.05rem;
 }
 
 .scheme button.is-selected {
-  background: var(--accent);
+  background: transparent;
   color: var(--accent-ink);
 }
 
@@ -420,9 +463,12 @@ h4 {
 .section-label,
 .cite-role {
   margin: 0;
-  color: var(--accent);
-  font-size: 0.78rem;
-  letter-spacing: 0.14em;
+  color: var(--ink);
+  font-family: "Noto Serif SC", serif;
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.45;
 }
 
 .foyer {
@@ -824,13 +870,13 @@ textarea::placeholder {
   gap: 0.85rem;
   width: fit-content;
   margin: 0.2rem 0 0.4rem;
-  perspective: 700px;
 }
 
 .cash {
   width: 4.5rem;
   height: 4.5rem;
   display: grid;
+  perspective: 800px;
   filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.35));
 }
 
@@ -849,13 +895,75 @@ textarea::placeholder {
   font-family: "Noto Serif SC", serif;
 }
 
-.cash.is-spinning svg {
-  animation: spin-coin 0.7s linear infinite;
+.cash-disc {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
 }
 
-@keyframes spin-coin {
-  to {
-    transform: rotateY(360deg);
+.cash[data-land="back"] .cash-disc {
+  transform: rotateX(180deg);
+}
+
+.cash-side {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+
+.cash-side svg,
+.cash.is-small svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.cash-back {
+  transform: rotateX(180deg);
+}
+
+.cash.is-tossing[data-land="character"] .cash-disc {
+  animation: toss-character 740ms cubic-bezier(0.16, 0.72, 0.24, 1) forwards;
+}
+
+.cash.is-tossing[data-land="back"] .cash-disc {
+  animation: toss-back 740ms cubic-bezier(0.16, 0.72, 0.24, 1) forwards;
+}
+
+@keyframes toss-character {
+  0% {
+    transform: translateY(10px) rotateX(80deg) rotateZ(-8deg) scale(0.94);
+  }
+
+  42% {
+    transform: translateY(-58px) rotateX(700deg) rotateZ(12deg) scale(1.05);
+  }
+
+  74% {
+    transform: translateY(8px) rotateX(1020deg) rotateZ(-3deg) scale(1);
+  }
+
+  100% {
+    transform: translateY(0) rotateX(1080deg) rotateZ(0) scale(1);
+  }
+}
+
+@keyframes toss-back {
+  0% {
+    transform: translateY(10px) rotateX(80deg) rotateZ(8deg) scale(0.94);
+  }
+
+  42% {
+    transform: translateY(-62px) rotateX(780deg) rotateZ(-14deg) scale(1.06);
+  }
+
+  74% {
+    transform: translateY(8px) rotateX(1160deg) rotateZ(4deg) scale(1);
+  }
+
+  100% {
+    transform: translateY(0) rotateX(1260deg) rotateZ(0) scale(1);
   }
 }
 
@@ -883,7 +991,7 @@ textarea::placeholder {
 }
 
 .throw-log .is-moving {
-  color: #ffb0a4;
+  color: #e7c98a;
 }
 
 .manual-lines {
@@ -1028,24 +1136,12 @@ textarea::placeholder {
   opacity: 0.45;
 }
 
-.ink-move {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 2;
-}
-
-.hex-mark {
-  font-size: 16px;
-  fill: var(--accent);
-  font-family: "Noto Serif SC", serif;
-}
-
 .hex-figure figcaption {
   display: flex;
   justify-content: space-between;
   color: var(--ink-soft);
   font-size: 0.75rem;
-  width: min(100%, 10.6rem);
+  width: 100%;
 }
 
 .line-list {
@@ -1196,6 +1292,7 @@ textarea::placeholder {
   gap: 0.9rem;
   margin: 0.2rem 0 1rem;
   justify-items: center;
+  scroll-margin-top: 4.5rem;
 }
 
 .tarot-spread.is-single {
@@ -1211,22 +1308,55 @@ textarea::placeholder {
   margin: 0;
 }
 
-.tarot-card-face {
-  background: #f4efe4;
-  padding: 0.28rem;
+.tarot-flip {
+  perspective: 900px;
+  aspect-ratio: 480 / 828;
+}
+
+.tarot-flip-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 560ms ease;
+}
+
+.tarot-card.is-open .tarot-flip-inner {
+  transform: rotateY(180deg);
+}
+
+.tarot-flip-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
   border-radius: 0.7rem;
+  background: #f4efe4;
   box-shadow: 0 14px 24px rgba(0, 0, 0, 0.28);
+  backface-visibility: hidden;
+}
+
+.tarot-flip-front {
+  transform: rotateY(180deg);
 }
 
 .tarot-card-art,
 .tarot-back {
   display: block;
   width: 100%;
-  height: auto;
-  border-radius: 0.4rem;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 0.45rem;
 }
 
-.tarot-card-art.is-reversed {
+.tarot-card-art {
+  opacity: 0;
+}
+
+.tarot-card-art.is-shown {
+  opacity: 1;
+}
+
+.tarot-card.is-reversed .tarot-card-art {
   transform: rotate(180deg);
 }
 
@@ -1242,23 +1372,18 @@ textarea::placeholder {
   margin-top: 0.1rem;
 }
 
-.deck {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 8.5rem;
-  margin: 0.4rem 0 0.8rem;
+.tarot-spread.is-shuffling .tarot-flip {
+  animation: desk-shuffle 280ms ease;
 }
 
-.deck .tarot-back {
-  width: 5.6rem;
-  margin-left: -2.4rem;
-  border-radius: 0.4rem;
-  box-shadow: 0 10px 16px rgba(0, 0, 0, 0.35);
-}
+@keyframes desk-shuffle {
+  40% {
+    transform: translateY(-8px);
+  }
 
-.deck .tarot-back:first-child {
-  margin-left: 0;
+  70% {
+    transform: translateY(3px);
+  }
 }
 
 .tarot-gloss {
@@ -1268,6 +1393,33 @@ textarea::placeholder {
 
 #result {
   scroll-margin-top: 4.5rem;
+}
+
+.theme-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(118deg, #1c140e 0%, #e4c78a 36%, #f6efe2 58%, #12382f 100%);
+}
+
+.theme-veil.is-on {
+  animation: theme-veil 720ms ease forwards;
+}
+
+@keyframes theme-veil {
+  0% {
+    opacity: 0;
+  }
+
+  32% {
+    opacity: 0.92;
+  }
+
+  100% {
+    opacity: 0;
+  }
 }
 
 .sr-only {
@@ -1310,10 +1462,6 @@ textarea::placeholder {
 }
 
 @media (max-width: 720px) {
-  .scheme {
-    margin-left: 0;
-  }
-
   .tarot-spread.is-three {
     grid-template-columns: 1fr;
   }
@@ -1329,10 +1477,6 @@ textarea::placeholder {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .tarot-card-art {
-    animation: card-in 420ms ease;
-  }
-
   main {
     animation: enter-room 260ms ease;
   }
@@ -1343,16 +1487,6 @@ textarea::placeholder {
 
   .door:hover {
     transform: translateY(-3px);
-  }
-}
-
-@keyframes card-in {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
   }
 }
 
@@ -1381,9 +1515,13 @@ textarea::placeholder {
     transition: none;
   }
 
-  .cash.is-spinning svg,
-  .tarot-card-art {
+  .cash-disc,
+  .tarot-flip-inner,
+  .tarot-spread.is-shuffling .tarot-flip,
+  .scheme-thumb,
+  .theme-veil {
     animation: none;
+    transition: none;
   }
 
   main {

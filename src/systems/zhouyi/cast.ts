@@ -57,26 +57,6 @@ export interface ZhouyiRecord {
   detail: ZhouyiDetail;
 }
 
-export function isLineValue(value: number): value is LineValue {
-  return value === 6 || value === 7 || value === 8 || value === 9;
-}
-
-export function parseLineValues(raw: string): LineValue[] {
-  const parts = raw
-    .split(/[,，\s]+/)
-    .map((part) => part.trim())
-    .filter(Boolean);
-  if (parts.length !== 6) {
-    throw new Error("手工录入需要六个爻值，由初爻到上爻，取值 6、7、8、9");
-  }
-  return parts.map((part, index) => {
-    if (!/^[6789]$/.test(part)) {
-      throw new Error(`第 ${index + 1} 爻的值必须是 6、7、8 或 9，收到 ${part}`);
-    }
-    return Number(part) as LineValue;
-  });
-}
-
 export function parseNumberPair(raw: string): { a: number; b: number } {
   const parts = raw
     .split(/[,，\s]+/)
@@ -198,7 +178,7 @@ export function castZhouyi(input: CastInput): ZhouyiRecord {
     throw new Error("需要问题（--question）");
   }
   const method: ZhouyiMethod = input.method ?? "coins";
-  const conventionId = input.conventionId ?? "emblem-back";
+  const conventionId = input.conventionId ?? "back-three";
   let detail: ZhouyiDetail;
 
   if (method === "coins") {
@@ -235,24 +215,6 @@ export function castZhouyi(input: CastInput): ZhouyiRecord {
       values: result.values,
       coinFaces: null,
       numbers: { a: input.numbers.a, b: input.numbers.b },
-    };
-  } else if (method === "manual") {
-    if (!input.values || input.values.length !== 6) {
-      throw new Error("手工录入需要六个爻值，由初爻到上爻，取值 6、7、8、9");
-    }
-    const values = input.values.map((value, index) => {
-      if (!isLineValue(value)) {
-        throw new Error(`第 ${index + 1} 爻的值必须是 6、7、8 或 9，收到 ${value}`);
-      }
-      return value;
-    });
-    detail = {
-      version: 1,
-      method: "manual",
-      conventionId,
-      values,
-      coinFaces: input.coinFaces ? input.coinFaces.map((row) => [...row]) : null,
-      numbers: null,
     };
   } else {
     throw new Error(`未知的方法：${String(method)}`);

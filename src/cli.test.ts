@@ -36,65 +36,42 @@ describe("CLI 参数", () => {
     expect(help.stderr.join("")).toBe("");
   });
 
-  it("推断 manual 与 numbers，默认 format 为 json", () => {
-    const manual = parseArgv(["cast", "--question", "可做吗", "--manual", "9,7,7,8,6,7"]);
-    expect(manual).toMatchObject({
+  it("推断 numbers，默认 format 为 json，并拒绝已取消的标志", () => {
+    const numbers = parseArgv(["cast", "--question", "两数", "--numbers", "8", "4"]);
+    expect(numbers).toMatchObject({
       kind: "cast",
-      question: "可做吗",
+      numbers: "8,4",
       format: "json",
       system: "zhouyi",
     });
-    if (manual.kind !== "cast") throw new Error("expected cast");
-    expect(manual.manual).toBe("9,7,7,8,6,7");
 
-    const sixArgs = parseArgv([
-      "cast",
-      "-q",
-      "可做吗",
-      "--method",
-      "manual",
-      "--manual",
-      "7",
-      "8",
-      "9",
-      "6",
-      "7",
-      "8",
-    ]);
-    expect(sixArgs).toMatchObject({ kind: "cast", manual: "7,8,9,6,7,8" });
-
-    const numbers = parseArgv(["cast", "--question", "两数", "--numbers", "8", "4"]);
-    expect(numbers).toMatchObject({ kind: "cast", numbers: "8,4" });
+    const manual = parseArgv(["cast", "--question", "可做吗", "--manual", "9,7,7,8,6,7"]);
+    expect(manual.kind).toBe("error");
+    const method = parseArgv(["cast", "--question", "可做吗", "--method", "manual"]);
+    expect(method.kind).toBe("error");
+    const convention = parseArgv(["cast", "--question", "可做吗", "--convention", "emblem-back"]);
+    expect(convention.kind).toBe("error");
   });
 
-  it("手工录入与文本格式给出大畜之巽", async () => {
-    const args = [
-      "cast",
-      "--question",
-      "这件事可做吗",
-      "--manual",
-      "9,7,7,8,6,7",
-      "--format",
-      "text",
-    ];
+  it("两数的文本格式与 plainText 相同", async () => {
+    const args = ["cast", "--question", "这件事可做吗", "--numbers", "8,4", "--format", "text"];
     const run = capture();
     expect(await main(args, run.io)).toBe(0);
     const text = run.stdout.join("");
-    expect(text).toContain("大畜之巽");
+    expect(text).toContain("请根据下面这份记录帮助解释");
     expect(text).toContain("这件事可做吗");
-    expect(text).toContain("主 · 本卦六五");
-    expect(text).toContain("不是必然的预言");
+    expect(text).toContain("数字起卦");
+    expect(text).not.toContain("不是必然的预言");
     expect(run.stderr.join("")).toBe("");
 
-    const parsed = parseArgv(["cast", "--question", "这件事可做吗", "--manual", "9,7,7,8,6,7"]);
+    const parsed = parseArgv(["cast", "--question", "这件事可做吗", "--numbers", "8,4"]);
     expect(parsed.kind).toBe("cast");
     if (parsed.kind !== "cast") throw new Error("expected cast");
     const record = executeCast(parsed);
-    expect(record.title).toBe("大畜之巽");
+    expect(record.systemId).toBe("zhouyi");
     expect(JSON.parse(formatRecord(record, "json"))).toMatchObject({
       systemId: "zhouyi",
-      title: "大畜之巽",
-      method: "manual",
+      method: "numbers",
     });
     expect(formatRecord(record, "text")).toBe(textFormat(record.plainText));
     expect(formatRecord(record, "text").endsWith("\n")).toBe(true);
@@ -108,11 +85,11 @@ describe("CLI 参数", () => {
     const conflict = capture();
     expect(
       await main(
-        ["cast", "--question", "问", "--method", "coins", "--manual", "7,8,9,6,7,8"],
+        ["cast", "--question", "问", "--method", "coins", "--numbers", "8,4"],
         conflict.io,
       ),
     ).toBe(1);
-    expect(conflict.stderr.join("")).toContain("--method manual");
+    expect(conflict.stderr.join("")).toContain("--method numbers");
   });
 });
 

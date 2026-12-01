@@ -11,7 +11,7 @@ A modular engine for divinatory systems. Zhouyi and Tarot stand as peers.
 
 ![Arcane Engine](docs/Arcane-Engine.png)
 
-Cast one question, keep a structured record, and leave the reading to a person. The engine does not write fortunes, predictions, or commentary. Hexagram texts are bundled. History stays in the browser. There is no account and no server.
+Cast one question and keep a structured record for a person or an agent to read. Hexagram texts are bundled. History stays in the browser. There is no account and no server.
 
 The web desk opens on a foyer. Each system is its own stage, with a light palette and a dark palette.
 

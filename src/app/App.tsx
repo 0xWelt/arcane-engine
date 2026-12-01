@@ -34,7 +34,9 @@ export function App() {
   const [shown, setShown] = useState<Record<string, StoredReading | null>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copyError, setCopyError] = useState("");
+  const [washing, setWashing] = useState(false);
   const pendingScroll = useRef<string | null>(null);
+  const washTimers = useRef<number[]>([]);
 
   const route = useMemo(() => parseRoute(pathname, base), [pathname, base]);
   const routeKey = route.kind === "system" ? route.id : route.kind;
@@ -62,7 +64,8 @@ export function App() {
   useEffect(() => {
     if (!record || pendingScroll.current !== record.id) return;
     pendingScroll.current = null;
-    document.getElementById("result")?.scrollIntoView({
+    const target = document.getElementById("tarot-desk") ?? document.getElementById("result");
+    target?.scrollIntoView({
       behavior: prefersReducedMotion() ? "auto" : "smooth",
       block: "start",
     });
@@ -78,9 +81,24 @@ export function App() {
   }
 
   function setChoice(next: ColorSchemeChoice) {
-    applyColorScheme(next, document.documentElement);
     saveColorScheme(next);
-    setChoiceState(next);
+    const apply = () => {
+      applyColorScheme(next, document.documentElement);
+      setChoiceState(next);
+    };
+    if (prefersReducedMotion()) {
+      apply();
+      return;
+    }
+    for (const timer of washTimers.current) window.clearTimeout(timer);
+    setWashing(false);
+    window.requestAnimationFrame(() => {
+      setWashing(true);
+      washTimers.current = [
+        window.setTimeout(apply, 210),
+        window.setTimeout(() => setWashing(false), 740),
+      ];
+    });
   }
 
   function onComplete(draft: ReadingDraft) {
@@ -131,12 +149,13 @@ export function App() {
       setCopyError("");
     } catch {
       setCopiedId(null);
-      setCopyError("剪贴板没有写入。请从下面的记录里复制。");
+      setCopyError("这次没有写入剪贴板，请再试一次。");
     }
   }
 
   return (
     <div className="desk">
+      <div className={washing ? "theme-veil is-on" : "theme-veil"} aria-hidden="true" />
       <TopBar
         currentId={system?.id ?? null}
         foyerCurrent={route.kind === "foyer"}

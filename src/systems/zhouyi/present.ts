@@ -1,4 +1,5 @@
 import { productName } from "../../branding.ts";
+import { AGENT_PROMPT } from "../../lib/agent-prompt.ts";
 import { formatShanghai } from "../../lib/time.ts";
 import { lookupHexagram, pairedName, type HexagramText } from "./catalog.ts";
 import {
@@ -21,44 +22,37 @@ import {
   type TiYong,
 } from "./reading.ts";
 
-export const CAVEAT = "这是传统的象辞对照，不是必然的预言，也不能代替医疗、法律或财务上的判断。";
+export const CAVEAT = "按传统读法对照记录里的原文。";
 
-export type ConventionId = "emblem-back" | "character-back";
+/** 贾公彦疏、项安世所记：背为少，计 3；字为多，计 2。 */
+export const COIN_FACE_RULE = "字面计 2，光背计 3。";
+
+export type ConventionId = "back-three" | "emblem-back" | "character-back";
 
 export interface Convention {
   id: ConventionId;
   detail: string;
 }
 
-export const CONVENTIONS: readonly Convention[] = [
-  {
-    id: "emblem-back",
-    detail: "国徽或光背为背（3），面额或有字一面为字（2）。",
-  },
-  {
-    id: "character-back",
-    detail: "有字一面为背（3），国徽或光背为字（2）。",
-  },
-];
+const KNOWN_CONVENTIONS = new Set<ConventionId>(["back-three", "emblem-back", "character-back"]);
 
-export function conventionById(id: ConventionId): Convention {
-  const found = CONVENTIONS.find((item) => item.id === id);
-  if (!found) return CONVENTIONS[0];
-  return found;
+export function conventionById(id: string): Convention {
+  const known = KNOWN_CONVENTIONS.has(id as ConventionId) ? (id as ConventionId) : "back-three";
+  return { id: known, detail: COIN_FACE_RULE };
 }
 
 export type ZhouyiMethod = "coins" | "numbers" | "manual";
 
 export function methodLabelOf(method: ZhouyiMethod): string {
   if (method === "numbers") return "数字起卦（梅花两数）";
-  if (method === "manual") return "手工录入";
+  if (method === "manual") return "六爻数值";
   return "三钱法";
 }
 
 export function moneyFaceNote(method: ZhouyiMethod, convention: Convention): string {
   if (method === "coins") return convention.detail;
-  if (method === "numbers") return "这次用两数起卦，没有摇铜钱。";
-  return "这次按六爻数值录入，没有摇铜钱。";
+  if (method === "numbers") return "这次用两数起卦，由所填的两个数定卦。";
+  return "这次按六爻数值成卦。";
 }
 
 export interface ZhouyiDetail {
@@ -121,7 +115,7 @@ export function presentZhouyi(input: {
   const methodLabel = methodLabelOf(detail.method);
   const readingNote =
     detail.method === "numbers"
-      ? "数字起卦只动一爻，读本卦这一爻的爻辞。体用只标出卦与五行，不作生克推演。此法不按朱熹多爻变的考变占。"
+      ? "数字起卦读本卦这一爻的爻辞。体用标出卦与五行，供对照。"
       : `${reading.ruleSummary}取读依朱熹《易学启蒙·考变占》。`;
   const body =
     detail.method === "numbers" && reading.movingIndexes.length === 1
@@ -188,6 +182,8 @@ function renderPlainText(view: ZhouyiView): string {
       ]
     : [];
   return [
+    AGENT_PROMPT,
+    "",
     `${productName} · 周易`,
     "",
     `问题：${view.question}`,
@@ -208,9 +204,7 @@ function renderPlainText(view: ZhouyiView): string {
     ...selected,
     ...bodyLine,
     "",
-    "参照（不是当读）",
+    "参照",
     ...support,
-    "",
-    view.caveat,
   ].join("\n");
 }

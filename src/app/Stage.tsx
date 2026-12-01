@@ -1,4 +1,3 @@
-import { textFormat } from "../lib/text-format.ts";
 import type { DivinationSystem, ReadingDraft, StoredReading } from "../systems/types.ts";
 import { History } from "./History.tsx";
 
@@ -30,7 +29,6 @@ export function Stage({
   onClear: () => void;
 }) {
   const Result = system.Result;
-  const exportText = record ? textFormat(record.plainText) : "";
   return (
     <main className={`stage stage-${system.id}`}>
       <div className="stage-grid">
@@ -66,7 +64,7 @@ export function Stage({
           </section>
 
           <section className="ritual" aria-label={system.name}>
-            <system.Cast question={question} onComplete={onComplete} />
+            <system.Cast question={question} record={record} onComplete={onComplete} />
           </section>
 
           <section className="outcome" id="result" aria-labelledby="result-heading">
@@ -84,25 +82,9 @@ export function Stage({
               </p>
             ) : null}
             {record ? (
-              <>
-                <Result record={record} />
-                <div className="export-block">
-                  <label htmlFor="export-text">可粘贴的记录</label>
-                  <p className="fine">
-                    与命令行 --format text 相同，含所问与这次起算。把这段交给
-                    agent，或自己按原文阅读。
-                  </p>
-                  <textarea
-                    id="export-text"
-                    className="copy-fallback"
-                    readOnly
-                    value={exportText}
-                    onFocus={(event) => event.currentTarget.select()}
-                  />
-                </div>
-              </>
+              <Result record={record} />
             ) : (
-              <p className="empty">起卦或抽牌之后，图象和当读的文本会出现在这里。</p>
+              <p className="empty">起卦或抽牌之后，当读会出现在这里。</p>
             )}
           </section>
         </div>
