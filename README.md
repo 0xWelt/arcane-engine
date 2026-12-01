@@ -31,7 +31,7 @@ Agent and command-line usage is in [AGENTS.md](AGENTS.md).
 
 ## Repo Status
 
-<!-- Repobeats: no real embed id yet. Replace this comment with the chart from https://repobeats.axiom.co. Do not invent a hash. -->
+![Alt](https://repobeats.axiom.co/api/embed/36049620c3de6f6ffc18ec79d81baea1c0040448.svg "Repobeats analytics image")
 
 ## Contributors
 
