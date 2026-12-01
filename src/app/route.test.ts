@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { PAGES_BASE } from "../siteBase.ts";
 import { appHref, parseRoute, stageName } from "./route.ts";
 
