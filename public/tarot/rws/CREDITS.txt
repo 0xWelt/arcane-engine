@@ -1,4 +1,4 @@
 Pamela Colman Smith, Rider-Waite-Smith illustrations, published by William Rider & Son in 1909/1910.
-These JPEG files are resized scans of the 1910 Pamela-A deck from Wikimedia Commons, file titles "RWS Tarot 1910".
+These JPEG files are display-size baseline scans of the 1910 Pamela-A deck from Wikimedia Commons, file titles "RWS Tarot 1910".
 The scans are in the public domain. This repository did not redraw or recolor them.
 The card back used on the desk is original to this repository and is not a published deck back.

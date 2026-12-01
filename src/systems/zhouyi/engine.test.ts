@@ -153,7 +153,7 @@ describe("记录", () => {
       detail: {
         version: 1,
         method: "coins",
-        conventionId: "emblem-back",
+        conventionId: "back-three",
         values: line("111001", [0, 4]),
         coinFaces: null,
         numbers: null,
@@ -163,9 +163,10 @@ describe("记录", () => {
     expect(view.timeLabel).toBe("2026-12-01 10:00:00（北京时间）");
     expect(view.plainText).toContain("这件事可做吗");
     expect(view.plainText).toContain("三钱法");
-    expect(view.plainText).toContain("国徽或光背为背（3）");
+    expect(view.plainText).toContain("字面计 2，光背计 3。");
     expect(view.plainText).toContain("主 · 本卦六五");
     expect(view.plainText).toContain("辅 · 本卦初九");
-    expect(view.plainText).toContain("不是必然的预言");
+    expect(view.plainText.startsWith("请根据下面这份记录帮助解释")).toBe(true);
+    expect(view.plainText).not.toContain("不是必然的预言");
   });
 });

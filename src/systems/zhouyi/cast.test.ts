@@ -1,50 +1,41 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  castZhouyi,
-  draftFieldsFromRecord,
-  parseLineValues,
-  parseNumberPair,
-  recordFromView,
-} from "./cast.ts";
-import type { LineValue } from "./engine.ts";
+import { AGENT_PROMPT } from "../../lib/agent-prompt.ts";
+import { castZhouyi, draftFieldsFromRecord, parseNumberPair, recordFromView } from "./cast.ts";
 import { presentZhouyi } from "./present.ts";
 
-function line(bits: string, movingAt: number[]): LineValue[] {
-  return [...bits].map((bit, index) => {
-    const yang = bit === "1";
-    const moves = movingAt.includes(index);
-    if (yang && moves) return 9 as const;
-    if (yang) return 7 as const;
-    if (moves) return 6 as const;
-    return 8 as const;
-  });
-}
-
 describe("记录格式", () => {
-  it("手工录入给出与界面相同的 JSON 与纯文本", () => {
-    const values = line("111001", [0, 4]);
+  it("固定钱面给出与界面相同的 JSON 与纯文本", () => {
+    const coinFaces = [
+      ["back", "back", "back"],
+      ["back", "character", "character"],
+      ["character", "character", "back"],
+      ["back", "back", "character"],
+      ["character", "character", "character"],
+      ["back", "character", "character"],
+    ] as const;
     const castAt = new Date("2026-12-01T02:00:00Z");
     const record = castZhouyi({
       question: "这件事可做吗",
-      method: "manual",
-      values,
+      method: "coins",
+      coinFaces,
       castAt,
     });
     expect(record.systemId).toBe("zhouyi");
     expect(record.title).toBe("大畜之巽");
-    expect(record.method).toBe("manual");
-    expect(record.methodLabel).toBe("手工录入");
+    expect(record.method).toBe("coins");
+    expect(record.methodLabel).toBe("三钱法");
     expect(record.timeLabel).toBe("2026-12-01 10:00:00（北京时间）");
     expect(record.castAt).toBe(castAt.toISOString());
-    expect(record.convention).toBeNull();
+    expect(record.convention?.detail).toBe("字面计 2，光背计 3。");
     expect(record.citations.map((cite) => [cite.role, cite.heading])).toEqual([
       ["primary", "本卦六五"],
       ["secondary", "本卦初九"],
     ]);
+    expect(record.plainText.startsWith(AGENT_PROMPT)).toBe(true);
     expect(record.plainText).toContain("这件事可做吗");
-    expect(record.plainText).toContain("手工录入");
+    expect(record.plainText).toContain("三钱法");
     expect(record.plainText).toContain("主 · 本卦六五");
-    expect(record.plainText).toContain("不是必然的预言");
+    expect(record.plainText).not.toContain("不是必然的预言");
     expect(JSON.parse(JSON.stringify(record))).toEqual(record);
 
     const view = presentZhouyi({
@@ -99,7 +90,9 @@ describe("记录格式", () => {
     expect(record.values).toHaveLength(6);
     expect(record.values.every((value) => [6, 7, 8, 9].includes(value))).toBe(true);
     expect(record.detail.coinFaces).toHaveLength(6);
-    expect(record.convention?.id).toBe("emblem-back");
+    expect(record.convention?.id).toBe("back-three");
+    expect(record.plainText).toContain("字面计 2，光背计 3。");
+    expect(record.plainText.startsWith(AGENT_PROMPT)).toBe(true);
     expect(record.citations.length).toBeGreaterThan(0);
     expect(record.plainText).toContain("今日之事");
     expect(record.plainText).toContain("三钱法");
@@ -122,16 +115,6 @@ describe("记录格式", () => {
 });
 
 describe("录入解析", () => {
-  it("接受逗号或空白分隔的六个爻值", () => {
-    expect(parseLineValues("7,8,9,6,7,8")).toEqual([7, 8, 9, 6, 7, 8]);
-    expect(parseLineValues("7 8 9 6 7 8")).toEqual([7, 8, 9, 6, 7, 8]);
-  });
-
-  it("拒绝不合法的爻值", () => {
-    expect(() => parseLineValues("7,8,9")).toThrow(/六个爻值/);
-    expect(() => parseLineValues("7,8,9,6,7,5")).toThrow(/第 6 爻/);
-  });
-
   it("解析两个正整数", () => {
     expect(parseNumberPair("8,4")).toEqual({ a: 8, b: 4 });
     expect(parseNumberPair("8 4")).toEqual({ a: 8, b: 4 });

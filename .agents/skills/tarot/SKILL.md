@@ -24,12 +24,12 @@ description: >
 | `spread` / `positions` | `single` 单张，或 `three` 加上 `past-present-future`（过去／现在／未来）或 `situation-advice-outcome`（现状／建议／结果）。 |
 | `reversalsAllowed` | 假则全部按正位，即使牌面数据里写了逆位。 |
 | `cards` | 位置、牌名、`upright`。三张按数组顺序，就是位置顺序。 |
-| `readingNote` | 固定说明：读韦特第三部；简述不是原文；附录不替换正条。 |
+| `readingNote` | 固定说明：读韦特第三部；简述是仓库短注；附录收在参照里。 |
 | `citations` | 当读。每条有 `heading`、英文 `text`、`gloss`、`textKind`。 |
-| `support` | 附录里的对照句。不替换当读。 |
+| `support` | 附录里的对照句，可与当读一起看。 |
 | `source` | 书名与版本。 |
-| `caveat` | 记录自带的界限。 |
-| `plainText` | 同一内容的可复制文本。 |
+| `caveat` | 短句，页面上可见。解释以当读原文为主。 |
+| `plainText` | 开头是请 agent 帮助解释的提示，接着是所问、牌阵、位置和当读。与 `--format text` 相同。 |
 
 `textKind: principal` 是第三部正条。`textKind: additional` 只在正条没有逆位段落时出现：圣杯二逆位，英文是附录的 Passion，不得说成正条。
 
@@ -59,7 +59,7 @@ description: >
 2. 每张先引 `citations.text`。并列的几种读法都留下，不单留顺耳的半句。`gloss` 只帮助抓住大意。
 3. 把词落到所问的情境：倾向、态度、宜注意的方面。有利的句子不是保证。Death、The Tower 不说成必然的人身灾祸。宝剑十的正条写明它并不是一张特别表示横死的牌。
 4. 原词里的肤色、婚况或贬抑人称，说明是 1910 年的用词，不安到问事者身上。
-5. 保留 `caveat`。一次抽牌不套到未发问的事上。
+5. 一次抽牌对应这一次所问。
 
 牌阵篇里的三张和凯尔特十字是固定牌面的算例，不是一次真实问事。
 

@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { cardArtUrl } from "./art.ts";
 import type { TarotCard } from "./catalog.ts";
 import { orientationOf } from "./present.ts";
@@ -46,24 +47,59 @@ export function TarotCardFace({
   card,
   upright,
   positionLabel,
+  revealed,
 }: {
   card: TarotCard;
   upright: boolean;
   positionLabel?: string;
+  revealed: boolean;
 }) {
   const orientation = orientationOf(upright);
   const alt = `${positionLabel ? `${positionLabel}，` : ""}${card.nameZh}（${card.nameEn}，${orientation}）`;
+  const url = cardArtUrl(card.id);
+  const [ready, setReady] = useState(false);
+  const open = revealed && ready;
+
+  useEffect(() => {
+    let live = true;
+    const img = new Image();
+    img.decoding = "sync";
+    img.src = url;
+    const done = () => {
+      if (live) setReady(true);
+    };
+    if (typeof img.decode === "function") {
+      img.decode().then(done).catch(done);
+    } else {
+      img.onload = done;
+      img.onerror = done;
+    }
+    return () => {
+      live = false;
+    };
+  }, [url]);
+
   return (
-    <figure className={`tarot-card${upright ? "" : " is-reversed"}`}>
-      <div className="tarot-card-face">
-        <img
-          className={upright ? "tarot-card-art" : "tarot-card-art is-reversed"}
-          src={cardArtUrl(card.id)}
-          alt={alt}
-          draggable={false}
-        />
+    <figure className={`tarot-card${upright ? "" : " is-reversed"}${open ? " is-open" : ""}`}>
+      <div className="tarot-flip">
+        <div className="tarot-flip-inner">
+          <div className="tarot-flip-face tarot-flip-back">
+            <TarotCardBack />
+          </div>
+          <div className="tarot-flip-face tarot-flip-front">
+            <img
+              className={ready ? "tarot-card-art is-shown" : "tarot-card-art"}
+              src={url}
+              alt={open ? alt : ""}
+              width={480}
+              height={828}
+              decoding="sync"
+              draggable={false}
+            />
+          </div>
+        </div>
       </div>
-      <p className="tarot-orient">{orientation}</p>
+      <p className="tarot-orient">{open ? orientation : "未翻开"}</p>
       {positionLabel ? <figcaption className="tarot-pos">{positionLabel}</figcaption> : null}
     </figure>
   );

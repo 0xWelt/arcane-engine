@@ -1,13 +1,6 @@
-import { useEffect, useState } from "react";
 import type { ResultProps, StoredReading } from "../types.ts";
 import { IMAGE_CREDIT } from "./art.ts";
-import { cardById } from "./catalog.ts";
-import { TarotCardBack, TarotCardFace } from "./Figures.tsx";
 import { presentTarot, type TarotDetail } from "./present.ts";
-
-function reducedMotion(): boolean {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
 
 function isDetail(value: unknown): value is TarotDetail {
   if (!value || typeof value !== "object") return false;
@@ -28,18 +21,6 @@ function TarotReading({ record, detail }: { record: StoredReading; detail: Tarot
     castAt: new Date(record.castAt),
     detail,
   });
-  const [revealed, setRevealed] = useState(() => (reducedMotion() ? view.cards.length : 0));
-
-  useEffect(() => {
-    if (reducedMotion()) return;
-    let count = 0;
-    const timer = window.setInterval(() => {
-      count += 1;
-      setRevealed(count);
-      if (count >= view.cards.length) window.clearInterval(timer);
-    }, 780);
-    return () => window.clearInterval(timer);
-  }, [view.cards.length]);
 
   return (
     <article className="result">
@@ -63,27 +44,6 @@ function TarotReading({ record, detail }: { record: StoredReading; detail: Tarot
         </dl>
       </header>
 
-      <div className={`tarot-spread is-${view.spread}`} aria-live="polite">
-        {view.cards.map((placed, index) =>
-          index < revealed ? (
-            <TarotCardFace
-              key={`${placed.positionId}-${placed.cardId}`}
-              card={cardById(placed.cardId)}
-              upright={placed.upright}
-              positionLabel={placed.positionLabel}
-            />
-          ) : (
-            <figure key={placed.positionId} className="tarot-card is-down">
-              <div className="tarot-card-face">
-                <TarotCardBack />
-              </div>
-              <p className="tarot-orient">未翻开</p>
-              <figcaption className="tarot-pos">{placed.positionLabel}</figcaption>
-            </figure>
-          ),
-        )}
-      </div>
-
       <section className="reading">
         <h3 className="section-label">当读</h3>
         <p className="rule">{view.readingNote}</p>
@@ -101,7 +61,7 @@ function TarotReading({ record, detail }: { record: StoredReading; detail: Tarot
       {view.support.length > 0 ? (
         <section className="support">
           <h3 className="section-label">参照</h3>
-          <p className="fine">这些是韦特附录中的附义，用来对照。它们不替换上面的当读。</p>
+          <p className="fine">这些是韦特附录中的附义，可与上面的当读对照。</p>
           {view.support.map((block) => (
             <div key={block.label}>
               <h4>{block.label}</h4>

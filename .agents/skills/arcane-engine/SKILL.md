@@ -23,7 +23,7 @@ vp install
 vp dev
 ```
 
-开发服务器监听 **43123** 端口，页面在该端口的根路径。页面先是门厅，从这里进入周易或塔罗。每个体系是一间自己的房间：所问、起法、图象、当读和复制都在那间房间里。顶栏可以换房间，也可以把配色设为浅色、深色或跟随系统。可复制的文字与命令行 `--format text` 相同，并始终显示在结果下方，可以直接选取。历史只存在这台浏览器的 `localStorage`，不会送到别处。打开一条旧记录会进入它所属的房间。时间按 Asia/Shanghai 显示，标记为北京时间。
+开发服务器监听 **43123** 端口，页面在该端口的根路径。页面先是门厅，从这里进入周易或塔罗。每个体系是一间自己的房间：所问、起法、图象、当读和复制都在那间房间里。顶栏可以换房间，也可以把配色设为浅色、深色或跟随系统。点「复制结果」得到的文字与命令行 `--format text` 相同，开头请 agent 按记录帮助解释。历史只存在这台浏览器的 `localStorage`，不会送到别处。打开一条旧记录会进入它所属的房间。时间按 Asia/Shanghai 显示，标记为北京时间。
 
 已发布的桌面在 <https://0xwelt.github.io/arcane-engine/>。生产构建的 `base` 是 `/arcane-engine/`。
 
@@ -68,11 +68,10 @@ npx arcane-engine cast --question "这件事可做吗"
 vp run cast -- --question "这件事可做吗"
 vp run cast -- --question "这件事可做吗" --method coins --format json
 vp run cast -- --question "这件事可做吗" --method numbers --numbers 8,4
-vp run cast -- --question "这件事可做吗" --method manual --manual 9,7,7,8,6,7
-vp run cast -- --question "这件事可做吗" --manual 9 7 7 8 6 7 --format text
+vp run cast -- --question "这件事可做吗" --numbers 8,4 --format text
 ```
 
-`--method` 为 `coins`（默认，三钱法）、`numbers` 或 `manual`。只给 `--manual` 或只给 `--numbers` 时，会推断方法。`--convention emblem-back`（默认）或 `character-back` 只用于三钱法，记录哪一面为背。方法细则见周易 skill。
+`--method` 为 `coins`（默认，三钱法）或 `numbers`（两数）。只给 `--numbers` 时，会推断为两数。三钱一次摇完六爻，字面计 2、光背计 3，记录里写明这个对应。方法细则见周易 skill。
 
 ### 塔罗
 
@@ -94,6 +93,6 @@ vp run cast -- --system tarot --question "这件事可做吗" --reversals off --
 - `citations`：当读的文本（主辞／辅辞，或该张牌的原文与简述）
 - `caveat`、`plainText`、`detail`
 
-周易记录还有本卦／之卦／变爻、`readingNote`（所用规则）和 `support`（参照，不替换当读）。塔罗记录还有牌阵、立场、正逆位和韦特原文出处。具体字段以当次 JSON 为准。
+`plainText` 开头是请 agent 帮助解释的提示，接着是所问、方法、位置和当读。周易记录还有本卦／之卦／变爻、`readingNote`（所用规则）和 `support`（参照，可与当读对照）。塔罗记录还有牌阵、立场、正逆位和韦特原文出处。具体字段以当次 JSON 为准。
 
-解释时：用 `citations` 作为当读；不要添加记录里没有的经文或牌义；解释本身由人或 agent 按对应 skill 写出，不是引擎生成的。
+解释时：用 `citations` 作为当读；按对应 skill 写出解释，并只使用记录里已有的经文或牌义。

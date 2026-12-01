@@ -92,7 +92,7 @@ export function castTarot(input: TarotCastInput): TarotRecord {
   }
   const ids = drawn.map((item) => item.card.id);
   if (new Set(ids).size !== ids.length) {
-    throw new Error("同一阵中不能出现重复的牌。");
+    throw new Error("同一阵里每张牌只出现一次。");
   }
   const detail: TarotDetail = {
     version: 1,
@@ -119,7 +119,7 @@ function fromPreset(
   }
   const ids = new Set<string>();
   return drawn.map((item) => {
-    if (ids.has(item.cardId)) throw new Error("同一阵中不能出现重复的牌。");
+    if (ids.has(item.cardId)) throw new Error("同一阵里每张牌只出现一次。");
     ids.add(item.cardId);
     const card = cardById(item.cardId);
     if (!CARDS.some((entry) => entry.id === card.id)) {

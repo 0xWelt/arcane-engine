@@ -1,12 +1,13 @@
 import { productName } from "../../branding.ts";
+import { AGENT_PROMPT } from "../../lib/agent-prompt.ts";
 import { formatShanghai } from "../../lib/time.ts";
 import { SOURCE_CITATION, cardById, displayName, type TarotCard } from "./catalog.ts";
 import { resolveScheme, spreadById, type PositionSchemeId, type SpreadId } from "./spreads.ts";
 
-export const CAVEAT = "这是传统的牌义对照，不是必然的预言，也不能代替医疗、法律或财务上的判断。";
+export const CAVEAT = "按传统读法对照记录里的原文。";
 
 export const READING_NOTE =
-  "按抽出的牌与正逆位，读韦特《塔罗图解钥匙》（1910）第三部的占卜义。简述是本仓库自撰的短注，不是原文。附录《牌义补遗》只作参照，不替换正条。引擎不断语。";
+  "按抽出的牌与正逆位，读韦特《塔罗图解钥匙》（1910）第三部的占卜义。简述是本仓库自撰的短注，写在原文后面。附录《牌义补遗》收在参照里，供与当读对照。";
 
 export interface PlacedCard {
   positionId: string;
@@ -90,7 +91,7 @@ export function selectWaiteText(
     return {
       textKind: "additional",
       text: card.waiteAdditionalReversed,
-      note: "韦特正文本条未单列逆位辞。下面是同书附录 Some Additional Meanings of the Lesser Arcana 中的逆位，标为附义，不得当成正条原文。",
+      note: "韦特正文本条未单列逆位辞。下面是同书附录 Some Additional Meanings of the Lesser Arcana 中的逆位，标为附义。",
       gloss: card.glossReversed,
     };
   }
@@ -195,6 +196,8 @@ function renderPlainText(view: TarotView): string {
         ]
       : [];
   return [
+    AGENT_PROMPT,
+    "",
     `${productName} · 塔罗`,
     "",
     `问题：${view.question}`,
@@ -215,7 +218,5 @@ function renderPlainText(view: TarotView): string {
     "",
     "文本出处",
     view.source,
-    "",
-    view.caveat,
   ].join("\n");
 }
