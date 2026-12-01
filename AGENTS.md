@@ -2,12 +2,7 @@
 
 本文件是给 agent 的仓库入口。人从 [README.md](README.md) 开始。
 
-怎么用命令行和界面，见 [.agents/skills/arcane-engine/SKILL.md](.agents/skills/arcane-engine/SKILL.md)。各体系怎么读一条记录、按什么规则解释，见该体系的 skill。原文、起卦或抽牌的步骤、异文和书目在同目录的 `reference/`：
-
-- [.agents/skills/zhouyi/SKILL.md](.agents/skills/zhouyi/SKILL.md)，材料在 [.agents/skills/zhouyi/reference/](.agents/skills/zhouyi/reference/)
-- [.agents/skills/tarot/SKILL.md](.agents/skills/tarot/SKILL.md)，材料在 [.agents/skills/tarot/reference/](.agents/skills/tarot/reference/)
-
-不要把某一体系的细则整段写进本文件或 README。
+解释规则在 `.agents/skills/`，由 skill 机制自动载入。某一体系的长材料在该 skill 的 `reference/`。不要把细则整段写进本文件或 README。
 
 ## 引擎做什么
 
@@ -26,7 +21,7 @@ npm run cast -- --question "这件事可做吗"
 npm run cast -- --system tarot --question "这件事可做吗"
 ```
 
-默认输出 JSON。构建后可用 `npx arcane-engine cast …`。标志齐全时不进入交互；缺项或冲突则以非零状态退出。完整例子与记录字段见用法 skill。
+默认输出 JSON。构建后可用 `npx arcane-engine cast …`。标志齐全时不进入交互；缺项或冲突则以非零状态退出。完整例子与记录字段不写在本文件，由自动载入的 skill 说明。
 
 `npm run dev`（端口 **43123**）是给人用的桌面，不是 agent 的默认路径。
 
