@@ -1,3 +1,5 @@
+[English](README.md) | [简体中文](README.zh-CN.md)
+
 # Arcane Engine
 
 [![GitHub stars](https://img.shields.io/github/stars/0xWelt/arcane-engine?style=social)](https://github.com/0xWelt/arcane-engine)
@@ -13,19 +15,19 @@ Cast one question, keep a structured record, and leave the reading to a person. 
 ## Run
 
 ```bash
-npm install
-npm run dev
+vp install
+vp dev
 ```
 
 The dev server listens on port **43123**.
 
 ```bash
-npm test
-npm run build
-npm run preview
+vp test
+vp run build
+vp run preview
 ```
 
-`npm run build` writes a static site to `dist/`. Any static file server can host it. After the page loads, it does not need a network.
+`vp run build` writes a static site to `dist/` and bundles the command-line tool. Any static file server can host the site. After the page loads, it does not need a network.
 
 Agent and command-line usage is in [AGENTS.md](AGENTS.md).
 

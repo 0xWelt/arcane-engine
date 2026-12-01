@@ -1,9 +1,5 @@
 import { productName } from "../../branding.ts";
-import {
-  castFromNumbers,
-  throwThreeCoins,
-  type LineValue,
-} from "./engine.ts";
+import { castFromNumbers, throwThreeCoins, type LineValue } from "./engine.ts";
 import {
   presentZhouyi,
   type ConventionId,
@@ -102,11 +98,7 @@ function hexRef(view: ZhouyiView, which: "original" | "changed"): HexagramRef {
   };
 }
 
-export function recordFromView(
-  view: ZhouyiView,
-  detail: ZhouyiDetail,
-  castAt: Date,
-): ZhouyiRecord {
+export function recordFromView(view: ZhouyiView, detail: ZhouyiDetail, castAt: Date): ZhouyiRecord {
   return {
     engine: productName,
     systemId: "zhouyi",
@@ -116,7 +108,8 @@ export function recordFromView(
     title: view.title,
     method: view.method,
     methodLabel: view.methodLabel,
-    convention: view.method === "coins" ? { id: view.convention.id, detail: view.convention.detail } : null,
+    convention:
+      view.method === "coins" ? { id: view.convention.id, detail: view.convention.detail } : null,
     numbers: view.numbers,
     values: view.values,
     rows: view.rows,

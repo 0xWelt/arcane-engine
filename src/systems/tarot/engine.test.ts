@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { CARDS } from "./catalog.ts";
 import { drawCards, shuffle, type DrawRng } from "./engine.ts";
 

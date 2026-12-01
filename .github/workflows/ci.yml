@@ -14,20 +14,21 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Setup Node
-        uses: actions/setup-node@v7
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1.22.0
         with:
           node-version: "26"
-          cache: npm
+          cache: true
+          run-install: false
 
       - name: Install dependencies
-        run: npm ci
+        run: vp install --frozen-lockfile
 
-      - name: Lint
-        run: npm run lint
+      - name: Check format, lint, and types
+        run: vp check
 
       - name: Test
-        run: npm test
+        run: vp test
 
       - name: Build
-        run: npm run build
+        run: vp run build

@@ -3,8 +3,7 @@ import { formatShanghai } from "../../lib/time.ts";
 import { SOURCE_CITATION, cardById, displayName, type TarotCard } from "./catalog.ts";
 import { resolveScheme, spreadById, type PositionSchemeId, type SpreadId } from "./spreads.ts";
 
-export const CAVEAT =
-  "这是传统的牌义对照，不是必然的预言，也不能代替医疗、法律或财务上的判断。";
+export const CAVEAT = "这是传统的牌义对照，不是必然的预言，也不能代替医疗、法律或财务上的判断。";
 
 export const READING_NOTE =
   "按抽出的牌与正逆位，读韦特《塔罗图解钥匙》（1910）第三部的占卜义。简述是本仓库自撰的短注，不是原文。附录《牌义补遗》只作参照，不替换正条。引擎不断语。";
@@ -185,16 +184,15 @@ function renderPlainText(view: TarotView): string {
   const selected = view.citations.flatMap((cite) => {
     const note = cite.note ? [cite.note] : [];
     const kind = cite.textKind === "additional" ? "附义（韦特附录）" : "原文（Waite, 1910）";
-    return [
-      `${cite.heading}`,
-      ...note,
-      `${kind}：${cite.text}`,
-      `简述：${cite.gloss}`,
-    ];
+    return [`${cite.heading}`, ...note, `${kind}：${cite.text}`, `简述：${cite.gloss}`];
   });
   const support =
     view.support.length > 0
-      ? ["", "参照（附义，不是当读）", ...view.support.map((block) => `${block.label}：${block.text}`)]
+      ? [
+          "",
+          "参照（附义，不是当读）",
+          ...view.support.map((block) => `${block.label}：${block.text}`),
+        ]
       : [];
   return [
     `${productName} · 塔罗`,
