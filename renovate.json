@@ -1,0 +1,17 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "rebaseWhen": "behind-base-branch",
+  "automerge": true,
+  "automergeType": "pr",
+  "platformAutomerge": true,
+  "internalChecksFilter": "strict",
+  "packageRules": [
+    {
+      "description": "Group patch and minor updates together",
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "dependencies (minor and patch)",
+      "groupSlug": "dependencies-minor-patch"
+    }
+  ]
+}
