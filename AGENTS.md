@@ -43,6 +43,10 @@ vp run cast -- --question "这件事可做吗"
 
 依赖更新由 Renovate 按 Asia/Shanghai 处理。每周一凌晨把 minor、patch、pin、digest 合成一个 PR，检查通过后自动 squash 合入；lockfile 维护同样自动合入。major 更新仍开一个 PR，人工审核后 squash 合入。`vite-plus` 与 `@voidzero-dev/vite-plus-core` 必须锁步升级，单独分组，人工审核后合入。
 
+提交说明用 Conventional Commits。类型用 `feat`、`fix`、`docs`、`chore`、`refactor`、`test`、`ci`、`style`，范围可以不写。例如：`feat(ui): put ritual objects on the Zhouyi and Tarot stages`。
+
+开出或更新 pull request 之后，盯住这次的 CI，直到通过。检查失败就查原因并修好，不要把红着的 PR 放着不管。
+
 新体系放在 `src/systems/<id>/`，并在 `src/systems/registry.ts` 登记，与现有体系并列。
 
 1. 起卦或抽牌、选辞、JSON 与 `plainText` 写在无 React、无 DOM 的 TypeScript 里，供命令行引用。

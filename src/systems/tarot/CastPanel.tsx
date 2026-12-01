@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { CastProps } from "../types.ts";
 import { draftFieldsFromRecord, castTarot } from "./cast.ts";
+import { TarotCardBack } from "./Figures.tsx";
 import { loadSettings, saveSettings } from "./settings.ts";
 import { POSITION_SCHEMES, SPREADS, type PositionSchemeId, type SpreadId } from "./spreads.ts";
 
@@ -127,13 +128,18 @@ export function TarotCast({ question, onComplete }: CastProps) {
         </p>
       ) : null}
 
+      <div className="deck" aria-hidden="true">
+        <TarotCardBack />
+        <TarotCardBack />
+        <TarotCardBack />
+      </div>
       <div className="actions">
         <button type="button" className="btn btn-primary" onClick={draw} disabled={working}>
           {working ? "抽牌中" : "抽牌"}
         </button>
       </div>
       <p className="fine">
-        使用标准 Rider-Waite-Smith
+        牌组在布上。抽出之后按位置逐张翻开。使用标准 Rider-Waite-Smith
         七十八张牌，洗牌后不放回抽取。引擎只交出抽出的牌和当读的文本，不断语。
       </p>
     </div>

@@ -1,208 +1,178 @@
-import { useMemo, useState } from "react";
-import { productLine, productName, productTagline } from "../branding.ts";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { productName } from "../branding.ts";
 import { loadHistory, saveHistory } from "../lib/storage.ts";
 import { textFormat } from "../lib/text-format.ts";
-import { systemById, systems } from "../systems/registry.ts";
+import { systemById } from "../systems/registry.ts";
 import type { ReadingDraft, StoredReading } from "../systems/types.ts";
+import { Foyer } from "./Foyer.tsx";
+import { parseRoute, stageName, appHref } from "./route.ts";
+import { Stage } from "./Stage.tsx";
+import {
+  applyColorScheme,
+  loadColorScheme,
+  saveColorScheme,
+  type ColorSchemeChoice,
+} from "./theme.ts";
+import { TopBar } from "./TopBar.tsx";
 
-function Shown({ record }: { record: StoredReading }) {
-  const Result = systemById(record.systemId)?.Result;
-  if (!Result) return <pre className="plain-fallback">{record.plainText}</pre>;
-  return <Result record={record} />;
+function prefersReducedMotion(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function applyStage(route: ReturnType<typeof parseRoute>): void {
+  const nextSystem = route.kind === "system" ? systemById(route.id) : undefined;
+  document.documentElement.dataset.stage = stageName(route);
+  document.title = nextSystem ? `${nextSystem.name} · ${productName}` : productName;
 }
 
 export function App() {
+  const base = import.meta.env.BASE_URL;
+  const [pathname, setPathname] = useState(() => window.location.pathname);
+  const [choice, setChoiceState] = useState<ColorSchemeChoice>(() => loadColorScheme());
   const [question, setQuestion] = useState("");
-  const [systemId, setSystemId] = useState(systems[0]?.id ?? "");
-  const [record, setRecord] = useState<StoredReading | null>(null);
   const [history, setHistory] = useState<StoredReading[]>(() => loadHistory());
-  const [copied, setCopied] = useState(false);
+  const [shown, setShown] = useState<Record<string, StoredReading | null>>({});
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copyError, setCopyError] = useState("");
-  const [confirmClear, setConfirmClear] = useState(false);
-  const system = useMemo(() => systemById(systemId) ?? systems[0], [systemId]);
-  const exportText = record ? textFormat(record.plainText) : "";
-  const logoSrc = `${import.meta.env.BASE_URL}logo.png`;
+  const pendingScroll = useRef<string | null>(null);
+
+  const route = useMemo(() => parseRoute(pathname, base), [pathname, base]);
+  const routeKey = route.kind === "system" ? route.id : route.kind;
+  const system = route.kind === "system" ? systemById(route.id) : undefined;
+  const record = system ? (shown[system.id] ?? null) : null;
+
+  useEffect(() => {
+    const onPop = () => {
+      const nextPath = window.location.pathname;
+      applyStage(parseRoute(nextPath, base));
+      setPathname(nextPath);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [base]);
+
+  useEffect(() => {
+    applyStage(route);
+  }, [route]);
+
+  useEffect(() => {
+    applyColorScheme(choice, document.documentElement);
+  }, [choice]);
+
+  useEffect(() => {
+    if (!record || pendingScroll.current !== record.id) return;
+    pendingScroll.current = null;
+    document.getElementById("result")?.scrollIntoView({
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+      block: "start",
+    });
+  }, [record]);
+
+  function navigate(target: string) {
+    const next = appHref(target, base);
+    if (next !== window.location.pathname) window.history.pushState(null, "", next);
+    const nextRoute = parseRoute(window.location.pathname, base);
+    applyStage(nextRoute);
+    setPathname(window.location.pathname);
+    setCopyError("");
+  }
+
+  function setChoice(next: ColorSchemeChoice) {
+    applyColorScheme(next, document.documentElement);
+    saveColorScheme(next);
+    setChoiceState(next);
+  }
 
   function onComplete(draft: ReadingDraft) {
     const next: StoredReading = {
       ...draft,
       id: crypto.randomUUID(),
     };
-    setRecord(next);
+    pendingScroll.current = next.id;
+    setShown((current) => ({ ...current, [draft.systemId]: next }));
     setHistory((current) => saveHistory([next, ...current]));
-    setCopied(false);
+    setCopiedId(null);
     setCopyError("");
-    requestAnimationFrame(() => {
-      document.getElementById("result")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function openRecord(item: StoredReading) {
+    pendingScroll.current = item.id;
+    setQuestion(item.question);
+    setShown((current) => ({ ...current, [item.systemId]: item }));
+    setCopiedId(null);
+    setCopyError("");
+    navigate(item.systemId);
+  }
+
+  function removeRecord(id: string) {
+    setHistory((current) => saveHistory(current.filter((item) => item.id !== id)));
+    setShown((current) => {
+      const next = { ...current };
+      for (const key of Object.keys(next)) {
+        if (next[key]?.id === id) next[key] = null;
+      }
+      return next;
     });
+    if (copiedId === id) setCopiedId(null);
+  }
+
+  function clearHistory() {
+    setHistory(saveHistory([]));
+    setShown({});
+    setCopiedId(null);
+    setCopyError("");
   }
 
   async function copyRecord() {
-    if (!exportText) return;
+    if (!record) return;
     try {
-      await navigator.clipboard.writeText(exportText);
-      setCopied(true);
+      await navigator.clipboard.writeText(textFormat(record.plainText));
+      setCopiedId(record.id);
       setCopyError("");
     } catch {
-      setCopied(false);
+      setCopiedId(null);
       setCopyError("剪贴板没有写入。请从下面的记录里复制。");
     }
   }
 
-  function removeRecord(id: string) {
-    const next = history.filter((item) => item.id !== id);
-    setHistory(saveHistory(next));
-    if (record?.id === id) setRecord(null);
-  }
-
   return (
-    <div className="shell">
-      <header className="masthead">
-        <img
-          className="mark-img"
-          src={logoSrc}
-          alt=""
-          width={64}
-          height={64}
-          onError={(event) => {
-            event.currentTarget.hidden = true;
-          }}
+    <div className="desk">
+      <TopBar
+        currentId={system?.id ?? null}
+        foyerCurrent={route.kind === "foyer"}
+        choice={choice}
+        href={(target) => appHref(target, base)}
+        onNavigate={navigate}
+        onScheme={setChoice}
+      />
+      {system ? (
+        <Stage
+          key={routeKey}
+          system={system}
+          question={question}
+          onQuestion={setQuestion}
+          record={record}
+          history={history}
+          copied={copiedId === record?.id}
+          copyError={copyError}
+          onComplete={onComplete}
+          onCopy={() => void copyRecord()}
+          onOpen={openRecord}
+          onRemove={removeRecord}
+          onClear={clearHistory}
         />
-        <div>
-          <p className="mark">{productName}</p>
-          <p className="tag">{productTagline}</p>
-          <p className="line">{productLine}</p>
-        </div>
-      </header>
-
-      <div className="layout">
-        <main>
-          <section className="panel" aria-labelledby="ask-heading">
-            <h1 id="ask-heading">所问</h1>
-            <label className="question-label" htmlFor="question">
-              一次只记一件事
-            </label>
-            <textarea
-              id="question"
-              value={question}
-              maxLength={800}
-              rows={3}
-              placeholder="把要问的事写在这里"
-              onChange={(event) => setQuestion(event.target.value)}
-            />
-          </section>
-
-          <section className="panel" aria-labelledby="system-heading">
-            <h2 id="system-heading">体系</h2>
-            <p className="fine" id="system-note">
-              每个体系单独起算。
-            </p>
-            <div className="system-list" role="group" aria-describedby="system-note">
-              {systems.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={item.id === system?.id ? "system-card is-selected" : "system-card"}
-                  aria-pressed={item.id === system?.id}
-                  onClick={() => setSystemId(item.id)}
-                >
-                  <span>{item.name}</span>
-                  <span>{item.summary}</span>
-                </button>
-              ))}
-            </div>
-            {system ? (
-              <system.Cast key={system.id} question={question} onComplete={onComplete} />
-            ) : null}
-          </section>
-
-          <section className="panel" id="result" aria-labelledby="result-heading">
-            <div className="result-bar">
-              <h2 id="result-heading">结果</h2>
-              {record ? (
-                <button type="button" className="btn btn-primary" onClick={() => void copyRecord()}>
-                  {copied ? "已复制" : "复制结果"}
-                </button>
-              ) : null}
-            </div>
-            {copyError ? (
-              <p className="form-error" role="alert">
-                {copyError}
-              </p>
-            ) : null}
-            {record ? (
-              <>
-                <Shown record={record} />
-                <div className="export-block">
-                  <label htmlFor="export-text">可粘贴的记录</label>
-                  <p className="fine">
-                    与命令行 --format text 相同，含所问与这次起算。把这段交给
-                    agent，或自己按原文阅读。
-                  </p>
-                  <textarea
-                    id="export-text"
-                    className="copy-fallback"
-                    readOnly
-                    value={exportText}
-                    onFocus={(event) => event.currentTarget.select()}
-                  />
-                </div>
-              </>
-            ) : (
-              <p className="empty">起卦或抽牌之后，图象和当读的文本会出现在这里。</p>
-            )}
-          </section>
-        </main>
-
-        <aside className="panel history" aria-labelledby="history-heading">
-          <div className="result-bar">
-            <h2 id="history-heading">本机记录</h2>
-            {history.length > 0 ? (
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() => {
-                  if (!confirmClear) {
-                    setConfirmClear(true);
-                    return;
-                  }
-                  setHistory(saveHistory([]));
-                  setRecord(null);
-                  setConfirmClear(false);
-                }}
-              >
-                {confirmClear ? "确认清空" : "清空"}
-              </button>
-            ) : null}
-          </div>
-          {history.length === 0 ? (
-            <p className="empty">记录只留在这台浏览器里，不会送到别处。</p>
-          ) : (
-            <ul>
-              {history.map((item) => {
-                const owner = systemById(item.systemId);
-                return (
-                  <li key={item.id}>
-                    <button type="button" className="history-open" onClick={() => setRecord(item)}>
-                      <span>{owner?.name ?? item.systemId}</span>
-                      <strong>{item.title}</strong>
-                      <span>{item.question}</span>
-                      <span>{item.timeLabel}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost"
-                      onClick={() => removeRecord(item.id)}
-                    >
-                      删除
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </aside>
-      </div>
+      ) : (
+        <Foyer
+          key="foyer"
+          missing={route.kind === "missing"}
+          history={history}
+          href={(target) => appHref(target, base)}
+          onNavigate={navigate}
+          onOpen={openRecord}
+          onRemove={removeRecord}
+          onClear={clearHistory}
+        />
+      )}
     </div>
   );
 }

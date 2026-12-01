@@ -2,7 +2,16 @@ import { useEffect, useRef, useState } from "react";
 import type { CastProps } from "../types.ts";
 import { castZhouyi, draftFieldsFromRecord } from "./cast.ts";
 import { HEXAGRAMS } from "./catalog.ts";
-import { castFromNumbers, throwThreeCoins, type CoinFace, type LineValue } from "./engine.ts";
+import { CashCoin, ThrowLog } from "./Coins.tsx";
+import {
+  LINE_POSITIONS,
+  castFromNumbers,
+  throwThreeCoins,
+  valueFromBacks,
+  type CoinFace,
+  type LineValue,
+} from "./engine.ts";
+import { HexFigure } from "./Figures.tsx";
 import { CONVENTIONS, type ConventionId } from "./present.ts";
 import { loadConvention, saveConvention } from "./settings.ts";
 
@@ -100,10 +109,7 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
       if (index === 6) {
         setSpinning(false);
         setActive(null);
-        setFacesNow(null);
         finishCoins(coinFaces, text);
-        setProgress([]);
-        setProgressFaces([]);
         return;
       }
       setSpinning(true);
@@ -123,9 +129,6 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
           setActive(null);
           if (index === 5) {
             finishCoins(coinFaces, text);
-            setProgress([]);
-            setProgressFaces([]);
-            setFacesNow(null);
           }
           return;
         }
@@ -232,21 +235,29 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
 
       {mode === "auto" ? (
         <div className="throw-panel">
-          <p>六次都从初爻摇起，末次是上爻。少阳、少阴不动；老阳变阴，老阴变阳。</p>
-          <div className="coin-row" aria-live="polite">
-            {(facesNow ?? [null, null, null]).map((face, index) => (
-              <span key={index} className={spinning ? "coin is-spinning" : "coin"}>
-                {spinning || !face ? "钱" : face === "back" ? "背" : "字"}
-              </span>
-            ))}
-          </div>
-          <p className="fine">
-            {active === null
-              ? progress.length
-                ? `已得 ${progress.length} 爻。`
-                : "尚未摇。"
-              : `正在摇${["初", "二", "三", "四", "五", "上"][active]}爻。`}
+          <p>
+            六次都从初爻摇起，末次是上爻。少阳、少阴不动；老阳变阴，老阴变阳。掷过的钱留在席上。
           </p>
+          <div className="rite">
+            <div className="coin-mat">
+              <div className="coin-row" aria-live="polite">
+                {(facesNow ?? [null, null, null]).map((face, index) => (
+                  <CashCoin key={index} face={spinning ? null : face} spinning={spinning} />
+                ))}
+              </div>
+              <p className="fine">
+                {active !== null
+                  ? `正在摇${["初", "二", "三", "四", "五", "上"][active]}爻。`
+                  : progress.length >= 6
+                    ? "六爻已齐。初爻在下。"
+                    : progress.length
+                      ? `已得 ${progress.length} 爻。席上留着这几掷。`
+                      : "尚未摇。三枚钱在席上。"}
+              </p>
+              <ThrowLog faces={progressFaces} values={progress} />
+            </div>
+            <HexFigure values={progress} guides label="正在长成的卦，初爻在下" />
+          </div>
           <div className="actions">
             <button
               type="button"
@@ -264,16 +275,8 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
             >
               逐爻摇
             </button>
-            {spinning || progress.length > 0 ? (
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() => {
-                  stop();
-                  setProgress([]);
-                  setProgressFaces([]);
-                }}
-              >
+            {spinning ? (
+              <button type="button" className="btn btn-ghost" onClick={stop}>
                 停下
               </button>
             ) : null}
@@ -283,42 +286,48 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
 
       {mode === "manual" ? (
         <div className="manual">
-          <p>按已经选定的钱面，从初爻到上爻，记下每一爻三枚钱。</p>
-          {manual.map((row, line) => (
-            <fieldset key={line}>
-              <legend>{["初爻", "二爻", "三爻", "四爻", "五爻", "上爻"][line]}</legend>
-              {row.map((face, coin) => (
-                <div key={coin} className="face-pair">
-                  <button
-                    type="button"
-                    aria-pressed={face === "back"}
-                    onClick={() =>
-                      setManual((current) => {
-                        const next = current.map((item) => [...item] as ManualRow);
-                        next[line][coin] = "back";
-                        return next;
-                      })
-                    }
-                  >
-                    背
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={face === "character"}
-                    onClick={() =>
-                      setManual((current) => {
-                        const next = current.map((item) => [...item] as ManualRow);
-                        next[line][coin] = "character";
-                        return next;
-                      })
-                    }
-                  >
-                    字
-                  </button>
-                </div>
-              ))}
-            </fieldset>
-          ))}
+          <p>按已经选定的钱面，从初爻到上爻，点每枚钱来翻面。背是光面，字是有字的一面。</p>
+          <div className="rite">
+            <div className="coin-mat">
+              <div className="manual-lines">
+                {manual.map((row, line) => (
+                  <div key={LINE_POSITIONS[line]} className="manual-line">
+                    <span>{LINE_POSITIONS[line]}</span>
+                    {row.map((face, coin) => (
+                      <button
+                        key={coin}
+                        type="button"
+                        className="coin-place"
+                        aria-pressed={face !== null}
+                        aria-label={`${LINE_POSITIONS[line]}第${coin + 1}枚，${
+                          face === "back" ? "背" : face === "character" ? "字" : "未放"
+                        }`}
+                        onClick={() =>
+                          setManual((current) => {
+                            const next = current.map((item) => [...item] as ManualRow);
+                            const now = next[line][coin];
+                            next[line][coin] = now === "back" ? "character" : "back";
+                            return next;
+                          })
+                        }
+                      >
+                        <CashCoin face={face} small decorative />
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+            <HexFigure
+              values={manual.map((row) =>
+                row.some((face) => face === null)
+                  ? null
+                  : valueFromBacks(row.filter((face) => face === "back").length),
+              )}
+              guides
+              label="手录将成的卦，初爻在下"
+            />
+          </div>
           <button type="button" className="btn btn-primary" onClick={castManual}>
             按手录成卦
           </button>
@@ -351,12 +360,15 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
             </label>
           </div>
           {preview ? (
-            <p className="fine">
-              上卦先天 {preview.upper.xian}，下卦先天 {preview.lower.xian}，动爻第 {preview.moving}{" "}
-              爻。
-            </p>
+            <>
+              <p className="fine">
+                上卦先天 {preview.upper.xian}，下卦先天 {preview.lower.xian}，动爻第{" "}
+                {preview.moving} 爻。
+              </p>
+              <HexFigure values={preview.values} label="两数将成的卦，初爻在下" />
+            </>
           ) : (
-            <p className="fine">填入两个正整数后，这里先显示余数，再决定是否成卦。</p>
+            <p className="fine">填入两个正整数后，这里先摆出将成的卦，再决定是否成卦。</p>
           )}
           <button type="button" className="btn btn-primary" onClick={castNumbers}>
             以这两数成卦
