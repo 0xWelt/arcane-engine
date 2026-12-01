@@ -28,12 +28,13 @@ description: >
 | `citations` | 当读。每条有 `heading`、英文 `text`、`gloss`、`textKind`。 |
 | `support` | 附录里的对照句，可与当读一起看。 |
 | `source` | 书名与版本。 |
-| `caveat` | 短句，页面上可见。解释以当读原文为主。 |
-| `plainText` | 开头是请 agent 帮助解释的提示，接着是所问、牌阵、位置和当读。与 `--format text` 相同。 |
+| `caveat` | 短句，只出现在 `plainText` 和 `--format text` 的末尾，不出现在结果桌面上。解释以当读原文为主。 |
+| `plainText` | 开头是请 agent 帮助解释的提示，接着是所问、牌阵、位置和当读，末尾是 `caveat`。与 `--format text` 相同。英文记录用英文提示、英文牌名和韦特英文，不附简述。 |
+| `locale` | `zh-Hans` 或 `en`。旧记录可以没有这一字段。 |
 
 `textKind: principal` 是第三部正条。`textKind: additional` 只在正条没有逆位段落时出现：圣杯二逆位，英文是附录的 Passion，不得说成正条。
 
-`gloss` 和中文牌名是仓库自撰，不是韦特的话，不得写成「韦特说」。英文与 `src/systems/tarot/data/cards.json`、[reference/02-韦特占卜义.md](reference/02-韦特占卜义.md) 一致。冲突时以英文正条为准。
+`gloss` 和中文牌名不是韦特的话，不得写成「韦特说」。中文牌名选用通行的 RWS 中文，异称见 [reference/06-中英术语.md](reference/06-中英术语.md)。英文与 `src/systems/tarot/data/cards.json`、[reference/02-韦特占卜义.md](reference/02-韦特占卜义.md) 一致。冲突时以英文正条为准。英文记录不收入简述，以免把它当成韦特的英文。
 
 ## 按问题打开哪一份 reference
 
@@ -44,6 +45,7 @@ description: >
 | 单张、三张怎么读；凯尔特十字和书中另外两种阵的步骤 | [reference/03-牌阵与实操.md](reference/03-牌阵与实操.md) |
 | 逆位从哪来、哪些牌写「意思不变」、圣杯二 | [reference/04-正逆位.md](reference/04-正逆位.md) |
 | 1910 年书、维基文库、什么没有收进仓库 | [reference/05-书目与版权.md](reference/05-书目与版权.md) |
+| 中英牌名、正逆位、牌阵，以及哪些中文是异称 | [reference/06-中英术语.md](reference/06-中英术语.md) |
 
 ## 默认读法
 

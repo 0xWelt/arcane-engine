@@ -1,3 +1,5 @@
+import { deskCopy, systemName } from "../i18n/copy.ts";
+import { useLocale } from "../i18n/context.tsx";
 import type { DivinationSystem, ReadingDraft, StoredReading } from "../systems/types.ts";
 import { History } from "./History.tsx";
 
@@ -28,7 +30,10 @@ export function Stage({
   onRemove: (id: string) => void;
   onClear: () => void;
 }) {
+  const locale = useLocale();
+  const copy = deskCopy(locale);
   const Result = system.Result;
+  const name = systemName(system.id, locale);
   return (
     <main className={`stage stage-${system.id}`}>
       <div className="stage-grid">
@@ -46,33 +51,33 @@ export function Stage({
                 </span>
               ) : null}
               <div>
-                <p className="kicker">{system.name}</p>
-                <h1 id="ask-heading">所问</h1>
+                <p className="kicker">{name}</p>
+                <h1 id="ask-heading">{copy.question}</h1>
               </div>
             </div>
             <label className="question-label" htmlFor="question">
-              一次只记一件事
+              {copy.oneMatter}
             </label>
             <textarea
               id="question"
               value={question}
               maxLength={800}
               rows={3}
-              placeholder="把要问的事写在这里"
+              placeholder={copy.questionPlaceholder}
               onChange={(event) => onQuestion(event.target.value)}
             />
           </section>
 
-          <section className="ritual" aria-label={system.name}>
+          <section className="ritual" aria-label={name}>
             <system.Cast question={question} record={record} onComplete={onComplete} />
           </section>
 
           <section className="outcome" id="result" aria-labelledby="result-heading">
             <div className="result-bar">
-              <h2 id="result-heading">结果</h2>
+              <h2 id="result-heading">{copy.result}</h2>
               {record ? (
                 <button type="button" className="btn btn-primary" onClick={onCopy}>
-                  {copied ? "已复制" : "复制结果"}
+                  {copied ? copy.copied : copy.copyResult}
                 </button>
               ) : null}
             </div>
@@ -81,11 +86,7 @@ export function Stage({
                 {copyError}
               </p>
             ) : null}
-            {record ? (
-              <Result record={record} />
-            ) : (
-              <p className="empty">起卦或抽牌之后，当读会出现在这里。</p>
-            )}
+            {record ? <Result record={record} /> : <p className="empty">{copy.emptyResult}</p>}
           </section>
         </div>
         <History

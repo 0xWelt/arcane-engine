@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { deskCopy } from "../../i18n/copy.ts";
+import { useLocale } from "../../i18n/context.tsx";
 import { cardArtUrl } from "./art.ts";
 import type { TarotCard } from "./catalog.ts";
 import { orientationOf } from "./present.ts";
@@ -54,8 +56,13 @@ export function TarotCardFace({
   positionLabel?: string;
   revealed: boolean;
 }) {
-  const orientation = orientationOf(upright);
-  const alt = `${positionLabel ? `${positionLabel}，` : ""}${card.nameZh}（${card.nameEn}，${orientation}）`;
+  const locale = useLocale();
+  const copy = deskCopy(locale);
+  const orientation = orientationOf(upright, locale);
+  const alt =
+    locale === "en"
+      ? `${positionLabel ? `${positionLabel}, ` : ""}${card.nameEn} (${card.nameZh}, ${orientation})`
+      : `${positionLabel ? `${positionLabel}，` : ""}${card.nameZh}（${card.nameEn}，${orientation}）`;
   const url = cardArtUrl(card.id);
   const [ready, setReady] = useState(false);
   const open = revealed && ready;
@@ -99,7 +106,7 @@ export function TarotCardFace({
           </div>
         </div>
       </div>
-      <p className="tarot-orient">{open ? orientation : "未翻开"}</p>
+      <p className="tarot-orient">{open ? orientation : copy.unopened}</p>
       {positionLabel ? <figcaption className="tarot-pos">{positionLabel}</figcaption> : null}
     </figure>
   );

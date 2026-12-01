@@ -28,8 +28,9 @@ description: >
 | `citations` | 当读。`role: primary` 是主辞，`secondary` 是辅辞。`heading` 标明本卦或之卦、卦辞或某爻。 |
 | `support` | 参照：卦辞（若未入当读）、彖、大象、相关小象，数字起卦时还有体用标签。与 `citations` 对照着读。 |
 | `detail` | 六爻自下而上的 6/7/8/9，以及三钱的字背约定（若有）。 |
-| `caveat` | 短句，页面上可见。解释以当读原文为主。 |
-| `plainText` | 开头是请 agent 帮助解释的提示，接着是所问、方法和当读。与 `--format text` 相同。 |
+| `caveat` | 短句，只出现在 `plainText` 和 `--format text` 的末尾，不出现在结果桌面上。解释以当读原文为主。 |
+| `plainText` | 开头是请 agent 帮助解释的提示，接着是所问、方法和当读，末尾是 `caveat`。与 `--format text` 相同。`--locale en` 或桌面切到英文时，提示、栏目和这句短句用英文；卦爻辞仍是中文。 |
+| `locale` | `zh-Hans` 或 `en`。旧记录可以没有这一字段。 |
 
 `src/systems/zhouyi/data/hexagrams.json` 与 [reference/02-六十四卦经文.md](reference/02-六十四卦经文.md) 是同一份卦爻辞、彖、大象、小象。记录里已经选出的句子不要改字。记录里没有的句子，先到经文篇核对，再标明是参照。
 
@@ -43,6 +44,7 @@ description: >
 | 三钱字背、大衍三变、梅花两数与体用的出处和边界 | [reference/04-起卦法.md](reference/04-起卦法.md) |
 | 变了几爻读哪一句、七条原文、前十后十、大畜之巽算例 | [reference/05-解卦体例.md](reference/05-解卦体例.md) |
 | 仓库用字和通行本不一致、哪本书本次核过 | [reference/06-异文注疏与书目.md](reference/06-异文注疏与书目.md) |
+| 中英栏目名、卦名拼音、哪些词不翻译 | [reference/07-中英术语.md](reference/07-中英术语.md) |
 
 ## 默认选辞
 

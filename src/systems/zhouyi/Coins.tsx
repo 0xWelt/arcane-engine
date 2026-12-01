@@ -1,4 +1,7 @@
 import { useId } from "react";
+import { deskCopy } from "../../i18n/copy.ts";
+import { useLocale } from "../../i18n/context.tsx";
+import { LINE_PLACES, VALUE_EN } from "../../i18n/glossary.ts";
 import { LINE_POSITIONS, VALUE_NAME, isMoving, type CoinFace, type LineValue } from "./engine.ts";
 
 function CoinFaceArt({ face, raw, grain }: { face: CoinFace; raw: string; grain: boolean }) {
@@ -85,9 +88,17 @@ export function CashCoin({
   label?: string;
 }) {
   const raw = useId().replace(/:/g, "");
+  const copy = deskCopy(useLocale());
   const land: CoinFace = face ?? "character";
   const spoken =
-    label ?? (tossing ? "钱在转" : land === "back" ? "背" : land === "character" ? "字" : "钱");
+    label ??
+    (tossing
+      ? copy.coinSpinning
+      : land === "back"
+        ? copy.back
+        : land === "character"
+          ? copy.character
+          : copy.coin);
   const size = small ? "cash is-small" : "cash";
   const motion = tossing && !small ? " is-tossing" : "";
 
@@ -127,22 +138,29 @@ export function ThrowLog({
   faces: readonly (readonly CoinFace[])[];
   values: readonly LineValue[];
 }) {
+  const locale = useLocale();
   if (values.length === 0) return null;
   return (
     <ol className="throw-log">
       {values.map((value, index) => (
         <li key={LINE_POSITIONS[index]}>
-          <span>{LINE_POSITIONS[index]}</span>
+          <span>{locale === "en" ? LINE_PLACES[index].en : LINE_POSITIONS[index]}</span>
           <span className="throw-coins">
             {(faces[index] ?? []).map((face, coin) => (
               <CashCoin key={coin} face={face} small />
             ))}
           </span>
           <span>
-            {VALUE_NAME[value]} {value}
+            {locale === "en" ? VALUE_EN[VALUE_NAME[value]] : VALUE_NAME[value]} {value}
           </span>
           <span className={isMoving(value) ? "is-moving" : ""}>
-            {isMoving(value) ? "动" : "静"}
+            {isMoving(value)
+              ? locale === "en"
+                ? "moving"
+                : "动"
+              : locale === "en"
+                ? "static"
+                : "静"}
           </span>
         </li>
       ))}

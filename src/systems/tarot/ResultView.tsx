@@ -1,5 +1,6 @@
+import { deskCopy, systemName } from "../../i18n/copy.ts";
+import { useLocale } from "../../i18n/context.tsx";
 import type { ResultProps, StoredReading } from "../types.ts";
-import { IMAGE_CREDIT } from "./art.ts";
 import { presentTarot, type TarotDetail } from "./present.ts";
 
 function isDetail(value: unknown): value is TarotDetail {
@@ -16,52 +17,59 @@ export function TarotResult({ record }: ResultProps) {
 }
 
 function TarotReading({ record, detail }: { record: StoredReading; detail: TarotDetail }) {
+  const locale = useLocale();
+  const copy = deskCopy(locale);
   const view = presentTarot({
     question: record.question,
     castAt: new Date(record.castAt),
     detail,
+    locale,
   });
 
   return (
     <article className="result">
       <header className="result-meta">
-        <p className="eyebrow">塔罗 · {view.spreadLabel}</p>
+        <p className="eyebrow">
+          {systemName("tarot", locale)} · {view.spreadLabel}
+        </p>
         <h2>{view.title}</h2>
         <p className="question-quote">「{view.question}」</p>
         <dl>
           <div>
-            <dt>时间</dt>
+            <dt>{copy.time}</dt>
             <dd>{view.timeLabel}</dd>
           </div>
           <div>
-            <dt>立场</dt>
+            <dt>{copy.positions}</dt>
             <dd>{view.positionsLabel}</dd>
           </div>
           <div>
-            <dt>逆位</dt>
-            <dd>{view.reversalsAllowed ? "允许，各张独立判定" : "关闭，全部正位"}</dd>
+            <dt>{copy.reversals}</dt>
+            <dd>{view.reversalsAllowed ? copy.reversalsOn : copy.reversalsOff}</dd>
           </div>
         </dl>
       </header>
 
       <section className="reading">
-        <h3 className="section-label">当读</h3>
+        <h3 className="section-label">{copy.toRead}</h3>
         <p className="rule">{view.readingNote}</p>
         {view.citations.map((cite) => (
           <blockquote key={cite.heading} className="cite cite-primary">
-            <p className="cite-role">{cite.textKind === "additional" ? "附义" : "主辞"}</p>
+            <p className="cite-role">
+              {cite.textKind === "additional" ? copy.additional : copy.primary}
+            </p>
             <p className="cite-heading">{cite.heading}</p>
             {cite.note ? <p className="fine">{cite.note}</p> : null}
             <p className="cite-text">{cite.text}</p>
-            <p className="tarot-gloss">简述：{cite.gloss}</p>
+            {cite.gloss ? <p className="tarot-gloss">{copy.glossLine(cite.gloss)}</p> : null}
           </blockquote>
         ))}
       </section>
 
       {view.support.length > 0 ? (
         <section className="support">
-          <h3 className="section-label">参照</h3>
-          <p className="fine">这些是韦特附录中的附义，可与上面的当读对照。</p>
+          <h3 className="section-label">{copy.forComparison}</h3>
+          <p className="fine">{copy.supportTarot}</p>
           {view.support.map((block) => (
             <div key={block.label}>
               <h4>{block.label}</h4>
@@ -72,9 +80,9 @@ function TarotReading({ record, detail }: { record: StoredReading; detail: Tarot
       ) : null}
 
       <section className="support">
-        <h3 className="section-label">文本出处</h3>
+        <h3 className="section-label">{copy.textSource}</h3>
         <p className="fine">{view.source}</p>
-        <p className="fine">{IMAGE_CREDIT}</p>
+        <p className="fine">{copy.imageCredit}</p>
       </section>
     </article>
   );

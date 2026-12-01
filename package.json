@@ -2,7 +2,7 @@
   "name": "arcane-engine",
   "version": "0.1.0",
   "private": true,
-  "description": "A local desk for casting and recording divination. Zhouyi and Tarot are peer systems.",
+  "description": "An AI-driven modular divination engine. Each divinatory system is a module. It precisely reproduces the divinatory process in code, then provides AI interpretation.",
   "homepage": "https://0xwelt.github.io/arcane-engine/",
   "license": "MIT",
   "author": "0xWelt",

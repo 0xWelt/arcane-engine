@@ -1,4 +1,7 @@
 import { useRef, useState } from "react";
+import { deskCopy } from "../../i18n/copy.ts";
+import { useLocale } from "../../i18n/context.tsx";
+import { term, type TermId } from "../../i18n/glossary.ts";
 import type { CastProps } from "../types.ts";
 import { preloadCardArt } from "./art.ts";
 import { draftFieldsFromRecord, castTarot } from "./cast.ts";
@@ -25,6 +28,8 @@ function isDetail(value: unknown): value is TarotDetail {
 }
 
 export function TarotCast({ question, record, onComplete }: CastProps) {
+  const locale = useLocale();
+  const copy = deskCopy(locale);
   const initial = loadSettings();
   const [spread, setSpread] = useState<SpreadId>(initial.spread);
   const [positions, setPositions] = useState<PositionSchemeId>(
@@ -43,6 +48,7 @@ export function TarotCast({ question, record, onComplete }: CastProps) {
           question: record.question,
           castAt: new Date(record.castAt),
           detail: record.detail,
+          locale,
         })
       : null;
   const live = motion && record?.castAt === motion.castAt ? motion : null;
@@ -73,7 +79,7 @@ export function TarotCast({ question, record, onComplete }: CastProps) {
   function draw() {
     const text = question.trim();
     if (!text) {
-      setError("先写下要问的事。");
+      setError(copy.needQuestion);
       return;
     }
     setError("");
@@ -83,6 +89,7 @@ export function TarotCast({ question, record, onComplete }: CastProps) {
         spread,
         positions: spread === "three" ? positions : "single",
         reversals,
+        locale,
       });
       onComplete(draftFieldsFromRecord(next));
       for (const timer of timers.current) window.clearTimeout(timer);
@@ -120,7 +127,7 @@ export function TarotCast({ question, record, onComplete }: CastProps) {
   return (
     <div className="tarot-cast">
       <fieldset className="convention">
-        <legend>牌阵</legend>
+        <legend>{copy.spreadLegend}</legend>
         {SPREADS.map((item) => (
           <label key={item.id} className={item.id === spread ? "is-selected" : ""}>
             <input
@@ -130,8 +137,8 @@ export function TarotCast({ question, record, onComplete }: CastProps) {
               onChange={() => chooseSpread(item.id)}
             />
             <span>
-              {item.label}
-              {item.id === "three" ? "（默认）" : null}
+              {item.id === "single" ? copy.spreadSingle : copy.spreadThree}
+              {item.id === "three" ? copy.spreadDefault : null}
             </span>
           </label>
         ))}
@@ -139,7 +146,7 @@ export function TarotCast({ question, record, onComplete }: CastProps) {
 
       {spread === "three" ? (
         <fieldset className="convention">
-          <legend>三张的立场</legend>
+          <legend>{copy.positionsLegend}</legend>
           {threeSchemes.map((item) => (
             <label key={item.id} className={item.id === positions ? "is-selected" : ""}>
               <input
@@ -148,14 +155,16 @@ export function TarotCast({ question, record, onComplete }: CastProps) {
                 checked={item.id === positions}
                 onChange={() => choosePositions(item.id)}
               />
-              <span>{item.label}</span>
+              <span>
+                {item.id === "past-present-future" ? copy.schemePast : copy.schemeSituation}
+              </span>
             </label>
           ))}
         </fieldset>
       ) : null}
 
       <fieldset className="convention">
-        <legend>逆位</legend>
+        <legend>{copy.reversalsLegend}</legend>
         <label className={reversals ? "is-selected" : ""}>
           <input
             type="radio"
@@ -163,7 +172,7 @@ export function TarotCast({ question, record, onComplete }: CastProps) {
             checked={reversals}
             onChange={() => chooseReversals(true)}
           />
-          <span>允许逆位（默认。洗牌后每张牌单独判定正逆）</span>
+          <span>{copy.reversalsAllow}</span>
         </label>
         <label className={!reversals ? "is-selected" : ""}>
           <input
@@ -172,7 +181,7 @@ export function TarotCast({ question, record, onComplete }: CastProps) {
             checked={!reversals}
             onChange={() => chooseReversals(false)}
           />
-          <span>全部正位</span>
+          <span>{copy.reversalsAllUpright}</span>
         </label>
       </fieldset>
 
@@ -206,21 +215,24 @@ export function TarotCast({ question, record, onComplete }: CastProps) {
                     </div>
                   </div>
                 </div>
-                <p className="tarot-orient">未翻开</p>
-                <figcaption className="tarot-pos">{position.label}</figcaption>
+                <p className="tarot-orient">{copy.unopened}</p>
+                <figcaption className="tarot-pos">
+                  {position.id === "card"
+                    ? copy.thisCard
+                    : locale === "en"
+                      ? term(position.id as TermId, locale)
+                      : position.label}
+                </figcaption>
               </figure>
             ))}
       </div>
 
       <div className="actions">
         <button type="button" className="btn btn-primary" onClick={draw}>
-          抽牌
+          {copy.draw}
         </button>
       </div>
-      <p className="fine">
-        牌组在这一处。抽出之后按位置逐张翻开。使用标准 Rider-Waite-Smith
-        七十八张牌，洗牌后不放回抽取。
-      </p>
+      <p className="fine">{copy.deckNote}</p>
     </div>
   );
 }

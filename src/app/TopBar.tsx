@@ -1,13 +1,10 @@
 import { productName } from "../branding.ts";
+import { deskCopy, systemName } from "../i18n/copy.ts";
+import { useLocale, useSetLocale } from "../i18n/context.tsx";
+import { LOCALES, type Locale } from "../i18n/locale.ts";
 import { systems } from "../systems/registry.ts";
 import { isPlainClick } from "./route.ts";
 import type { ColorSchemeChoice } from "./theme.ts";
-
-const SCHEMES: readonly { id: ColorSchemeChoice; label: string }[] = [
-  { id: "system", label: "跟随系统" },
-  { id: "light", label: "浅色" },
-  { id: "dark", label: "深色" },
-];
 
 function SchemeIcon({ id }: { id: ColorSchemeChoice }) {
   if (id === "light") {
@@ -70,6 +67,17 @@ export function TopBar({
   onNavigate: (target: string) => void;
   onScheme: (choice: ColorSchemeChoice) => void;
 }) {
+  const locale = useLocale();
+  const setLocale = useSetLocale();
+  const copy = deskCopy(locale);
+  const schemes: readonly { id: ColorSchemeChoice; label: string }[] = [
+    { id: "system", label: copy.schemeSystem },
+    { id: "light", label: copy.schemeLight },
+    { id: "dark", label: copy.schemeDark },
+  ];
+  const languageLabel = (id: Locale) => (id === "zh-Hans" ? copy.languageZh : copy.languageEn);
+  const languageShort = (id: Locale) => (id === "zh-Hans" ? "中文" : "EN");
+
   return (
     <header className="topbar">
       <a
@@ -91,9 +99,9 @@ export function TopBar({
             event.currentTarget.hidden = true;
           }}
         />
-        <span>{productName}</span>
+        <span>{productName(locale)}</span>
       </a>
-      <nav className="rooms" aria-label="切换体系">
+      <nav className="rooms" aria-label={copy.switchSystem}>
         {systems.map((system) => (
           <a
             key={system.id}
@@ -105,27 +113,45 @@ export function TopBar({
               onNavigate(system.id);
             }}
           >
-            {system.name}
+            {systemName(system.id, locale)}
           </a>
         ))}
       </nav>
-      <div className="scheme" role="radiogroup" aria-label="配色" data-choice={choice}>
-        <span className="scheme-thumb" aria-hidden="true" />
-        {SCHEMES.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            role="radio"
-            aria-checked={choice === item.id}
-            aria-label={item.label}
-            title={item.label}
-            className={choice === item.id ? "is-selected" : ""}
-            onClick={() => onScheme(item.id)}
-          >
-            <SchemeIcon id={item.id} />
-            <span className="sr-only">{item.label}</span>
-          </button>
-        ))}
+      <div className="top-tools">
+        <div className="lang" role="radiogroup" aria-label={copy.language}>
+          {LOCALES.map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={locale === id}
+              aria-label={languageLabel(id)}
+              title={languageLabel(id)}
+              className={locale === id ? "is-selected" : ""}
+              onClick={() => setLocale(id)}
+            >
+              {languageShort(id)}
+            </button>
+          ))}
+        </div>
+        <div className="scheme" role="radiogroup" aria-label={copy.scheme} data-choice={choice}>
+          <span className="scheme-thumb" aria-hidden="true" />
+          {schemes.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="radio"
+              aria-checked={choice === item.id}
+              aria-label={item.label}
+              title={item.label}
+              className={choice === item.id ? "is-selected" : ""}
+              onClick={() => onScheme(item.id)}
+            >
+              <SchemeIcon id={item.id} />
+              <span className="sr-only">{item.label}</span>
+            </button>
+          ))}
+        </div>
       </div>
     </header>
   );

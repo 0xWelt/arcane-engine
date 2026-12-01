@@ -1,4 +1,5 @@
 import { productName } from "../../branding.ts";
+import type { Locale } from "../../i18n/locale.ts";
 import {
   castFromNumbers,
   throwThreeCoins,
@@ -32,7 +33,8 @@ export interface BodyRef {
 
 /** Shared record used by the CLI and the visual app's copyable text. */
 export interface ZhouyiRecord {
-  engine: typeof productName;
+  engine: string;
+  locale: Locale;
   systemId: "zhouyi";
   question: string;
   /** ISO-8601. */
@@ -84,9 +86,15 @@ function hexRef(view: ZhouyiView, which: "original" | "changed"): HexagramRef {
   };
 }
 
-export function recordFromView(view: ZhouyiView, detail: ZhouyiDetail, castAt: Date): ZhouyiRecord {
+export function recordFromView(
+  view: ZhouyiView,
+  detail: ZhouyiDetail,
+  castAt: Date,
+  locale: Locale = "zh-Hans",
+): ZhouyiRecord {
   return {
-    engine: productName,
+    engine: productName(locale),
+    locale,
     systemId: "zhouyi",
     question: view.question,
     castAt: castAt.toISOString(),
@@ -136,6 +144,7 @@ export interface CastInput {
   coinFaces?: readonly (readonly CoinFace[])[] | null;
   castAt?: Date;
   rng?: () => 0 | 1;
+  locale?: Locale;
 }
 
 function coinThrowFromFaces(
@@ -221,8 +230,9 @@ export function castZhouyi(input: CastInput): ZhouyiRecord {
   }
 
   const castAt = input.castAt ?? new Date();
-  const view = presentZhouyi({ question, castAt, detail });
-  return recordFromView(view, detail, castAt);
+  const locale = input.locale ?? "zh-Hans";
+  const view = presentZhouyi({ question, castAt, detail, locale });
+  return recordFromView(view, detail, castAt, locale);
 }
 
 /** Fields the visual shell stores. Question, time, and plain text come from this cast. */

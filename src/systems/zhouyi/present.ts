@@ -1,6 +1,16 @@
 import { productName } from "../../branding.ts";
-import { AGENT_PROMPT } from "../../lib/agent-prompt.ts";
+import { AGENT_PROMPT, agentPrompt, caveatSentence } from "../../lib/agent-prompt.ts";
 import { formatShanghai } from "../../lib/time.ts";
+import { deskCopy } from "../../i18n/copy.ts";
+import {
+  citeHeadingEn,
+  hexagramPinyin,
+  lineNameEn,
+  linePlaceEn,
+  trigramReading,
+  VALUE_EN,
+} from "../../i18n/glossary.ts";
+import type { Locale } from "../../i18n/locale.ts";
 import { lookupHexagram, pairedName, type HexagramText } from "./catalog.ts";
 import {
   changedBits,
@@ -22,7 +32,7 @@ import {
   type TiYong,
 } from "./reading.ts";
 
-export const CAVEAT = "按传统读法对照记录里的原文。";
+export const CAVEAT = caveatSentence("zh-Hans");
 
 /** 贾公彦疏、项安世所记：背为少，计 3；字为多，计 2。 */
 export const COIN_FACE_RULE = "字面计 2，光背计 3。";
@@ -43,16 +53,22 @@ export function conventionById(id: string): Convention {
 
 export type ZhouyiMethod = "coins" | "numbers" | "manual";
 
-export function methodLabelOf(method: ZhouyiMethod): string {
-  if (method === "numbers") return "数字起卦（梅花两数）";
-  if (method === "manual") return "六爻数值";
-  return "三钱法";
+export function methodLabelOf(method: ZhouyiMethod, locale: Locale = "zh-Hans"): string {
+  const copy = deskCopy(locale);
+  if (method === "numbers") return copy.methodNumbers;
+  if (method === "manual") return copy.methodManual;
+  return copy.methodCoins;
 }
 
-export function moneyFaceNote(method: ZhouyiMethod, convention: Convention): string {
-  if (method === "coins") return convention.detail;
-  if (method === "numbers") return "这次用两数起卦，由所填的两个数定卦。";
-  return "这次按六爻数值成卦。";
+export function moneyFaceNote(
+  method: ZhouyiMethod,
+  convention: Convention,
+  locale: Locale = "zh-Hans",
+): string {
+  const copy = deskCopy(locale);
+  if (method === "coins") return locale === "en" ? copy.coinRule : convention.detail;
+  if (method === "numbers") return copy.numbersFace;
+  return copy.manualFace;
 }
 
 export interface ZhouyiDetail {
@@ -104,8 +120,10 @@ export function presentZhouyi(input: {
   question: string;
   castAt: Date;
   detail: ZhouyiDetail;
+  locale?: Locale;
 }): ZhouyiView {
   const { detail } = input;
+  const locale = input.locale ?? "zh-Hans";
   const original = lookupHexagram(originalBits(detail.values));
   const changed = lookupHexagram(changedBits(detail.values));
   const reading = readByZhuXi(detail.values);
@@ -129,7 +147,7 @@ export function presentZhouyi(input: {
     moving: isMoving(value),
     faces: detail.coinFaces?.[index] ?? null,
   }));
-  const timeLabel = formatShanghai(input.castAt);
+  const timeLabel = formatShanghai(input.castAt, locale);
   const view: ZhouyiView = {
     question: input.question,
     timeLabel,
@@ -153,6 +171,7 @@ export function presentZhouyi(input: {
     plainText: "",
   };
   view.plainText = renderPlainText(view);
+  if (locale === "en") return englishZhouyi(view);
   return view;
 }
 
@@ -184,7 +203,7 @@ function renderPlainText(view: ZhouyiView): string {
   return [
     AGENT_PROMPT,
     "",
-    `${productName} · 周易`,
+    `${productName("zh-Hans")} · 周易`,
     "",
     `问题：${view.question}`,
     `时间：${view.timeLabel}`,
@@ -205,6 +224,136 @@ function renderPlainText(view: ZhouyiView): string {
     ...bodyLine,
     "",
     "参照",
+    ...support,
+    "",
+    view.caveat,
+  ].join("\n");
+}
+
+function englishRule(view: ZhouyiView): string {
+  const copy = deskCopy("en");
+  if (view.method === "numbers") return copy.numbersReading;
+  const reading = readByZhuXi(view.values);
+  const rule =
+    reading.changeCount === 0
+      ? copy.rule0
+      : reading.changeCount === 1
+        ? copy.rule1
+        : reading.changeCount === 2
+          ? copy.rule2
+          : reading.changeCount === 3
+            ? reading.group === "前十卦"
+              ? copy.rule3front
+              : copy.rule3back
+            : reading.changeCount === 4
+              ? copy.rule4
+              : reading.changeCount === 5
+                ? copy.rule5
+                : view.original.number === 1
+                  ? copy.rule6qian
+                  : view.original.number === 2
+                    ? copy.rule6kun
+                    : copy.rule6;
+  return `${rule}${copy.zhuXiSuffix}`;
+}
+
+function named(name: string): string {
+  const pinyin = hexagramPinyin(name);
+  return pinyin ? `${name} ${pinyin}` : name;
+}
+
+function englishZhouyi(view: ZhouyiView): ZhouyiView {
+  const copy = deskCopy("en");
+  const rows = view.rows.map((row) => {
+    const place = linePlaceEn(row.position) ?? row.position;
+    const line = lineNameEn(row.heading);
+    return {
+      ...row,
+      position: place,
+      heading: line ? `${row.heading} · ${line}` : row.heading,
+      valueName: VALUE_EN[row.valueName] ?? row.valueName,
+    };
+  });
+  const title = view.changedDiffers
+    ? `${named(view.original.name)} → ${named(view.changed.name)}`
+    : named(view.original.name);
+  const next: ZhouyiView = {
+    ...view,
+    methodLabel: methodLabelOf(view.method, "en"),
+    convention:
+      view.method === "coins" ? { ...view.convention, detail: copy.coinRule } : view.convention,
+    rows,
+    title,
+    readingNote: englishRule(view),
+    citations: view.citations.map((cite) => ({ ...cite, heading: citeHeadingEn(cite.heading) })),
+    support: view.support.map((block) => ({ ...block, label: citeHeadingEn(block.label) })),
+    caveat: caveatSentence("en"),
+    plainText: "",
+  };
+  next.plainText = renderEnglishPlainText(next);
+  return next;
+}
+
+function trigramBits(name: string): string {
+  const reading = trigramReading(name);
+  return reading ? `${name} ${reading.pinyin}` : name;
+}
+
+function renderEnglishPlainText(view: ZhouyiView): string {
+  const copy = deskCopy("en");
+  const lines = view.rows.map((row) => {
+    const faces = row.faces
+      ? `${row.faces.map((face) => (face === "back" ? copy.back : copy.character)).join(" ")} · `
+      : "";
+    const state = row.moving ? "moving" : "static";
+    return `${row.position} ${row.heading} ${faces}${row.valueName} ${row.value} ${state}`;
+  });
+  const moving =
+    view.rows
+      .filter((row) => row.moving)
+      .map((row) => row.position)
+      .join(", ") || copy.none;
+  const selected = view.citations.map((cite) => {
+    const role = cite.role === "primary" ? copy.primaryMark : copy.secondaryMark;
+    return `${role} · ${cite.heading}: ${cite.text}`;
+  });
+  const support = view.support.map((block) => `${block.label}: ${block.text}`);
+  const numberLine = view.numbers ? [copy.twoNumbersPlain(view.numbers.a, view.numbers.b)] : [];
+  const bodyLine = view.body
+    ? [
+        `Form trigram: ${view.body.tiPlace === "上卦" ? "upper trigram" : "lower trigram"} ${trigramBits(view.body.ti.name)} (${trigramReading(view.body.ti.name)?.imageEn ?? view.body.ti.nature} · ${trigramReading(view.body.ti.name)?.phaseEn ?? view.body.ti.element})`,
+        `Function trigram: ${view.body.yongPlace === "上卦" ? "upper trigram" : "lower trigram"} ${trigramBits(view.body.yong.name)} (${trigramReading(view.body.yong.name)?.imageEn ?? view.body.yong.nature} · ${trigramReading(view.body.yong.name)?.phaseEn ?? view.body.yong.element})`,
+      ]
+    : [];
+  const hexLine = (which: "original" | "changed") => {
+    const hex = view[which];
+    const alias = which === "original" ? view.originalAlias : view.changedAlias;
+    return `${hex.number} ${named(hex.name)} (${alias}; ${trigramBits(hex.lower)} lower, ${trigramBits(hex.upper)} upper)`;
+  };
+  return [
+    agentPrompt("en"),
+    "",
+    `${productName("en")} · Zhouyi`,
+    "",
+    `Question: ${view.question}`,
+    `Time: ${view.timeLabel}`,
+    `Method: ${view.methodLabel}`,
+    `Coin faces: ${moneyFaceNote(view.method, view.convention, "en")}`,
+    ...numberLine,
+    "",
+    ...lines,
+    "",
+    `Original hexagram: ${hexLine("original")}`,
+    `Changed hexagram: ${view.changedDiffers ? hexLine("changed") : copy.sameHexagram}`,
+    `Name: ${view.title}`,
+    `Moving lines: ${moving}`,
+    "",
+    view.readingNote,
+    "Texts to read",
+    ...selected,
+    ...bodyLine,
+    "",
+    "For comparison",
     ...support,
     "",
     view.caveat,
