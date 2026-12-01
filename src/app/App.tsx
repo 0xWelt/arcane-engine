@@ -112,7 +112,7 @@ export function App() {
 
           <section className="panel" id="result" aria-labelledby="result-heading">
             <div className="result-bar">
-              <h2 id="result-heading">这一卦</h2>
+              <h2 id="result-heading">结果</h2>
               {record ? (
                 <button type="button" className="btn btn-primary" onClick={() => void copyRecord()}>
                   {copied ? "已复制" : "复制结果"}
@@ -132,7 +132,7 @@ export function App() {
                 ) : null}
               </>
             ) : (
-              <p className="empty">起卦之后，本卦、之卦和当读的辞会出现在这里。</p>
+              <p className="empty">起卦或抽牌之后，图象和当读的文本会出现在这里。</p>
             )}
           </section>
         </main>

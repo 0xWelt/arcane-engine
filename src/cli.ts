@@ -1,4 +1,14 @@
-import { CONVENTIONS, type ConventionId } from "./systems/zhouyi/present.ts";
+import {
+  castTarot,
+  type PositionSchemeId,
+  type SpreadId,
+  type TarotRecord,
+} from "./systems/tarot/cast.ts";
+import { parsePositions, parseSpread } from "./systems/tarot/spreads.ts";
+import {
+  CONVENTIONS,
+  type ConventionId,
+} from "./systems/zhouyi/present.ts";
 import {
   castZhouyi,
   parseLineValues,
@@ -7,29 +17,39 @@ import {
   type ZhouyiRecord,
 } from "./systems/zhouyi/cast.ts";
 
-export const USAGE = `Arcane Engine — cast a question and print a structured record.
-The engine does not write fortunes, predictions, or invented texts.
+export const USAGE = `Arcane Engine — 起卦或抽牌，打印一份结构化记录。
+引擎不写命辞、预言或编造的文本。
 
 Usage:
   npx arcane-engine cast --question "<text>" [options]
   npm run cast -- --question "<text>" [options]
 
 Options:
-  --question, -q <text>     Required. The question being asked.
-  --method <name>           coins (default, 三钱法) | numbers | manual
-  --manual <v1,v2,v3,v4,v5,v6>
-                            Six line values, initial line first.
-                            6 老阴, 7 少阳, 8 少阴, 9 老阳.
-                            Also accepts six separate numbers.
-  --numbers <A,B>           Two positive integers for 数字起卦 / 梅花两数.
-  --format <json|text>      json (default) or text
-  --system <id>             zhouyi (default; only system today)
-  --convention <id>         emblem-back (default) | character-back
-  -h, --help                Show this help
+  --question, -q <text>     必填。所问的事。
+  --system <id>             zhouyi（默认）或 tarot
+  --format <json|text>      json（默认）或 text
+  -h, --help                显示此说明
 
-The JSON record is the same shape the visual app keeps: the cast, the
-texts to read, and a plainText field. Interpretation is not generated.
-See AGENTS.md and .agents/skills/zhouyi/SKILL.md.
+周易（--system zhouyi）:
+  --method <name>           coins（默认，三钱法）| numbers | manual
+  --manual <v1,v2,v3,v4,v5,v6>
+                            六个爻值，由初爻到上爻。
+                            6 老阴, 7 少阳, 8 少阴, 9 老阳。
+                            也可写成六个分开的数字。
+  --numbers <A,B>           数字起卦 / 梅花两数的两个正整数。
+  --convention <id>         emblem-back（默认）或 character-back
+
+塔罗（--system tarot）:
+  --spread <name>           three（默认，三张）或 single（单张）
+  --positions <id>          三张立场：past-present-future（默认）
+                            或 situation-advice-outcome
+  --reversals <on|off>      是否允许逆位（默认 on）
+  --no-reversals            与 --reversals off 相同
+
+默认输出 JSON，形状与可视化界面保存的记录相同：这次起卦或抽牌、
+当读的文本，以及 plainText。引擎不生成解释。
+详见 AGENTS.md、.agents/skills/arcane-engine/SKILL.md，
+以及各体系 skill。
 `;
 
 export interface CliIo {
@@ -58,6 +78,10 @@ export type ParsedCli =
       format: "json" | "text";
       system: string;
       conventionId: ConventionId;
+      conventionProvided: boolean;
+      spread?: SpreadId;
+      positions?: PositionSchemeId;
+      reversals?: boolean;
     };
 
 function isConventionId(value: string): value is ConventionId {
@@ -101,6 +125,13 @@ function takeTokens(args: string[], start: number, flag: string, needed: number)
   return { values: gathered, next: index };
 }
 
+function parseReversals(raw: string): boolean {
+  const value = raw.trim().toLowerCase();
+  if (["on", "true", "yes", "1", "allow", "allowed"].includes(value)) return true;
+  if (["off", "false", "no", "0", "deny", "none"].includes(value)) return false;
+  throw new Error(`--reversals 只能是 on 或 off，收到 ${raw}`);
+}
+
 export function parseArgv(argv: string[]): ParsedCli {
   const args = normalizeArgv(argv);
   let command: string | undefined;
@@ -111,6 +142,10 @@ export function parseArgv(argv: string[]): ParsedCli {
   let format: "json" | "text" = "json";
   let system = "zhouyi";
   let conventionId: ConventionId = "emblem-back";
+  let conventionProvided = false;
+  let spread: SpreadId | undefined;
+  let positions: PositionSchemeId | undefined;
+  let reversals: boolean | undefined;
 
   let i = 0;
   while (i < args.length) {
@@ -176,7 +211,40 @@ export function parseArgv(argv: string[]): ParsedCli {
           return { kind: "error", message: `--convention 只能是 emblem-back 或 character-back，收到 ${value}` };
         }
         conventionId = value;
+        conventionProvided = true;
         i = taken.next;
+        continue;
+      }
+      if (arg === "--spread" || arg.startsWith("--spread=")) {
+        const taken = takeTokens(args, i, "--spread", 1);
+        spread = parseSpread(taken.values.join(" "));
+        i = taken.next;
+        continue;
+      }
+      if (arg === "--positions" || arg.startsWith("--positions=")) {
+        const taken = takeTokens(args, i, "--positions", 1);
+        positions = parsePositions(taken.values.join(" "));
+        i = taken.next;
+        continue;
+      }
+      if (arg === "--no-reversals") {
+        reversals = false;
+        i += 1;
+        continue;
+      }
+      if (arg === "--reversals") {
+        if (i + 1 < args.length && !args[i + 1].startsWith("-")) {
+          reversals = parseReversals(args[i + 1]);
+          i += 2;
+        } else {
+          reversals = true;
+          i += 1;
+        }
+        continue;
+      }
+      if (arg.startsWith("--reversals=")) {
+        reversals = parseReversals(arg.slice("--reversals=".length));
+        i += 1;
         continue;
       }
     } catch (error) {
@@ -189,19 +257,50 @@ export function parseArgv(argv: string[]): ParsedCli {
     return { kind: "error", message: `未知命令：${command}` };
   }
 
-  if (command === undefined && question === undefined && manual === undefined && numbers === undefined && method === undefined) {
+  if (
+    command === undefined &&
+    question === undefined &&
+    manual === undefined &&
+    numbers === undefined &&
+    method === undefined &&
+    spread === undefined &&
+    positions === undefined &&
+    reversals === undefined
+  ) {
     return { kind: "error", message: "需要命令 cast，或传入 --question。" };
   }
 
-  return { kind: "cast", question, method, manual, numbers, format, system, conventionId };
+  return {
+    kind: "cast",
+    question,
+    method,
+    manual,
+    numbers,
+    format,
+    system,
+    conventionId,
+    conventionProvided,
+    spread,
+    positions,
+    reversals,
+  };
 }
 
 function validateCast(parsed: Extract<ParsedCli, { kind: "cast" }>): string | undefined {
   if (!parsed.question?.trim()) {
     return "需要问题（--question）。";
   }
-  if (parsed.system !== "zhouyi") {
-    return `未知体系：${parsed.system}。目前只有 zhouyi。`;
+  if (parsed.system !== "zhouyi" && parsed.system !== "tarot") {
+    return `未知体系：${parsed.system}。可用：zhouyi、tarot。`;
+  }
+  if (parsed.system === "tarot") {
+    if (parsed.method || parsed.manual || parsed.numbers || parsed.conventionProvided) {
+      return "塔罗不使用 --method、--manual、--numbers 或 --convention。";
+    }
+    return undefined;
+  }
+  if (parsed.spread || parsed.positions || parsed.reversals !== undefined) {
+    return "周易不使用 --spread、--positions 或 --reversals。";
   }
   const method = inferredMethod(parsed);
   if (!method) {
@@ -236,7 +335,17 @@ function inferredMethod(parsed: Extract<ParsedCli, { kind: "cast" }>): ZhouyiMet
   return undefined;
 }
 
-export function executeCast(parsed: Extract<ParsedCli, { kind: "cast" }>): ZhouyiRecord {
+export type CastRecord = ZhouyiRecord | TarotRecord;
+
+export function executeCast(parsed: Extract<ParsedCli, { kind: "cast" }>): CastRecord {
+  if (parsed.system === "tarot") {
+    return castTarot({
+      question: parsed.question ?? "",
+      spread: parsed.spread,
+      positions: parsed.positions,
+      reversals: parsed.reversals,
+    });
+  }
   const method = inferredMethod(parsed) ?? "coins";
   return castZhouyi({
     question: parsed.question ?? "",
@@ -247,7 +356,7 @@ export function executeCast(parsed: Extract<ParsedCli, { kind: "cast" }>): Zhouy
   });
 }
 
-export function formatRecord(record: ZhouyiRecord, format: "json" | "text"): string {
+export function formatRecord(record: CastRecord, format: "json" | "text"): string {
   if (format === "text") return record.plainText.endsWith("\n") ? record.plainText : `${record.plainText}\n`;
   return `${JSON.stringify(record, null, 2)}\n`;
 }

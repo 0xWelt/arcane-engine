@@ -4,7 +4,7 @@
 [![GitHub forks](https://img.shields.io/github/forks/0xWelt/arcane-engine?style=social)](https://github.com/0xWelt/arcane-engine/fork)
 [![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey.svg)](https://github.com/0xWelt/arcane-engine/blob/main/LICENSE)
 
-A modular engine for divinatory systems. Zhouyi first; more to come.
+A modular engine for divinatory systems. Zhouyi and Tarot stand as peers.
 
 ![Arcane Engine](docs/Arcane-Engine.png)
 

@@ -92,11 +92,25 @@ describe("CLI 参数", () => {
 
   it("未知体系或互相冲突的方法会失败", async () => {
     const system = capture();
-    expect(await main(["cast", "--question", "问", "--system", "tarot"], system.io)).toBe(1);
-    expect(system.stderr.join("")).toContain("tarot");
+    expect(await main(["cast", "--question", "问", "--system", "astrology"], system.io)).toBe(1);
+    expect(system.stderr.join("")).toContain("astrology");
 
     const conflict = capture();
     expect(await main(["cast", "--question", "问", "--method", "coins", "--manual", "7,8,9,6,7,8"], conflict.io)).toBe(1);
     expect(conflict.stderr.join("")).toContain("--method manual");
+  });
+});
+
+describe("CLI 塔罗", () => {
+  it("在标志齐全时直接抽牌，默认 json", async () => {
+    const run = capture();
+    expect(await main(["cast", "--system", "tarot", "--question", "这件事可做吗", "--spread", "single", "--no-reversals"], run.io)).toBe(0);
+    const record = JSON.parse(run.stdout.join(""));
+    expect(record.systemId).toBe("tarot");
+    expect(record.spread).toBe("single");
+    expect(record.cards).toHaveLength(1);
+    expect(record.cards[0].orientation).toBe("正位");
+    expect(record.plainText).toContain("这件事可做吗");
+    expect(run.stderr.join("")).toBe("");
   });
 });

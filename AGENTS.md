@@ -1,79 +1,41 @@
 # AGENTS
 
-This file is the repo-level guide for agents. Humans start at [README.md](README.md). Zhouyi methods, Zhu Xi's reading rules, and text-provenance notes live in [.agents/skills/zhouyi/SKILL.md](.agents/skills/zhouyi/SKILL.md).
+本文件是给 agent 的仓库入口。人从 [README.md](README.md) 开始。
 
-## What the engine does
+怎么用命令行和界面，见 [.agents/skills/arcane-engine/SKILL.md](.agents/skills/arcane-engine/SKILL.md)。各体系的方法、原文与解释原则，见：
 
-Arcane Engine casts a question and returns a structured record: the method, the figures (本卦 / 之卦 / 变爻), the texts that should be read, and a `plainText` field. The same record shape is used by the command line and the visual app.
+- [.agents/skills/zhouyi/SKILL.md](.agents/skills/zhouyi/SKILL.md)
+- [.agents/skills/tarot/SKILL.md](.agents/skills/tarot/SKILL.md)
 
-The engine must not invent 经文, invent 爻象, or write fortunes, predictions, or mystical commentary. After you have the record, interpret it yourself from the selected texts, following the skill. That interpretation is traditional 象数 / 义理, not prophecy, and not a substitute for medical, legal, or financial advice.
+不要把某一体系的细则整段写进本文件或 README。
 
-## Command line
+## 引擎做什么
 
-From a clone, after `npm install`:
+Arcane Engine 为一问起卦或抽牌，然后交出结构化记录：方法、图象（本卦／之卦／变爻，或牌阵与正逆位）、应当阅读的文本，以及可复制的 `plainText`。命令行与可视化界面共用同一套核心，同一份记录形状。
+
+引擎不得编造经文或牌义，也不得写命辞、预言或神秘评论。得到记录之后，按对应 skill 由你或问者自己解释。解释是传统读法，不是预言，也不能代替医疗、法律或财务意见。
+
+时间按 Asia/Shanghai 标记。随机起卦与抽牌使用 `crypto.getRandomValues`。
+
+## 命令行（提要）
+
+安装依赖后：
 
 ```bash
 npm run cast -- --question "这件事可做吗"
+npm run cast -- --system tarot --question "这件事可做吗"
 ```
 
-JSON is the default output (for agents). After `npm run build`, the same command is available as:
+默认输出 JSON。构建后可用 `npx arcane-engine cast …`。标志齐全时不进入交互；缺项或冲突则以非零状态退出。完整例子与记录字段见用法 skill。
 
-```bash
-npx arcane-engine cast --question "这件事可做吗"
-```
+`npm run dev`（端口 **43123**）是给人用的桌面，不是 agent 的默认路径。
 
-### Examples
+## 增加体系
 
-```bash
-# 三钱法 (default). Cryptographic coin throws.
-npm run cast -- --question "这件事可做吗"
-npm run cast -- --question "这件事可做吗" --method coins --format json
+新体系放在 `src/systems/<id>/`，并在 `src/systems/registry.ts` 登记，与现有体系并列。
 
-# 数字起卦 / 梅花两数. Two positive integers, exactly one moving line.
-npm run cast -- --question "这件事可做吗" --method numbers --numbers 8,4
-
-# Six typed line values, initial line first: 6 老阴, 7 少阳, 8 少阴, 9 老阳.
-npm run cast -- --question "这件事可做吗" --method manual --manual 9,7,7,8,6,7
-npm run cast -- --question "这件事可做吗" --manual 9 7 7 8 6 7
-
-# Plain text instead of JSON (same content as the app's 复制结果).
-npm run cast -- --question "这件事可做吗" --manual 9,7,7,8,6,7 --format text
-```
-
-`--system zhouyi` is accepted and is the default. It is the only system today. `--convention emblem-back` (default) or `--convention character-back` applies only to 三钱法 and records which physical face is 背.
-
-If a required argument is missing, or flags conflict, the CLI prints usage and exits with a non-zero status. It does not prompt.
-
-`npm run dev` (port **43123**) is the human desk, not the agent path: one question, a method, figures, a copyable record, and history in `localStorage`.
-
-## Record shape
-
-A successful `cast` with `--format json` prints one object. Important fields:
-
-- `systemId`, `question`, `castAt` (ISO-8601), `timeLabel` (Asia/Shanghai)
-- `title` (for example 大畜之巽), `method`, `methodLabel`
-- `values` and `rows` (six lines, initial line first)
-- `original`, `changed` (number, name, alias, lower, upper, bits)
-- `readingNote` — which Zhu Xi rule (or 数字起卦 note) selected the texts
-- `citations` — the texts to read, each with `role` (`primary` / `secondary`), `heading`, and `text`
-- `support` — 参照 texts (卦辞, 彖, 大象, 小象). They do not replace `citations`.
-- `body` — 体 / 用 labels for 数字起卦 only; not a generated reading
-- `caveat`, `plainText`, `detail`
-
-`--format text` prints `plainText` only. Use `citations` as the texts to read. Do not add 经文 that is not in the record.
-
-## How to interpret
-
-1. Run the CLI (or accept a record pasted from the visual app).
-2. Open [.agents/skills/zhouyi/SKILL.md](.agents/skills/zhouyi/SKILL.md).
-3. Interpret from the selected texts and, where useful, 象数 / 义理. Do not invent lines or statements.
-
-## Adding a system
-
-A system lives under `src/systems/<id>/`.
-
-1. Put casting, text selection, and the record (JSON + `plainText`) in plain TypeScript with no React or DOM, so the CLI can import it.
-2. Reuse that core from any visual views. Do not duplicate the rules in the UI.
-3. Export a `DivinationSystem` (see `src/systems/types.ts`) and append it to the array in `src/systems/registry.ts`.
-4. Wire a CLI path (`--system <id>`).
-5. Do not generate an interpretation. Return the cast and the texts a person or agent should read. Do not add a backend, accounts, or a network call at runtime.
+1. 起卦或抽牌、选辞、JSON 与 `plainText` 写在无 React、无 DOM 的 TypeScript 里，供命令行引用。
+2. 界面只复用这套核心，不要在 UI 里另写一套规则。
+3. 导出 `DivinationSystem`（见 `src/systems/types.ts`），并接好 `--system <id>`。
+4. 领域细则写入 `.agents/skills/<id>/SKILL.md`，用法 skill 只补充如何调用。`.claude/skills` 是指向 `../.agents/skills` 的符号链接，不要改成普通目录。
+5. 不要生成解释。只交记录和应当阅读的文本。运行时不要加后端、账户或网络请求。署名用 0xWelt，不要用本名。

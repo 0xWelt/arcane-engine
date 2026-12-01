@@ -1,128 +1,186 @@
 ---
-name: zhouyi
+name: 周易
 description: >
-  Cast and interpret a Zhouyi / I Ching (周易) reading with Arcane Engine.
-  Use when someone asks to 起卦, 算卦, 解卦, consult the Yijing, or read
-  卦辞 and 爻辞. Covers 三钱法, 数字起卦 / 梅花两数, manual six-line entry,
-  朱熹《易学启蒙·考变占》七条, text provenance, and how to interpret the
-  engine's record without inventing 经文 or writing fortunes.
+  用 Arcane Engine 起卦、读辞并解释《周易》。在有人要起卦、算卦、解卦，或要查阅卦辞、爻辞、本卦、之卦、变爻时使用。
+  说明经传结构、三钱法、数字起卦／梅花两数、手工录入、大衍揲蓍大意、朱熹《易学启蒙·考变占》七条、文本出处与解卦原则。
+  命令行与界面的用法见 Arcane Engine 起卦 skill。引擎只交记录和当读的辞，不写命辞。
 ---
 
-# Zhouyi
+# 周易
 
-Arcane Engine casts a Zhouyi question and returns a structured record. The engine does not write fortunes, predictions, or commentary. Do not invent 爻象 or 经文. Read what the record already selected, then interpret.
+《周易》是中国的经传系统。本 skill 说明它的结构、起卦、选辞与解释，并与仓库里实际实现的规则对齐。命令行和可视化用法见 [.agents/skills/arcane-engine/SKILL.md](../arcane-engine/SKILL.md)。
 
-This is traditional 象数 / 义理, not prophecy, and not a substitute for medical, legal, or financial advice.
+引擎只交起卦记录和应当阅读的文本，不写命辞、预言或神秘评论。不要编造爻象或经文。先读记录里已经选出的辞，再解释。
 
-## How an agent casts and interprets
+这是传统的象数与义理解释，不是预言，也不能代替医疗、法律或财务上的专业意见。
 
-1. Run the CLI from a repo checkout after `npm install`. JSON is the default:
+## 必须分清的两层
 
-```bash
-npm run cast -- --question "这件事可做吗"
-```
+卦爻辞与十翼是经文本身，以及最接近经的早期解释。纳甲、六亲世应、《火珠林》钱筮、京房八宫、梅花体用、程朱的义理发挥，都是后世解卦惯例，可作辅助，不可说成文王或孔子的原意。
 
-After `npm run build`, `npx arcane-engine cast --question "这件事可做吗"` works the same way. Flags, default output, and the shared record shape are in [AGENTS.md](../../../AGENTS.md).
+传统谱系说伏羲画八卦、文王重卦并作卦辞、周公作爻辞、孔子作十翼。这是汉以来的托名，不是已被出土材料坐实的史实。十翼的写定年代，现代研究多视为战国至汉初的层累之作，不宜径称「孔子原话」。
 
-Useful methods:
+## 经传结构
 
-```bash
-npm run cast -- --question "这件事可做吗" --method coins
-npm run cast -- --question "这件事可做吗" --method numbers --numbers 8,4
-npm run cast -- --question "这件事可做吗" --method manual --manual 9,7,7,8,6,7
-npm run cast -- --question "这件事可做吗" --manual 9,7,7,8,6,7 --format text
-```
+通行本由「经」与「传」构成。经是六十四卦的卦画、卦辞、爻辞，分上经三十卦（乾至离）、下经三十四卦（咸至未济）。卦序即习称的文王卦序。本仓库查辞一律用此序，不改成马王堆帛书序或邵雍先天序。
 
-2. Take the record as given. `citations` (当读) are the texts to read. `support` (参照) may inform the reading but does not replace 当读. `plainText` is the same copyable record the visual app produces.
-3. Interpret from those texts and, where useful, 象数 / 义理. Do not add 卦辞 or 爻辞 that are not in the record. Do not present the result as a guaranteed prediction.
+上经：乾、坤、屯、蒙、需、讼、师、比、小畜、履、泰、否、同人、大有、谦、豫、随、蛊、临、观、噬嗑、贲、剥、复、无妄、大畜、颐、大过、坎、离。
 
-The engine does not write fortunes. The interpretation is written after the record exists, by the agent or the person, not by the core, the CLI, or the visual app.
+下经：咸、恒、遁、大壮、晋、明夷、家人、睽、蹇、解、损、益、夬、姤、萃、升、困、井、革、鼎、震、艮、渐、归妹、丰、旅、巽、兑、涣、节、中孚、小过、既济、未济。仓库卦名写「遁」，不写「遯」。
 
-## How a person uses the visual app
+孔颖达概括卦序的成对规律为「二二相耦，非覆即变」：多数相邻两卦上下颠倒（后称综卦）；颠倒后不变的八个卦，则与六爻全反者成对（后称错卦）：乾—坤、颐—大过、坎—离、中孚—小过。这是对既有卦序的结构观察，不是另立一套卦序。
 
-```bash
-npm install
-npm run dev
-```
+传是解释经的十篇文字，合称十翼：《彖》上下，《象》上下，《系辞》上下，《文言》，《说卦》，《序卦》，《杂卦》。今本把《彖》《象》《文言》打散附入各卦，一般认为与费直、郑玄、王弼的改编有关。使用时要能分辨哪一句是经、哪一句是传。
 
-The desk listens on port **43123**. Write one question, choose a method, and read the figures and the selected texts on screen. **复制结果** copies the same `plainText` record. History stays in this browser's `localStorage`.
+| 篇 | 解卦时如何取用 |
+| --- | --- |
+| 《彖》上下 | 解释一卦所以为卦。卦辞之外，最当先参的就是《彖》。 |
+| 《象》上下 | 大象（「君子以……」）发明行事之义；小象逐爻解释爻辞。 |
+| 《系辞》上下 | 通论易道、筮法与占的态度。大衍步骤出在《系辞上》。 |
+| 《文言》 | 只发挥乾、坤，不可推广成六十四卦都有文言。 |
+| 《说卦》 | 八卦德性、伦序、方位与物象，是取象的主要经典依据。 |
+| 《序卦》 | 说明通行卦序何以相承，可助记序，不必处处当作历史设计意图。 |
+| 《杂卦》 | 以对举短句点出卦德，适合作提纲，不代替卦爻辞。 |
 
-A person may paste that record (or the CLI JSON) into a conversation and ask for interpretation. Treat a pasted record the same way: do not recast unless they ask, and do not invent texts that are not in it.
+《系辞上》说：「吉凶者，言乎其失得也。悔吝者，言乎其小疵也。无咎者，善补过也。」读占辞语气当以此为尺度：吉凶言得失，悔吝是小疵当忧，无咎常指善于补过，不是「什么事都没有」。
 
-Times are shown in Asia/Shanghai.
+### 八卦、重卦、爻
 
-## 三钱法
+八卦是三画的经卦。两经卦相重，成六画的别卦。爻自下而上：初、二、三、四、五、上。初至三为内卦（下卦），四至上为外卦（上卦）。
 
-Default method. Six throws, initial line first.
+《说卦》第七章德性：乾，健也。坤，顺也。震，动也。巽，入也。坎，陷也。离，丽也。艮，止也。兑，说也。
 
-- 背 = 3 (少), 字 = 2 (多). This arithmetic does not change.
-- Before a cast, choose which physical side is 背. The default is: national emblem or blank back = 背 (3); denomination or inscribed side = 字 (2). In the visual app the choice is stored in this browser and written into the result. The CLI default is the same convention (`--convention emblem-back`); `--convention character-back` reverses the faces.
-- 3 backs = 9 old yang, moving, becomes yin.
-- 2 backs and 1 character = 8 young yin, still.
-- 1 back and 2 characters = 7 young yang, still.
-- 3 characters = 6 old yin, moving, becomes yang.
-- Programmatic throws use `crypto.getRandomValues`. A person can also type six physical throws by hand in the visual app; that is still 三钱法 and is recorded as `method: coins` with the faces.
+常用取象（综合《说卦》，取最稳定者）：
 
-The line under the coin setting in the app quotes 《蒙》：「初筮告，再三渎，渎则不告。」 It is a reminder, not a lock.
+| 卦 | 画（下→上） | 自然 | 德性 | 家人 | 先天数 |
+| --- | --- | --- | --- | --- | --- |
+| 乾 | 阳阳阳 | 天 | 健 | 父 | 1 |
+| 兑 | 阳阳阴 | 泽 | 说（悦） | 少女 | 2 |
+| 离 | 阳阴阳 | 火、日 | 丽 | 中女 | 3 |
+| 震 | 阳阴阴 | 雷 | 动 | 长男 | 4 |
+| 巽 | 阴阳阳 | 风、木 | 入 | 长女 | 5 |
+| 坎 | 阴阳阴 | 水 | 陷 | 中男 | 6 |
+| 艮 | 阴阴阳 | 山 | 止 | 少男 | 7 |
+| 坤 | 阴阴阴 | 地 | 顺 | 母 | 8 |
 
-## 手工录入
+先天数是宋代以后讲梅花取数时用的系统，不是文王卦序的原貌。仓库里数字起卦用的就是这套数。五行配合（乾兑金、震巽木、坎水、离火、艮坤土）也只用于标出体用，引擎不作生克推演。
 
-The CLI `--method manual` (or `--manual` without `--method`) accepts six line values, initial line first: 6 老阴, 7 少阳, 8 少阴, 9 老阳. There are no coin faces. Texts to read follow the same Zhu Xi rules as 三钱法.
+爻位习惯：二、五为中；阳爻居阳位（初、三、五）、阴爻居阴位（二、四、上）为当位。这些是注疏工具，不要压过卦爻辞。
 
-```bash
-npm run cast -- --question "这件事可做吗" --manual 9,7,7,8,6,7
-```
+### 本卦、之卦、变爻
 
-## 数字起卦 / 梅花两数
+起卦求得六画，每一画是少阳（七，阳静）、少阴（八，阴静）、老阳（九，阳动）或老阴（六，阴动）。六画合成本卦。凡老阳变阴、老阴变阳，得到之卦；动的那些爻就是变爻。七、八不动。无老阴老阳，则之卦与本卦相同。传统称呼是「本卦之之卦」，例如大畜之巽。
 
-先天数 are 乾 1, 兑 2, 离 3, 震 4, 巽 5, 坎 6, 艮 7, 坤 8. The upper trigram is A mod 8, the lower is B mod 8, and a remainder of 0 counts as 8. The moving line is (A+B) mod 6, and a remainder of 0 counts as 6. Exactly one line moves. 体 and 用 are labeled with their 五行 and are not turned into a generated reading. This path is not Zhu Xi's multi-line system. The text to read is that one moving line of the original hexagram.
+六爻自下而上：第一次所得是初爻，第六次是上爻。一事一问。问题应写明对象与时间范围。同一问题不要短时间内反复重摇以求好听的卦。《蒙》卦辞说：「初筮告，再三渎，渎则不告。」这是态度上的提醒，不是软件锁。
 
-```bash
-npm run cast -- --question "这件事可做吗" --method numbers --numbers 8,4
-```
+## 起卦法
+
+仓库实现了三钱法、数字起卦／梅花两数、手工录入。大衍揲蓍在此说明，便于理解古典依据，但引擎没有实现揲蓍，也不需要为此新做一套。
+
+### 三钱法（默认）
+
+今日最常用。简便，六掷而成，能区分老少阴阳，因而能定本卦、之卦、变爻。这是「以钱代蓍」，不是《周易》经文里的方法。文献线索可追溯到贾公彦疏《仪礼》「今则用钱」，以及项安世所记世传《火珠林》以三钱掷之。朱熹认为这是纳甲、京房一系的简便法。用以起出六、七、八、九则可；若再装六亲世应，已进入火珠林／六爻术，须另说，不要称为「《周易》本义」。
+
+古典对应不是现代硬币的「正面／反面」，而是「背／字」模拟揲蓍每一变的少／多：
+
+- **背**＝少，记 **3**。默认约定：国徽或光背为背。
+- **字**＝多，记 **2**。默认约定：面额或有字一面为字。
+
+| 现象 | 和 | 爻 | 动否 |
+| --- | --- | --- | --- |
+| 三背 | 9 | 老阳 | 动，之卦变阴 |
+| 两背一字 | 8 | 少阴 | 静 |
+| 一背两字 | 7 | 少阳 | 静 |
+| 三字 | 6 | 老阴 | 动，之卦变阳 |
+
+这套算术不可改。若把字背对调，老阳与老阴会整体对调，动爻会错。起卦前必须约定，并在记录里写明。界面把选择记在本机浏览器，并写入结果。命令行默认 `--convention emblem-back`；`--convention character-back` 对调两面。
+
+步骤：写下所问；三枚钱摇匀掷下，记三面，换算为 6／7／8／9，画在最下一爻；同样再做五次，由下往上排满六爻。程序里的投掷使用 `crypto.getRandomValues`。在界面上按实际钱面手录六次，仍记为 `method: coins`，并保留钱面。
+
+铜钱六、七、八、九的理想概率是 1/8、3/8、3/8、1/8，老阳与老阴机会相等；大衍法则老少并不如此分布。两种方法成卦后可以共用同一套读辞规则，但「同一问题用两种方法起」不是同一筮，不能互相改卦。不要在看过爻辞之后改口说「我把字当背」。
+
+### 手工录入
+
+六爻数值，由初爻到上爻：6 老阴，7 少阳，8 少阴，9 老阳。没有钱面。选辞仍按朱熹七条，与三钱法相同。
+
+### 数字起卦／梅花两数
+
+后世取数，不是大衍。特点是通常只有一个动爻，一般不会出现朱熹多爻变的局面。
+
+先天数：乾 1，兑 2，离 3，震 4，巽 5，坎 6，艮 7，坤 8。「卦以八除」：余几即第几卦，余 0 取 8。「爻以六除」：余几即第几爻动，余 0 取 6。不要误用后天洛书数来起梅花卦。
+
+仓库实现的是两数法：上卦＝A ÷ 8 的余数，下卦＝B ÷ 8 的余数，动爻＝(A＋B) ÷ 6 的余数。先报的数作上卦，这与铜钱「先掷的是初爻（在下）」方向相反，不要混。只翻那一个动爻，得之卦。当读的是本卦这一动爻的爻辞。体用只标出卦与五行，不作生克推演。此法不按朱熹多爻变的考变占。若问者把时辰加进总和，须事先说死，并在记录里标明；引擎的两数法不加时辰。
+
+梅花易数以体用生克为主，旧题邵雍，书名与作者归属有争议。原书也说成卦后先看《周易》爻辞，再看体用——实践中许多术家以体用为主。若用梅花，应在记录中写明，不要与铜钱六爻的变占七条混用。年月日时起卦、物数、声音、字占等细则见《梅花易数》卷一，引擎没有实现这些取数法。
+
+### 大衍揲蓍（简述，引擎未实现）
+
+最接近《周易》文本自身的筮法。经文依据是《系辞上》：「大衍之数五十，其用四十有九。分而为二以象两，挂一以象三，揲之以四以象四时，归奇于扐以象闰。……四营而成易，十有八变而成卦。」
+
+经文只写了原则。通行补全按朱熹《易学启蒙》《筮仪》一系（三变皆挂）：取五十策，抽出一策不用，实用四十九；一卦六爻，每爻三变；每一变是分二、挂一、揲四、归奇。余数若整除则记为 4，不是 0。三变过后，过揲 36 为九，32 为八，28 为七，24 为六。速记：三少为九，两少一多为八，一少两多为七，三多为六。后二变是否挂一是古来争议，会改变六、七、八、九的概率。不要把这些仪节细节说成经文逐字规定。「四十九」与分揲规则不能改。
 
 ## 朱熹七条
 
-When the cast is 三钱法 or six typed line values, the texts to read follow Zhu Xi, 《易学启蒙·考变占》:
+三钱法或六爻手录之后，当读哪几句，依朱熹《易学启蒙·考变占》。这里的「彖辞」指卦下之辞，即卦辞，不是《彖传》。
 
-| Moving lines | What is read |
-| --- | --- |
-| 0 | 本卦卦辞. 内卦为贞, 外卦为悔. |
-| 1 | That line of the original hexagram. |
-| 2 | Both moving lines of the original. The upper one is primary. |
-| 3 | Both hexagram statements. 本卦为贞, 之卦为悔. If the initial line moves, this is 前十卦 and the original statement is primary. Otherwise it is 后十卦 and the changed statement is primary. |
-| 4 | The two still lines of the changed hexagram. The lower one is primary. |
-| 5 | The one still line of the changed hexagram. |
-| 6 | 用九 if the original is 乾, 用六 if it is 坤, otherwise the changed hexagram's 卦辞. |
+| 变爻数 | 读什么 | 主从 |
+| --- | --- | --- |
+| 0 | 本卦卦辞 | 内卦为贞，外卦为悔 |
+| 1 | 本卦该变爻的爻辞 | — |
+| 2 | 本卦两个变爻的爻辞 | 以上爻为主，下爻为辅。朱熹自注：经传无文，以例推之 |
+| 3 | 本卦卦辞与之卦卦辞 | 本卦为贞、之卦为悔；又分前十卦主贞，后十卦主悔 |
+| 4 | 之卦中两个不变爻的爻辞 | 以下爻为主。亦「经传无文，以例推之」 |
+| 5 | 之卦中那一个不变爻的爻辞 | — |
+| 6 | 乾占「用九」，坤占「用六」；其余六十二卦占之卦卦辞 | — |
 
-The 前十 / 后十 split is the line-position summary in 张尔岐《蒿庵闲话》 of the chart in 《易学启蒙》. It matches the order 胡方平 gives for 乾 and 坤 in 《易学启蒙通释》: every trio that includes the initial line is in the first ten.
+三爻变有二十种组合。可简化为：三个变爻里**含初爻**的，属前十，以本卦卦辞为主；**不含初爻**的，属后十，以之卦卦辞为主。此简化是张尔岐《蒿庵闲话》对《易学启蒙》附图次序的爻位概括，并与胡方平《易学启蒙通释》所传乾坤图序相符。它不是经文规定。
 
-卦辞, 彖, 大象, and the relevant 小象 stay in the record under 参照 / `support`. They do not replace the selected texts.
+七条中，一爻变、不变、六爻变（尤其乾之坤用「用九」）比较能在《左传》等记载里找到相近例子。二爻、四爻两条，作者已承认是类推。五爻变，朱熹用《左传》穆姜「遇艮之八，是谓艮之随」作例，并批评史官引《随》的卦辞；传世叙事与这条规则所选文本并不相同。不能把七条当成春秋筮法的实录。《左传》《国语》即使一爻变，也常兼论卦的体象与卦辞。卫礼贤一系有的咨询说明主张兼看本卦整体、诸动爻与之卦。火珠林／六爻纳甲不以卦爻辞为中心，与「玩辞」是不同系统。
 
-## 解卦
+仓库在记录里把卦辞、彖、大象和相关小象放在参照（`support`）中。它们不替换当读（`citations`）。
 
-- Start from `citations` (当读). The primary citation is the main text; a secondary citation is auxiliary.
-- You may consult `support` (彖, 大象, 小象, and unused 卦辞) and the figures (本卦, 之卦, 变爻, and 体用 when present).
-- Do not invent 爻象 or 经文. If a needed sentence is not in the record, say so; do not fill the gap from memory as if the engine had produced it.
-- Keep the register of traditional interpretation. Do not write a fortune as if the engine had spoken it, and do not treat the reading as a substitute for medical, legal, or financial judgment.
+## 解卦原则
 
-## Texts
+1. 先看记录。`citations`（当读）是要读的辞：`role` 为 `primary` 的是主辞，`secondary` 的是辅辞。不要改读未入选的爻辞来凑听起来舒服的句子。若要兼看参照，须标明是「参考，非本规则主辞」。
+2. 先看本卦（当前局面），再看之卦（变化所向），再按变爻数目理解何以选出这些辞。
+3. 先读原文，再读《彖》、大象、该爻小象；乾坤可加《文言》。卦辞不明时以《彖》破卦结构；问行事态度时特别看大象；单爻以小象钉义；《杂卦》可作一句提纲；《说卦》供取象。
+4. 可用八卦象与爻位解释「为什么这句话会落在这里」，但位例不要压过卦爻辞。
+5. 把辞里的象，翻译成对所问情境的宜忌与下一步：做什么、暂缓什么、以何种态度做。吉凶字要还原为《系辞》的尺度，并写明：这是传统解释下的倾向，不是必然预测。
+6. 「凶、厉、吝、悔、眚」要说成具体风险：冲突、过中、小疵、需改过，而不是宣布祸事必来。「无咎」常是「有过可补」或「慎则无咎」。宜用「宜……，不宜……，若已经……则……」。承认一卦可对应多种人事，只能谈倾向与态度。
+7. 不要编造爻象或经文。若需要的句子不在记录里，就明说；不要凭记忆补上，装作引擎已经给出。引擎不代写命辞。解释由人或 agent 在记录之后写出，不是核心、命令行或界面生成的。
+8. 涉及诊疗、诉讼、投资等，明确不能替代专业意见。不要把示例卦或别人的记录自动套到问者的私事上，除非当时确实为那件事起了同一卦。
 
-The 64 hexagrams, including every 卦辞, all six 爻辞, 用九 / 用六, 彖, 大象, and 小象, come from the [Wikisource 《周易》](https://zh.wikisource.org/wiki/周易) hexagram pages fetched on 2026-12-01. The page's main lemma is the default. Where the page records an alternate and that alternate is the received reading (often also the same page's 象, or the Wikisource 《周易/彖》 and 《周易/小象》 pages), the bundle uses the alternate. Characters are in Simplified Chinese. 乾 is not rewritten as 干. The hexagram name 遯 is written 遁.
+若记录来自数字起卦，按「一爻动读本卦该爻」解释，并可对照体用标签，但不要改走朱熹多爻变，也不要另做一套生克断语冒充引擎输出。
 
-No line was left blank, and none was invented to fill a gap. These places still follow the Wikisource hexagram page where a common received edition differs:
+## 文本出处
 
-- 履上九, 「考详」. Received editions often read 「考祥」.
-- 同人九五, 「号啕」. Often 「号咷」.
-- 大有上九, 「自天佑之」. The page notes 「右」; received editions often read 「祐」.
-- 大有六五象, 「明辨晰」. Often 「明辨晢」.
-- 大畜九三, 「利艰贞，吉。日闲舆卫」. Often 「利艰贞。曰闲舆卫」, without 「吉」.
-- 坎六四象, 「刚柔济」. Often 「刚柔际」.
-- 萃卦辞 does not open with 「亨」. Received editions often do.
-- 涣初六 includes 「悔亡」. Received editions often omit it.
-- 节九二象 has no 「凶」. Received editions often include it in the image text. The line statement itself has 「凶」.
-- 坤卦辞 is punctuated 「先迷后得主。利西南得朋……安贞，吉。」 Other received punctuations group 「主利」 differently.
-- 乾卦辞 is punctuated 「元亨。利贞。」
-- 乾彖 is 「保合大和」. The Wikisource page notes 「一作太和」. Received editions often read 「太和」.
+六十四卦的卦辞、六爻爻辞、用九／用六、彖、大象、小象，取自[维基文库《周易》](https://zh.wikisource.org/wiki/周易)各卦页面，取用日期 2026-12-01。以该页正文为默认；若页面已记异文，而该异文才是通行本读法（也常见于同页的象，或维基文库《周易/彖》《周易/小象》），则采用通行读法。用字为简体。乾不改写成「干」。卦名「遯」作「遁」。
 
-The bundled file is `src/systems/zhouyi/data/hexagrams.json`. King Wen order and the 经文 in that file must not be invented or rewritten to match another edition unless a later, explicit data change says so.
+没有留下空白的句子，也没有为填空而编造经文。下列几处仍依维基文库该卦页面，与一些通行本不同，解释时不要擅自改字：
+
+- 履上九，「考详」。通行本常作「考祥」。
+- 同人九五，「号啕」。常作「号咷」。
+- 大有上九，「自天佑之」。该页或注「右」；通行本常作「祐」。
+- 大有六五象，「明辨晰」。常作「明辨晢」。
+- 大畜九三，「利艰贞，吉。日闲舆卫」。常作「利艰贞。曰闲舆卫」，无「吉」。
+- 坎六四象，「刚柔济」。常作「刚柔际」。
+- 萃卦辞不以「亨」起句。通行本常有「亨」。
+- 涣初六有「悔亡」。通行本常无。
+- 节九二象无「凶」。通行本常在象辞里有「凶」。爻辞本身有「凶」。
+- 坤卦辞点作「先迷后得主。利西南得朋……安贞，吉。」另一读是「先迷后得主利。西南得朋」，两读都有根据，不可只承认一种而不加注。
+- 乾卦辞点作「元亨。利贞。」
+- 乾彖是「保合大和」。该页注「一作太和」。通行本常作「太和」。
+
+此外应留意：大畜初九「利已」之「已」是停止，不可写成「利己」。既济「亨小，利贞」与「亨。小利贞」有点断之争；《彖》有「小者亨也」，支持「亨小」一读。革「已日乃孚」，写本多作「已」，注家或读天干「己日」，或读「已然」，未可独自论定。
+
+捆包文件是 `src/systems/zhouyi/data/hexagrams.json`。文王卦序和该文件中的经文不得编造，也不得为了迁就另一版本而改写，除非以后有明确的数据变更说明。
+
+## 主要参考
+
+- 维基文库《周易》及《周易/彖》《周易/小象》
+- 朱熹《易学启蒙·考变占》；胡方平《易学启蒙通释》；张尔岐《蒿庵闲话》
+- 《系辞》《说卦》《序卦》《杂卦》
+- 维基文库《梅花易数/卷一》（先天数、卦以八除、爻以六除）
+- 贾公彦《仪礼》疏、项安世论《火珠林》：常见为转引，引用宜再核原文
+
+今人整理只可对照，不以之为经文或取辞规则的依据。卫礼贤／Baynes 英译尤其如此。

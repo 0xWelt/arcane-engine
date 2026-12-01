@@ -2,7 +2,7 @@
   "name": "arcane-engine",
   "private": true,
   "version": "0.1.0",
-  "description": "A local desk for casting and recording divination. Zhouyi is the first system.",
+  "description": "A local desk for casting and recording divination. Zhouyi and Tarot are peer systems.",
   "license": "MIT",
   "type": "module",
   "scripts": {
