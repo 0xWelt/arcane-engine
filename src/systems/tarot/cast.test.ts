@@ -42,6 +42,7 @@ describe("记录格式", () => {
     expect(record.plainText).toContain("The Pictorial Key to the Tarot");
     expect(record.plainText).toContain("中文牌名与「简述」为本仓库自撰的短注，写在韦特原文之后。");
     expect(record.plainText.startsWith("请根据下面这份记录帮助解释")).toBe(true);
+    expect(record.plainText.endsWith("按传统读法对照记录里的原文。")).toBe(true);
     expect(record.plainText).not.toContain("不是必然的预言");
     expect(record.plainText).not.toContain("不是当读");
     expect(record.plainText).not.toContain("不替换");

@@ -167,6 +167,7 @@ describe("记录", () => {
     expect(view.plainText).toContain("主 · 本卦六五");
     expect(view.plainText).toContain("辅 · 本卦初九");
     expect(view.plainText.startsWith("请根据下面这份记录帮助解释")).toBe(true);
+    expect(view.plainText.endsWith("按传统读法对照记录里的原文。")).toBe(true);
     expect(view.plainText).not.toContain("不是必然的预言");
   });
 });

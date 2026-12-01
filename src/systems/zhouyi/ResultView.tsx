@@ -144,8 +144,6 @@ export function ZhouyiResult({ record }: ResultProps) {
           </div>
         ))}
       </section>
-
-      <p className="caveat">{view.caveat}</p>
     </article>
   );
 }

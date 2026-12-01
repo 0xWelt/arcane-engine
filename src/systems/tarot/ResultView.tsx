@@ -76,8 +76,6 @@ function TarotReading({ record, detail }: { record: StoredReading; detail: Tarot
         <p className="fine">{view.source}</p>
         <p className="fine">{IMAGE_CREDIT}</p>
       </section>
-
-      <p className="caveat">{view.caveat}</p>
     </article>
   );
 }

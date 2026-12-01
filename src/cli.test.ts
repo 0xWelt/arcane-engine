@@ -58,7 +58,8 @@ describe("CLI 参数", () => {
     const run = capture();
     expect(await main(args, run.io)).toBe(0);
     const text = run.stdout.join("");
-    expect(text).toContain("请根据下面这份记录帮助解释");
+    expect(text.startsWith("请根据下面这份记录帮助解释")).toBe(true);
+    expect(text.trimEnd().endsWith("按传统读法对照记录里的原文。")).toBe(true);
     expect(text).toContain("这件事可做吗");
     expect(text).toContain("数字起卦");
     expect(text).not.toContain("不是必然的预言");
@@ -117,6 +118,30 @@ describe("CLI 塔罗", () => {
     expect(record.cards).toHaveLength(1);
     expect(record.cards[0].orientation).toBe("正位");
     expect(record.plainText).toContain("这件事可做吗");
+    expect(record.plainText.startsWith("请根据下面这份记录帮助解释")).toBe(true);
+    expect(record.plainText.endsWith("按传统读法对照记录里的原文。")).toBe(true);
+    expect(run.stderr.join("")).toBe("");
+  });
+
+  it("塔罗 --format text 以提示开头，并以对照句收束", async () => {
+    const args = [
+      "cast",
+      "--system",
+      "tarot",
+      "--question",
+      "这件事可做吗",
+      "--spread",
+      "single",
+      "--no-reversals",
+      "--format",
+      "text",
+    ];
+    const run = capture();
+    expect(await main(args, run.io)).toBe(0);
+    const text = run.stdout.join("");
+    expect(text.startsWith("请根据下面这份记录帮助解释")).toBe(true);
+    expect(text.trimEnd().endsWith("按传统读法对照记录里的原文。")).toBe(true);
+    expect(text).toContain("这件事可做吗");
     expect(run.stderr.join("")).toBe("");
   });
 });

@@ -206,5 +206,7 @@ function renderPlainText(view: ZhouyiView): string {
     "",
     "参照",
     ...support,
+    "",
+    view.caveat,
   ].join("\n");
 }
