@@ -1,4 +1,6 @@
-import { productLine, productName, productTagline } from "../branding.ts";
+import { productName, productPage, productTagline } from "../branding.ts";
+import { deskCopy, systemName, systemSummary } from "../i18n/copy.ts";
+import { useLocale } from "../i18n/context.tsx";
 import { systems } from "../systems/registry.ts";
 import type { StoredReading } from "../systems/types.ts";
 import { History } from "./History.tsx";
@@ -21,21 +23,23 @@ export function Foyer({
   onRemove: (id: string) => void;
   onClear: () => void;
 }) {
+  const locale = useLocale();
+  const copy = deskCopy(locale);
   return (
     <main className="foyer">
       <div className="foyer-intro">
-        <p className="kicker">门厅</p>
-        <h1 id="foyer-heading">{productName}</h1>
-        <p className="tagline">{productTagline}</p>
-        <p className="line">{productLine}</p>
-        <p className="foyer-lead">选择一个体系，进入它自己的房间。</p>
+        <p className="kicker">{copy.foyerKicker}</p>
+        <h1 id="foyer-heading">{productName(locale)}</h1>
+        <p className="tagline">{productTagline(locale)}</p>
+        <p className="line">{productPage(locale)}</p>
+        <p className="foyer-lead">{copy.foyerLead}</p>
       </div>
       {missing ? (
         <p className="missing" role="status">
-          没有这个房间。
+          {copy.missingRoom}
         </p>
       ) : null}
-      <nav className="doors" aria-label="进入体系">
+      <nav className="doors" aria-label={copy.enterSystems}>
         {systems.map((system) => (
           <a
             key={system.id}
@@ -51,9 +55,9 @@ export function Foyer({
               {system.room?.ornament === "seal" ? <span className="seal">易</span> : null}
               {system.room?.ornament === "card" ? <span className="card-mark">牌</span> : null}
             </span>
-            <h2>{system.name}</h2>
-            <p>{system.summary}</p>
-            <span className="door-go">进入</span>
+            <h2>{systemName(system.id, locale)}</h2>
+            <p>{systemSummary(system.id, locale)}</p>
+            <span className="door-go">{copy.enter}</span>
           </a>
         ))}
       </nav>

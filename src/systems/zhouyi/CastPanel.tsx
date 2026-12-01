@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { deskCopy } from "../../i18n/copy.ts";
+import { useLocale } from "../../i18n/context.tsx";
+import { LINE_PLACES } from "../../i18n/glossary.ts";
 import type { CastProps } from "../types.ts";
 import { castZhouyi, draftFieldsFromRecord } from "./cast.ts";
 import { HEXAGRAMS } from "./catalog.ts";
@@ -15,6 +18,8 @@ function reducedMotion(): boolean {
 }
 
 export function ZhouyiCast({ question, onComplete }: CastProps) {
+  const locale = useLocale();
+  const copy = deskCopy(locale);
   const [mode, setMode] = useState<"auto" | "numbers">("auto");
   const [error, setError] = useState("");
   const [progress, setProgress] = useState<LineValue[]>([]);
@@ -46,7 +51,7 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
   function requireQuestion(): string | null {
     const text = question.trim();
     if (!text) {
-      setError("先写下要问的事。");
+      setError(copy.needQuestion);
       return null;
     }
     setError("");
@@ -61,6 +66,7 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
             question: text,
             method: "coins",
             coinFaces,
+            locale,
           }),
         ),
       );
@@ -116,7 +122,7 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
     const a = Number(numberA);
     const b = Number(numberB);
     if (!Number.isInteger(a) || !Number.isInteger(b) || a < 1 || b < 1) {
-      setError("上卦、下卦都要填正整数。");
+      setError(copy.needIntegers);
       return;
     }
     try {
@@ -126,6 +132,7 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
             question: text,
             method: "numbers",
             numbers: { a, b },
+            locale,
           }),
         ),
       );
@@ -143,15 +150,15 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
   return (
     <div className="cast">
       <p className="meng">
-        《蒙》卦辞：「{MENG?.statement.includes(MENG_NOTE) ? MENG_NOTE : MENG_NOTE}」
-        一次问一件事，记下这一次。
+        {locale === "en" ? "Meng, explanation of the entire figure: " : "《蒙》卦辞："}「
+        {MENG?.statement.includes(MENG_NOTE) ? MENG_NOTE : MENG_NOTE}」{copy.mengLead}
       </p>
 
-      <div className="mode-switch" role="tablist" aria-label="起卦方式">
+      <div className="mode-switch" role="tablist" aria-label={copy.castMode}>
         {(
           [
-            ["auto", "三钱"],
-            ["numbers", "两数"],
+            ["auto", copy.threeCoinsShort],
+            ["numbers", copy.twoNumbersShort],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -175,10 +182,12 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
 
       {mode === "auto" ? (
         <div className="throw-panel">
-          <p className="coin-rule">模拟的是方孔铜钱。{COIN_FACE_RULE}</p>
-          <p>
-            六次摇爻，从初爻到上爻一次做完。少阳、少阴为静爻，老阳变阴，老阴变阳。掷过的钱留在席上。
+          <p className="coin-rule">
+            {copy.coinIntro}
+            {locale === "en" ? " " : ""}
+            {locale === "en" ? copy.coinRule : COIN_FACE_RULE}
           </p>
+          <p>{copy.coinSteps}</p>
           <div className="rite">
             <div className="coin-mat">
               <div className="coin-row" aria-live="polite">
@@ -188,16 +197,20 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
               </div>
               <p className="fine">
                 {active !== null
-                  ? `正在摇${["初", "二", "三", "四", "五", "上"][active]}爻。`
+                  ? copy.tossing(
+                      locale === "en"
+                        ? LINE_PLACES[active].en
+                        : ["初", "二", "三", "四", "五", "上"][active],
+                    )
                   : progress.length >= 6
-                    ? "六爻已齐。初爻在下。"
+                    ? copy.sixReady
                     : progress.length
-                      ? `已得 ${progress.length} 爻。席上留着这几掷。`
-                      : "尚未摇。三枚钱在席上。"}
+                      ? copy.gotLines(progress.length)
+                      : copy.notYet}
               </p>
               <ThrowLog faces={progressFaces} values={progress} />
             </div>
-            <HexFigure values={progress} guides label="正在长成的卦，初爻在下" />
+            <HexFigure values={progress} guides label={copy.growing} />
           </div>
           <div className="actions">
             <button
@@ -206,11 +219,11 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
               onClick={castCoins}
               disabled={spinning}
             >
-              六次摇爻
+              {copy.throwSix}
             </button>
             {spinning ? (
               <button type="button" className="btn btn-ghost" onClick={stop}>
-                停下
+                {copy.stop}
               </button>
             ) : null}
           </div>
@@ -219,18 +232,12 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
 
       {mode === "numbers" ? (
         <div className="numbers">
-          <p>
-            这两个数由你自己填入。传统上取当时看见、想到或遇到的数，称为偶发之数。这里接受任意两个正整数。
-          </p>
-          <p>第一个数定上卦，第二个数定下卦。</p>
-          <p className="fine">
-            先天数：乾 1、兑 2、离 3、震 4、巽 5、坎 6、艮 7、坤 8。上卦取第一个数除以 8
-            的余数，下卦取第二个数除以 8 的余数，余数 0 作 8。动爻是两数之和除以 6 的余数，余数 0 作
-            6。
-          </p>
+          <p>{copy.numbersIntro}</p>
+          <p>{copy.numbersOrder}</p>
+          <p className="fine">{copy.xianList}</p>
           <div className="number-fields">
             <label>
-              第一个数 · 上卦
+              {copy.firstNumber}
               <input
                 inputMode="numeric"
                 value={numberA}
@@ -238,7 +245,7 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
               />
             </label>
             <label>
-              第二个数 · 下卦
+              {copy.secondNumber}
               <input
                 inputMode="numeric"
                 value={numberB}
@@ -249,16 +256,15 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
           {preview ? (
             <>
               <p className="fine">
-                上卦先天 {preview.upper.xian}，下卦先天 {preview.lower.xian}，动爻第{" "}
-                {preview.moving} 爻。
+                {copy.previewNumbers(preview.upper.xian, preview.lower.xian, preview.moving)}
               </p>
-              <HexFigure values={preview.values} label="两数将成的卦，初爻在下" />
+              <HexFigure values={preview.values} label={copy.previewFigure} />
             </>
           ) : (
-            <p className="fine">填入两个正整数后，这里先摆出将成的卦。</p>
+            <p className="fine">{copy.previewEmpty}</p>
           )}
           <button type="button" className="btn btn-primary" onClick={castNumbers}>
-            以这两数成卦
+            {copy.castNumbers}
           </button>
         </div>
       ) : null}

@@ -23,7 +23,7 @@ vp install
 vp dev
 ```
 
-开发服务器监听 **43123** 端口，页面在该端口的根路径。页面先是门厅，从这里进入周易或塔罗。每个体系是一间自己的房间：所问、起法、图象、当读和复制都在那间房间里。顶栏可以换房间，也可以把配色设为浅色、深色或跟随系统。点「复制结果」得到的文字与命令行 `--format text` 相同，开头请 agent 按记录帮助解释。历史只存在这台浏览器的 `localStorage`，不会送到别处。打开一条旧记录会进入它所属的房间。时间按 Asia/Shanghai 显示，标记为北京时间。
+开发服务器监听 **43123** 端口，页面在该端口的根路径。页面先是门厅，从这里进入周易或塔罗。每个体系是一间自己的房间：所问、起法、图象、当读和复制都在那间房间里。顶栏可以换房间，也可以把配色设为浅色、深色或跟随系统，并在配色旁边切换语言。语言是 `zh-Hans` 与 `en`，记在 `localStorage` 的 `arcane-engine.locale`。没有保存过的选择时，浏览器语言以 `zh` 开头则用简体中文，否则用英文。切换后整页立刻改语言，不必重载。点「复制结果」得到的文字与命令行 `--format text` 相同，开头请 agent 按记录帮助解释；换语言之后再复制，用的是新语言。历史只存在这台浏览器的 `localStorage`，不会送到别处。打开一条旧记录会进入它所属的房间。时间按 Asia/Shanghai 显示，中文标北京时间，英文标 Beijing time。
 
 已发布的桌面在 <https://0xwelt.github.io/arcane-engine/>。生产构建的 `base` 是 `/arcane-engine/`。
 
@@ -59,8 +59,9 @@ npx arcane-engine cast --question "这件事可做吗"
 
 - `--question` / `-q`：所问的事，必填。
 - `--system`：`zhouyi`（默认）或 `tarot`。
+- `--locale`：`zh-Hans`（默认）或 `en`。决定栏目名、`plainText` 和 `--format text` 的语言。命令行不跟随浏览器。
 - `--format`：`json`（默认）或 `text`（只打印 `plainText`）。
-- `-h` / `--help`：打印用法。
+- `-h` / `--help`：打印用法。加上 `--locale en` 时用法本身也是英文。
 
 ### 周易
 
@@ -93,6 +94,8 @@ vp run cast -- --system tarot --question "这件事可做吗" --reversals off --
 - `citations`：当读的文本（主辞／辅辞，或该张牌的原文与简述）
 - `caveat`、`plainText`、`detail`
 
-`plainText` 开头是请 agent 帮助解释的提示，接着是所问、方法、位置和当读。周易记录还有本卦／之卦／变爻、`readingNote`（所用规则）和 `support`（参照，可与当读对照）。塔罗记录还有牌阵、立场、正逆位和韦特原文出处。具体字段以当次 JSON 为准。
+`plainText` 开头是请 agent 帮助解释的提示，接着是所问、方法、位置和当读，末尾是一句对照原文的短句。这句只在 `plainText` 和 `--format text` 里，不出现在结果桌面上。语言跟随 `--locale` 或桌面当时的语言：英文记录用英文提示和英文短句。周易的卦爻辞在两种语言里都是中文，英文只换栏目名。塔罗的当读在两种语言里都是韦特英文；英文记录用英文牌名，不附中文简述。旧记录没有 `locale` 字段时仍可读，桌面按当前语言重绘。
+
+周易记录还有本卦／之卦／变爻、`readingNote`（所用规则）和 `support`（参照，可与当读对照）。塔罗记录还有牌阵、立场、正逆位和韦特原文出处。中英术语以 `src/i18n/glossary.ts` 为准，分写在周易与塔罗 skill 的 reference 里。具体字段以当次 JSON 为准。
 
 解释时：用 `citations` 作为当读；按对应 skill 写出解释，并只使用记录里已有的经文或牌义。

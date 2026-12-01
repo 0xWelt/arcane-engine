@@ -389,9 +389,48 @@ textarea {
   border-bottom-color: var(--accent);
 }
 
+.top-tools {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex: 0 0 auto;
+}
+
+.lang {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  height: 2.3rem;
+  padding: 0.15rem;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+}
+
+.lang button {
+  min-width: 2.35rem;
+  height: 2rem;
+  min-height: 0;
+  padding: 0 0.45rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.78rem;
+  line-height: 1;
+}
+
+.lang button.is-selected {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
 .scheme {
   position: relative;
-  margin-left: auto;
+  margin-left: 0;
   display: grid;
   grid-template-columns: repeat(3, 2rem);
   align-items: center;
@@ -1491,6 +1530,20 @@ textarea::placeholder {
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .topbar {
+    height: auto;
+    max-height: none;
+    flex-wrap: wrap;
+    row-gap: 0.45rem;
+    padding: 0.4rem 0;
+  }
+
+  .top-tools {
+    margin-left: 0;
   }
 }
 

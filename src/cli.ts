@@ -1,3 +1,6 @@
+import { productName } from "./branding.ts";
+import type { Locale } from "./i18n/locale.ts";
+import { pick } from "./i18n/locale.ts";
 import { textFormat } from "./lib/text-format.ts";
 import {
   castTarot,
@@ -13,7 +16,43 @@ import {
   type ZhouyiRecord,
 } from "./systems/zhouyi/cast.ts";
 
-export const USAGE = `Arcane Engine — 起卦或抽牌，打印一份结构化记录。
+export function usage(locale: Locale = "zh-Hans"): string {
+  if (locale === "en") {
+    return `${productName("en")} — cast a hexagram or draw cards, and print a structured record.
+plainText opens by asking an agent to interpret from the texts in the record.
+
+Usage:
+  npx arcane-engine cast --question "<text>" [options]
+  vp run cast -- --question "<text>" [options]
+
+Options:
+  --question, -q <text>     Required. The matter asked about.
+  --system <id>             zhouyi (default) or tarot
+  --locale <zh-Hans|en>     Language of labels and plainText. Default: zh-Hans
+  --format <json|text>      json (default) or text
+  -h, --help                Show this help
+
+Zhouyi (--system zhouyi):
+  --method <name>           coins (default, three-coin method) | numbers (two numbers)
+  --numbers <A,B>           Two positive integers supplied by the asker.
+                            The first sets the upper trigram, the second the lower.
+
+On the coins, the character side counts as 2 and the plain back as 3. Six lines are thrown in one cast.
+
+Tarot (--system tarot):
+  --spread <name>           three (default, three-card) or single
+  --positions <id>          For three cards: past-present-future (default)
+                            or situation-advice-outcome
+  --reversals <on|off>      Whether reversed cards are allowed (default on)
+  --no-reversals            Same as --reversals off
+
+The default is JSON, in the same shape the desk stores.
+--format text prints plainText, the same text as Copy the result.
+See AGENTS.md, .agents/skills/arcane-engine/SKILL.md,
+and the skill for each system.
+`;
+  }
+  return `${productName("zh-Hans")} — 起卦或抽牌，打印一份结构化记录。
 plainText 开头请 agent 按记录里的原文帮助解释。
 
 Usage:
@@ -23,6 +62,7 @@ Usage:
 Options:
   --question, -q <text>     必填。所问的事。
   --system <id>             zhouyi（默认）或 tarot
+  --locale <zh-Hans|en>     记录用词的语言。默认 zh-Hans
   --format <json|text>      json（默认）或 text
   -h, --help                显示此说明
 
@@ -45,6 +85,9 @@ Options:
 详见 AGENTS.md、.agents/skills/arcane-engine/SKILL.md，
 以及各体系 skill。
 `;
+}
+
+export const USAGE = usage("zh-Hans");
 
 export interface CliIo {
   stdout: (text: string) => void;
@@ -73,6 +116,7 @@ export type ParsedCli =
       spread?: SpreadId;
       positions?: PositionSchemeId;
       reversals?: boolean;
+      locale: Locale;
     };
 
 function isMethod(value: string): value is ZhouyiMethod {
@@ -117,6 +161,13 @@ function takeTokens(
   return { values: gathered, next: index };
 }
 
+export function parseLocaleFlag(raw: string): Locale {
+  const value = raw.trim();
+  if (value === "zh-Hans" || value === "zh" || value === "zh-CN") return "zh-Hans";
+  if (value === "en" || value.toLowerCase().startsWith("en-")) return "en";
+  throw new Error(`--locale 只能是 zh-Hans 或 en，收到 ${raw}`);
+}
+
 function parseReversals(raw: string): boolean {
   const value = raw.trim().toLowerCase();
   if (["on", "true", "yes", "1", "allow", "allowed"].includes(value)) return true;
@@ -135,6 +186,7 @@ export function parseArgv(argv: string[]): ParsedCli {
   let spread: SpreadId | undefined;
   let positions: PositionSchemeId | undefined;
   let reversals: boolean | undefined;
+  let locale: Locale = "zh-Hans";
 
   let i = 0;
   while (i < args.length) {
@@ -192,6 +244,12 @@ export function parseArgv(argv: string[]): ParsedCli {
           return { kind: "error", message: `--format 只能是 json 或 text，收到 ${value}` };
         }
         format = value;
+        i = taken.next;
+        continue;
+      }
+      if (arg === "--locale" || arg.startsWith("--locale=")) {
+        const taken = takeTokens(args, i, "--locale", 1);
+        locale = parseLocaleFlag(taken.values.join(" "));
         i = taken.next;
         continue;
       }
@@ -265,34 +323,60 @@ export function parseArgv(argv: string[]): ParsedCli {
     spread,
     positions,
     reversals,
+    locale,
   };
 }
 
 function validateCast(parsed: Extract<ParsedCli, { kind: "cast" }>): string | undefined {
+  const locale = parsed.locale;
   if (!parsed.question?.trim()) {
-    return "需要问题（--question）。";
+    return pick(locale, "需要问题（--question）。", "A question is required (--question).");
   }
   if (parsed.system !== "zhouyi" && parsed.system !== "tarot") {
-    return `未知体系：${parsed.system}。可用：zhouyi、tarot。`;
+    return pick(
+      locale,
+      `未知体系：${parsed.system}。可用：zhouyi、tarot。`,
+      `Unknown system: ${parsed.system}. Use zhouyi or tarot.`,
+    );
   }
   if (parsed.system === "tarot") {
     if (parsed.method || parsed.numbers) {
-      return "塔罗请用 --spread、--positions 与 --reversals。";
+      return pick(
+        locale,
+        "塔罗请用 --spread、--positions 与 --reversals。",
+        "For Tarot, use --spread, --positions, and --reversals.",
+      );
     }
     return undefined;
   }
   if (parsed.spread || parsed.positions || parsed.reversals !== undefined) {
-    return "周易请用 --method 与 --numbers。";
+    return pick(
+      locale,
+      "周易请用 --method 与 --numbers。",
+      "For Zhouyi, use --method and --numbers.",
+    );
   }
   const method = inferredMethod(parsed);
   if (!method) {
-    return "无法判断起卦方法。请使用 --method coins 或 --method numbers。";
+    return pick(
+      locale,
+      "无法判断起卦方法。请使用 --method coins 或 --method numbers。",
+      "The cast method is missing. Use --method coins or --method numbers.",
+    );
   }
   if (method === "numbers" && !parsed.numbers) {
-    return "数字起卦需要 --numbers 两个正整数，例如 --numbers 8,4。";
+    return pick(
+      locale,
+      "数字起卦需要 --numbers 两个正整数，例如 --numbers 8,4。",
+      "A two-number cast needs --numbers, two positive integers, for example --numbers 8,4.",
+    );
   }
   if (method === "coins" && parsed.numbers) {
-    return "两数起卦请加上 --method numbers。";
+    return pick(
+      locale,
+      "两数起卦请加上 --method numbers。",
+      "A two-number cast needs --method numbers.",
+    );
   }
   return undefined;
 }
@@ -312,6 +396,7 @@ export function executeCast(parsed: Extract<ParsedCli, { kind: "cast" }>): CastR
       spread: parsed.spread,
       positions: parsed.positions,
       reversals: parsed.reversals,
+      locale: parsed.locale,
     });
   }
   const method = inferredMethod(parsed) ?? "coins";
@@ -319,6 +404,7 @@ export function executeCast(parsed: Extract<ParsedCli, { kind: "cast" }>): CastR
     question: parsed.question ?? "",
     method,
     numbers: parsed.numbers ? parseNumberPair(parsed.numbers) : undefined,
+    locale: parsed.locale,
   });
 }
 
@@ -327,22 +413,40 @@ export function formatRecord(record: CastRecord, format: "json" | "text"): strin
   return `${JSON.stringify(record, null, 2)}\n`;
 }
 
+function localeOfArgv(argv: string[]): Locale {
+  const args = normalizeArgv(argv);
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index];
+    try {
+      if (arg === "--locale" && args[index + 1] && !args[index + 1].startsWith("-")) {
+        return parseLocaleFlag(args[index + 1]);
+      }
+      if (arg.startsWith("--locale=")) return parseLocaleFlag(arg.slice("--locale=".length));
+    } catch {
+      return "zh-Hans";
+    }
+  }
+  return "zh-Hans";
+}
+
 export async function main(
   argv: string[] = process.argv.slice(2),
   io: CliIo = defaultIo,
 ): Promise<number> {
   const parsed = parseArgv(argv);
   if (parsed.kind === "help") {
-    io.stdout(USAGE.endsWith("\n") ? USAGE : `${USAGE}\n`);
+    const helpLocale = localeOfArgv(argv);
+    const text = usage(helpLocale);
+    io.stdout(text.endsWith("\n") ? text : `${text}\n`);
     return 0;
   }
   if (parsed.kind === "error") {
-    io.stderr(`${parsed.message}\n\n${USAGE}`);
+    io.stderr(`${parsed.message}\n\n${usage(localeOfArgv(argv))}`);
     return 1;
   }
   const problem = validateCast(parsed);
   if (problem) {
-    io.stderr(`${problem}\n\n${USAGE}`);
+    io.stderr(`${problem}\n\n${usage(parsed.locale)}`);
     return 1;
   }
   try {
@@ -351,7 +455,7 @@ export async function main(
     return 0;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    io.stderr(`${message}\n\n${USAGE}`);
+    io.stderr(`${message}\n\n${usage(parsed.locale)}`);
     return 1;
   }
 }

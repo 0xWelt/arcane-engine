@@ -1,4 +1,5 @@
 import { productName } from "../../branding.ts";
+import type { Locale } from "../../i18n/locale.ts";
 import { CARDS, cardById } from "./catalog.ts";
 import { drawCards, type DrawRng, type DrawnCard } from "./engine.ts";
 import {
@@ -14,7 +15,8 @@ import { resolveScheme, spreadById, type PositionSchemeId, type SpreadId } from 
 export type { PositionSchemeId, SpreadId, TarotDetail };
 
 export interface TarotRecord {
-  engine: typeof productName;
+  engine: string;
+  locale: Locale;
   systemId: "tarot";
   question: string;
   /** ISO-8601. */
@@ -38,9 +40,15 @@ export interface TarotRecord {
   detail: TarotDetail;
 }
 
-export function recordFromView(view: TarotView, detail: TarotDetail, castAt: Date): TarotRecord {
+export function recordFromView(
+  view: TarotView,
+  detail: TarotDetail,
+  castAt: Date,
+  locale: Locale = "zh-Hans",
+): TarotRecord {
   return {
-    engine: productName,
+    engine: productName(locale),
+    locale,
     systemId: "tarot",
     question: view.question,
     castAt: castAt.toISOString(),
@@ -73,6 +81,7 @@ export interface TarotCastInput {
   drawn?: Array<{ cardId: string; upright: boolean }>;
   rng?: DrawRng;
   castAt?: Date;
+  locale?: Locale;
 }
 
 export function castTarot(input: TarotCastInput): TarotRecord {
@@ -106,8 +115,9 @@ export function castTarot(input: TarotCastInput): TarotRecord {
     })),
   };
   const castAt = input.castAt ?? new Date();
-  const view = presentTarot({ question, castAt, detail });
-  return recordFromView(view, detail, castAt);
+  const locale = input.locale ?? "zh-Hans";
+  const view = presentTarot({ question, castAt, detail, locale });
+  return recordFromView(view, detail, castAt, locale);
 }
 
 function fromPreset(

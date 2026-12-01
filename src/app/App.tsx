@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { productName } from "../branding.ts";
+import { deskCopy, systemName } from "../i18n/copy.ts";
+import { applyLocaleToDocument, useLocale } from "../i18n/context.tsx";
+import { replayPlainText } from "../i18n/replay.ts";
 import { loadHistory, saveHistory } from "../lib/storage.ts";
 import { textFormat } from "../lib/text-format.ts";
 import { systemById } from "../systems/registry.ts";
@@ -20,9 +23,7 @@ function prefersReducedMotion(): boolean {
 }
 
 function applyStage(route: ReturnType<typeof parseRoute>): void {
-  const nextSystem = route.kind === "system" ? systemById(route.id) : undefined;
   document.documentElement.dataset.stage = stageName(route);
-  document.title = nextSystem ? `${nextSystem.name} · ${productName}` : productName;
 }
 
 export function App() {
@@ -38,6 +39,8 @@ export function App() {
   const pendingScroll = useRef<string | null>(null);
   const washTimers = useRef<number[]>([]);
 
+  const locale = useLocale();
+  const copy = deskCopy(locale);
   const route = useMemo(() => parseRoute(pathname, base), [pathname, base]);
   const routeKey = route.kind === "system" ? route.id : route.kind;
   const system = route.kind === "system" ? systemById(route.id) : undefined;
@@ -55,7 +58,10 @@ export function App() {
 
   useEffect(() => {
     applyStage(route);
-  }, [route]);
+    const stage = route.kind === "system" ? systemName(route.id, locale) : undefined;
+    const title = stage ? `${stage} · ${productName(locale)}` : productName(locale);
+    applyLocaleToDocument(locale, title);
+  }, [route, locale]);
 
   useEffect(() => {
     applyColorScheme(choice, document.documentElement);
@@ -144,12 +150,12 @@ export function App() {
   async function copyRecord() {
     if (!record) return;
     try {
-      await navigator.clipboard.writeText(textFormat(record.plainText));
+      await navigator.clipboard.writeText(textFormat(replayPlainText(record, locale)));
       setCopiedId(record.id);
       setCopyError("");
     } catch {
       setCopiedId(null);
-      setCopyError("这次没有写入剪贴板，请再试一次。");
+      setCopyError(copy.clipboardError);
     }
   }
 

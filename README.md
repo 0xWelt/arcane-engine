@@ -7,13 +7,13 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey.svg)](https://github.com/0xWelt/arcane-engine/blob/main/LICENSE)
 [![Website](https://img.shields.io/badge/website-arcane--engine-2ea44f)](https://0xwelt.github.io/arcane-engine/)
 
-A modular engine for divinatory systems. Zhouyi and Tarot stand as peers.
+An AI-driven modular divination engine. Each divinatory system is a module. It precisely reproduces the divinatory process in code, then provides AI interpretation.
 
 ![Arcane Engine](docs/Arcane-Engine.png)
 
-Cast one question and keep a structured record for a person or an agent to read. Hexagram texts are bundled. History stays in the browser. There is no account and no server.
+Cast one question and keep a structured record for a person or an agent to read. The texts to read are bundled. History stays in the browser. There is no account and no server.
 
-The web desk opens on a foyer. Each system is its own stage, with a light palette and a dark palette.
+The web desk opens on a foyer. Zhouyi and Tarot each have their own stage, with a light palette and a dark palette. The same desk can be read in Simplified Chinese or English; the choice is kept in the browser. Command-line records stay in Chinese unless you pass `--locale en`.
 
 The same desk is published at <https://0xwelt.github.io/arcane-engine/>.
 

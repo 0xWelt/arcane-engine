@@ -1,19 +1,19 @@
 [English](README.md) | [简体中文](README.zh-CN.md)
 
-# Arcane Engine
+# 奥术引擎
 
 [![GitHub stars](https://img.shields.io/github/stars/0xWelt/arcane-engine?style=social)](https://github.com/0xWelt/arcane-engine)
 [![GitHub forks](https://img.shields.io/github/forks/0xWelt/arcane-engine?style=social)](https://github.com/0xWelt/arcane-engine/fork)
 [![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey.svg)](https://github.com/0xWelt/arcane-engine/blob/main/LICENSE)
 [![Website](https://img.shields.io/badge/website-arcane--engine-2ea44f)](https://0xwelt.github.io/arcane-engine/)
 
-一套可并列接入多种占卜体系的引擎。周易与塔罗彼此并列。
+AI 驱动的模块化占卜引擎。一种占卜体系一个模块。用代码精确还原占卜过程，再由 AI 智能解读。
 
 ![Arcane Engine](docs/Arcane-Engine.png)
 
-一次只问一件事，留下一份结构化记录，供人或 agent 阅读。卦辞爻辞随仓库附带。历史只留在浏览器里。没有账户，也没有服务器。
+一次只问一件事，留下一份结构化记录，供人或 agent 阅读。当读的文本随仓库附带。历史只留在浏览器里。没有账户，也没有服务器。
 
-网页桌面先是门厅。每个体系是一间自己的房间，各有浅色和深色。
+网页桌面先是门厅。周易与塔罗各有一间自己的房间，各有浅色和深色。同一张桌面可以用简体中文或英文阅读，选择记在这台浏览器里。命令行记录默认用中文，加上 `--locale en` 则用英文。
 
 同一张桌面发布在 <https://0xwelt.github.io/arcane-engine/>。
 

@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { systemById } from "../systems/registry.ts";
+import { deskCopy, systemName } from "../i18n/copy.ts";
+import { useLocale } from "../i18n/context.tsx";
+import { replayTime, replayTitle } from "../i18n/replay.ts";
 import type { StoredReading } from "../systems/types.ts";
 
 export function History({
@@ -15,12 +17,14 @@ export function History({
   onRemove: (id: string) => void;
   onClear: () => void;
 }) {
+  const locale = useLocale();
+  const copy = deskCopy(locale);
   const [confirmClear, setConfirmClear] = useState(false);
 
   return (
     <aside className="ledger" aria-labelledby="history-heading">
       <div className="result-bar">
-        <h2 id="history-heading">本机记录</h2>
+        <h2 id="history-heading">{copy.history}</h2>
         {records.length > 0 ? (
           <button
             type="button"
@@ -34,16 +38,15 @@ export function History({
               onClear();
             }}
           >
-            {confirmClear ? "确认清空" : "清空"}
+            {confirmClear ? copy.confirmClear : copy.clear}
           </button>
         ) : null}
       </div>
       {records.length === 0 ? (
-        <p className="empty">记录只留在这台浏览器里，不会送到别处。</p>
+        <p className="empty">{copy.historyEmpty}</p>
       ) : (
         <ul>
           {records.map((item) => {
-            const owner = systemById(item.systemId);
             const active = item.id === activeId;
             return (
               <li key={item.id} className={active ? "is-active" : ""}>
@@ -56,13 +59,13 @@ export function History({
                     onOpen(item);
                   }}
                 >
-                  <span>{owner?.name ?? item.systemId}</span>
-                  <strong>{item.title}</strong>
+                  <span>{systemName(item.systemId, locale)}</span>
+                  <strong>{replayTitle(item, locale)}</strong>
                   <span>{item.question}</span>
-                  <span>{item.timeLabel}</span>
+                  <span>{replayTime(item, locale)}</span>
                 </button>
                 <button type="button" className="btn btn-ghost" onClick={() => onRemove(item.id)}>
-                  删除
+                  {copy.remove}
                 </button>
               </li>
             );

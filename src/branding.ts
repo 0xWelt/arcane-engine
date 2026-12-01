@@ -1,6 +1,34 @@
-/** Product name. The public repository is 0xWelt/arcane-engine. */
-export const productName = "Arcane Engine";
+import type { Locale } from "./i18n/locale.ts";
 
-export const productTagline = "A modular engine for divinatory systems";
+/** Agreed product copy. README, the page, and the early script use these strings. */
+export const PRODUCT = {
+  "zh-Hans": {
+    name: "奥术引擎",
+    subtitle: "AI 驱动的模块化占卜引擎",
+    page: "有问，便有一卦，或一牌。过程由代码精确还原，再由 AI 为你解读。",
+  },
+  en: {
+    name: "Arcane Engine",
+    subtitle: "An AI-driven modular divination engine",
+    page: "Where there is a question, there is a hexagram, or a card. The process is precisely reproduced in code, then interpreted for you by AI.",
+  },
+} as const;
 
-export const productLine = "提问，起卦，留下可核对的记录。";
+/** GitHub and README short description. package.json uses the English sentence. */
+export const GITHUB_DESCRIPTION = {
+  "zh-Hans":
+    "AI 驱动的模块化占卜引擎。一种占卜体系一个模块。用代码精确还原占卜过程，再由 AI 智能解读。",
+  en: "An AI-driven modular divination engine. Each divinatory system is a module. It precisely reproduces the divinatory process in code, then provides AI interpretation.",
+} as const;
+
+export function productName(locale: Locale): string {
+  return PRODUCT[locale].name;
+}
+
+export function productTagline(locale: Locale): string {
+  return PRODUCT[locale].subtitle;
+}
+
+export function productPage(locale: Locale): string {
+  return PRODUCT[locale].page;
+}

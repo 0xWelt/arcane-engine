@@ -1,5 +1,7 @@
-/** Format a timestamp in Asia/Shanghai, labeled 北京时间. */
-export function formatShanghai(date: Date): string {
+import type { Locale } from "../i18n/locale.ts";
+
+/** Format a timestamp in Asia/Shanghai, labeled 北京时间 or Beijing time. */
+export function formatShanghai(date: Date, locale: Locale = "zh-Hans"): string {
   const parts = new Intl.DateTimeFormat("zh-CN", {
     timeZone: "Asia/Shanghai",
     year: "numeric",
@@ -12,5 +14,6 @@ export function formatShanghai(date: Date): string {
   }).formatToParts(date);
   const pick = (type: Intl.DateTimeFormatPartTypes) =>
     parts.find((part) => part.type === type)?.value ?? "";
-  return `${pick("year")}-${pick("month")}-${pick("day")} ${pick("hour")}:${pick("minute")}:${pick("second")}（北京时间）`;
+  const zone = locale === "en" ? "Beijing time" : "北京时间";
+  return `${pick("year")}-${pick("month")}-${pick("day")} ${pick("hour")}:${pick("minute")}:${pick("second")}（${zone}）`;
 }
