@@ -1,14 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { CastProps } from "../types.ts";
+import { castZhouyi, draftFieldsFromRecord } from "./cast.ts";
 import { HEXAGRAMS } from "./catalog.ts";
-import {
-  castFromNumbers,
-  modCycle,
-  throwThreeCoins,
-  type CoinFace,
-  type LineValue,
-} from "./engine.ts";
-import { CONVENTIONS, presentZhouyi, type ConventionId, type ZhouyiDetail } from "./present.ts";
+import { castFromNumbers, throwThreeCoins, type CoinFace, type LineValue } from "./engine.ts";
+import { CONVENTIONS, type ConventionId } from "./present.ts";
 import { loadConvention, saveConvention } from "./settings.ts";
 
 const MENG = HEXAGRAMS.find((hex) => hex.name === "蒙");
@@ -64,16 +59,21 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
     return text;
   }
 
-  function finish(detail: ZhouyiDetail, text: string) {
-    const view = presentZhouyi({ question: text, castAt: new Date(), detail });
-    onComplete({
-      systemId: "zhouyi",
-      title: view.title,
-      methodLabel: view.methodLabel,
-      timeLabel: view.timeLabel,
-      plainText: view.plainText,
-      detail,
-    });
+  function finishCoins(coinFaces: CoinFace[][], text: string) {
+    try {
+      onComplete(
+        draftFieldsFromRecord(
+          castZhouyi({
+            question: text,
+            method: "coins",
+            conventionId,
+            coinFaces,
+          }),
+        ),
+      );
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    }
   }
 
   function chooseConvention(id: ConventionId) {
@@ -101,17 +101,7 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
         setSpinning(false);
         setActive(null);
         setFacesNow(null);
-        finish(
-          {
-            version: 1,
-            method: "coins",
-            conventionId,
-            values: collected,
-            coinFaces,
-            numbers: null,
-          },
-          text,
-        );
+        finishCoins(coinFaces, text);
         setProgress([]);
         setProgressFaces([]);
         return;
@@ -132,17 +122,7 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
         if (sequence === "next") {
           setActive(null);
           if (index === 5) {
-            finish(
-              {
-                version: 1,
-                method: "coins",
-                conventionId,
-                values: collected,
-                coinFaces,
-                numbers: null,
-              },
-              text,
-            );
+            finishCoins(coinFaces, text);
             setProgress([]);
             setProgressFaces([]);
             setFacesNow(null);
@@ -166,16 +146,7 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
       return;
     }
     const coinFaces = manual.map((row) => row as CoinFace[]);
-    const values = coinFaces.map(
-      (row) =>
-        ({
-          3: 9,
-          2: 8,
-          1: 7,
-          0: 6,
-        })[row.filter((face) => face === "back").length] as LineValue,
-    );
-    finish({ version: 1, method: "coins", conventionId, values, coinFaces, numbers: null }, text);
+    finishCoins(coinFaces, text);
   }
 
   function castNumbers() {
@@ -187,31 +158,27 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
       setError("上卦、下卦都要填正整数。");
       return;
     }
-    const cast = castFromNumbers(a, b);
-    finish(
-      {
-        version: 1,
-        method: "numbers",
-        conventionId,
-        values: cast.values,
-        coinFaces: null,
-        numbers: { a, b },
-      },
-      text,
-    );
+    try {
+      onComplete(
+        draftFieldsFromRecord(
+          castZhouyi({
+            question: text,
+            method: "numbers",
+            conventionId,
+            numbers: { a, b },
+          }),
+        ),
+      );
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    }
   }
 
   const parsedA = Number(numberA);
   const parsedB = Number(numberB);
   const numbersReady =
     Number.isInteger(parsedA) && Number.isInteger(parsedB) && parsedA >= 1 && parsedB >= 1;
-  const preview = numbersReady
-    ? {
-        upper: modCycle(parsedA, 8),
-        lower: modCycle(parsedB, 8),
-        moving: modCycle(parsedA + parsedB, 6),
-      }
-    : null;
+  const preview = numbersReady ? castFromNumbers(parsedA, parsedB) : null;
 
   return (
     <div className="cast">
@@ -385,7 +352,8 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
           </div>
           {preview ? (
             <p className="fine">
-              上卦先天 {preview.upper}，下卦先天 {preview.lower}，动爻第 {preview.moving} 爻。
+              上卦先天 {preview.upper.xian}，下卦先天 {preview.lower.xian}，动爻第 {preview.moving}{" "}
+              爻。
             </p>
           ) : (
             <p className="fine">填入两个正整数后，这里先显示余数，再决定是否成卦。</p>

@@ -1,8 +1,15 @@
 import type { ComponentType } from "react";
 
-/** What the shell stores. Systems fill everything except id and castAt. */
+/**
+ * What one cast returns to the shell.
+ * `question`, `castAt`, and `plainText` come from that same cast.
+ * The shell adds `id` when it stores the record.
+ */
 export interface ReadingDraft {
   systemId: string;
+  question: string;
+  /** ISO-8601. The same instant rendered in `timeLabel` and `plainText`. */
+  castAt: string;
   title: string;
   methodLabel: string;
   timeLabel: string;
@@ -12,9 +19,6 @@ export interface ReadingDraft {
 
 export interface StoredReading extends ReadingDraft {
   id: string;
-  question: string;
-  /** ISO-8601. */
-  castAt: string;
 }
 
 export interface CastProps {

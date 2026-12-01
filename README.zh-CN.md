@@ -5,12 +5,15 @@
 [![GitHub stars](https://img.shields.io/github/stars/0xWelt/arcane-engine?style=social)](https://github.com/0xWelt/arcane-engine)
 [![GitHub forks](https://img.shields.io/github/forks/0xWelt/arcane-engine?style=social)](https://github.com/0xWelt/arcane-engine/fork)
 [![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey.svg)](https://github.com/0xWelt/arcane-engine/blob/main/LICENSE)
+[![Website](https://img.shields.io/badge/website-arcane--engine-2ea44f)](https://0xwelt.github.io/arcane-engine/)
 
 一套可并列接入多种占卜体系的引擎。周易与塔罗彼此并列。
 
 ![Arcane Engine](docs/Arcane-Engine.png)
 
 一次只问一件事，留下一份结构化记录，解读交给人。引擎不写命辞、预言或评论。卦辞爻辞随仓库附带。历史只留在浏览器里。没有账户，也没有服务器。
+
+同一张桌面发布在 <https://0xwelt.github.io/arcane-engine/>。
 
 ## 运行
 

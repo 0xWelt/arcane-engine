@@ -129,10 +129,12 @@ function fromPreset(
   });
 }
 
-/** Fields the visual shell stores alongside the question and timestamp. */
+/** Fields the visual shell stores. Question, time, and plain text come from this cast. */
 export function draftFieldsFromRecord(record: TarotRecord) {
   return {
     systemId: record.systemId,
+    question: record.question,
+    castAt: record.castAt,
     title: record.title,
     methodLabel: record.methodLabel,
     timeLabel: record.timeLabel,

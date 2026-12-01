@@ -537,6 +537,16 @@ textarea {
   font-size: 0.85rem;
 }
 
+.export-block {
+  margin-top: 1.25rem;
+}
+
+.export-block label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-family: var(--font-text);
+}
+
 .copy-fallback,
 .plain-fallback {
   width: 100%;

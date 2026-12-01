@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { productLine, productName, productTagline } from "../branding.ts";
 import { loadHistory, saveHistory } from "../lib/storage.ts";
+import { textFormat } from "../lib/text-format.ts";
 import { systemById, systems } from "../systems/registry.ts";
 import type { ReadingDraft, StoredReading } from "../systems/types.ts";
 
@@ -19,13 +20,13 @@ export function App() {
   const [copyError, setCopyError] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
   const system = useMemo(() => systemById(systemId) ?? systems[0], [systemId]);
+  const exportText = record ? textFormat(record.plainText) : "";
+  const logoSrc = `${import.meta.env.BASE_URL}logo.png`;
 
   function onComplete(draft: ReadingDraft) {
     const next: StoredReading = {
       ...draft,
       id: crypto.randomUUID(),
-      question: question.trim(),
-      castAt: new Date().toISOString(),
     };
     setRecord(next);
     setHistory((current) => saveHistory([next, ...current]));
@@ -37,14 +38,14 @@ export function App() {
   }
 
   async function copyRecord() {
-    if (!record) return;
+    if (!exportText) return;
     try {
-      await navigator.clipboard.writeText(record.plainText);
+      await navigator.clipboard.writeText(exportText);
       setCopied(true);
       setCopyError("");
     } catch {
       setCopied(false);
-      setCopyError("没能写入剪贴板。结果仍在下面，可以手动选取。");
+      setCopyError("剪贴板没有写入。请从下面的记录里复制。");
     }
   }
 
@@ -59,7 +60,7 @@ export function App() {
       <header className="masthead">
         <img
           className="mark-img"
-          src="/logo.png"
+          src={logoSrc}
           alt=""
           width={64}
           height={64}
@@ -93,7 +94,10 @@ export function App() {
 
           <section className="panel" aria-labelledby="system-heading">
             <h2 id="system-heading">体系</h2>
-            <div className="system-list">
+            <p className="fine" id="system-note">
+              每个体系单独起算。
+            </p>
+            <div className="system-list" role="group" aria-describedby="system-note">
               {systems.map((item) => (
                 <button
                   key={item.id}
@@ -107,7 +111,9 @@ export function App() {
                 </button>
               ))}
             </div>
-            {system ? <system.Cast question={question} onComplete={onComplete} /> : null}
+            {system ? (
+              <system.Cast key={system.id} question={question} onComplete={onComplete} />
+            ) : null}
           </section>
 
           <section className="panel" id="result" aria-labelledby="result-heading">
@@ -124,12 +130,23 @@ export function App() {
                 {copyError}
               </p>
             ) : null}
-            {record && systemById(record.systemId) ? (
+            {record ? (
               <>
                 <Shown record={record} />
-                {copyError ? (
-                  <textarea className="copy-fallback" readOnly value={record.plainText} />
-                ) : null}
+                <div className="export-block">
+                  <label htmlFor="export-text">可粘贴的记录</label>
+                  <p className="fine">
+                    与命令行 --format text 相同，含所问与这次起算。把这段交给
+                    agent，或自己按原文阅读。
+                  </p>
+                  <textarea
+                    id="export-text"
+                    className="copy-fallback"
+                    readOnly
+                    value={exportText}
+                    onFocus={(event) => event.currentTarget.select()}
+                  />
+                </div>
               </>
             ) : (
               <p className="empty">起卦或抽牌之后，图象和当读的文本会出现在这里。</p>

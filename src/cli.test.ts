@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { executeCast, formatRecord, main, parseArgv } from "./cli.ts";
+import { textFormat } from "./lib/text-format.ts";
 
 function capture() {
   const stdout: string[] = [];
@@ -95,6 +96,8 @@ describe("CLI 参数", () => {
       title: "大畜之巽",
       method: "manual",
     });
+    expect(formatRecord(record, "text")).toBe(textFormat(record.plainText));
+    expect(formatRecord(record, "text").endsWith("\n")).toBe(true);
   });
 
   it("未知体系或互相冲突的方法会失败", async () => {

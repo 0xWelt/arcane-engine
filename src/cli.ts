@@ -1,3 +1,4 @@
+import { textFormat } from "./lib/text-format.ts";
 import {
   castTarot,
   type PositionSchemeId,
@@ -365,8 +366,7 @@ export function executeCast(parsed: Extract<ParsedCli, { kind: "cast" }>): CastR
 }
 
 export function formatRecord(record: CastRecord, format: "json" | "text"): string {
-  if (format === "text")
-    return record.plainText.endsWith("\n") ? record.plainText : `${record.plainText}\n`;
+  if (format === "text") return textFormat(record.plainText);
   return `${JSON.stringify(record, null, 2)}\n`;
 }
 
