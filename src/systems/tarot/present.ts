@@ -219,5 +219,7 @@ function renderPlainText(view: TarotView): string {
     "",
     "文本出处",
     view.source,
+    "",
+    view.caveat,
   ].join("\n");
 }

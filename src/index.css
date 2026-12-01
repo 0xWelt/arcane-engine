@@ -722,7 +722,6 @@ textarea::placeholder {
 [data-stage="tarot"] .outcome .result-meta,
 [data-stage="tarot"] .outcome .reading,
 [data-stage="tarot"] .outcome .support,
-[data-stage="tarot"] .outcome .caveat,
 [data-stage="tarot"] .outcome .empty,
 [data-stage="tarot"] .outcome .copy-fallback {
   display: block;
@@ -1043,8 +1042,7 @@ textarea::placeholder {
 .meng,
 .fine,
 .empty,
-.rule,
-.caveat {
+.rule {
   color: var(--ink-soft);
 }
 
@@ -1221,12 +1219,6 @@ textarea::placeholder {
 
 .support p {
   font-family: var(--font-body);
-}
-
-.caveat {
-  border-top: 1px solid var(--line);
-  margin-top: 1.15rem;
-  padding-top: 0.8rem;
 }
 
 .ledger ul {

@@ -32,6 +32,7 @@ describe("记录格式", () => {
       ["secondary", "本卦初九"],
     ]);
     expect(record.plainText.startsWith(AGENT_PROMPT)).toBe(true);
+    expect(record.plainText.endsWith("按传统读法对照记录里的原文。")).toBe(true);
     expect(record.plainText).toContain("这件事可做吗");
     expect(record.plainText).toContain("三钱法");
     expect(record.plainText).toContain("主 · 本卦六五");
