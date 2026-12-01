@@ -1,7 +1,13 @@
-import type { ResultProps } from "../types.ts";
+import { useEffect, useState } from "react";
+import type { ResultProps, StoredReading } from "../types.ts";
+import { IMAGE_CREDIT } from "./art.ts";
 import { cardById } from "./catalog.ts";
-import { TarotCardFace } from "./Figures.tsx";
+import { TarotCardBack, TarotCardFace } from "./Figures.tsx";
 import { presentTarot, type TarotDetail } from "./present.ts";
+
+function reducedMotion(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
 
 function isDetail(value: unknown): value is TarotDetail {
   if (!value || typeof value !== "object") return false;
@@ -13,11 +19,27 @@ export function TarotResult({ record }: ResultProps) {
   if (!isDetail(record.detail)) {
     return <pre className="plain-fallback">{record.plainText}</pre>;
   }
+  return <TarotReading key={record.id} record={record} detail={record.detail} />;
+}
+
+function TarotReading({ record, detail }: { record: StoredReading; detail: TarotDetail }) {
   const view = presentTarot({
     question: record.question,
     castAt: new Date(record.castAt),
-    detail: record.detail,
+    detail,
   });
+  const [revealed, setRevealed] = useState(() => (reducedMotion() ? view.cards.length : 0));
+
+  useEffect(() => {
+    if (reducedMotion()) return;
+    let count = 0;
+    const timer = window.setInterval(() => {
+      count += 1;
+      setRevealed(count);
+      if (count >= view.cards.length) window.clearInterval(timer);
+    }, 780);
+    return () => window.clearInterval(timer);
+  }, [view.cards.length]);
 
   return (
     <article className="result">
@@ -41,15 +63,25 @@ export function TarotResult({ record }: ResultProps) {
         </dl>
       </header>
 
-      <div className={`tarot-spread is-${view.spread}`}>
-        {view.cards.map((placed) => (
-          <TarotCardFace
-            key={`${placed.positionId}-${placed.cardId}`}
-            card={cardById(placed.cardId)}
-            upright={placed.upright}
-            positionLabel={placed.positionLabel}
-          />
-        ))}
+      <div className={`tarot-spread is-${view.spread}`} aria-live="polite">
+        {view.cards.map((placed, index) =>
+          index < revealed ? (
+            <TarotCardFace
+              key={`${placed.positionId}-${placed.cardId}`}
+              card={cardById(placed.cardId)}
+              upright={placed.upright}
+              positionLabel={placed.positionLabel}
+            />
+          ) : (
+            <figure key={placed.positionId} className="tarot-card is-down">
+              <div className="tarot-card-face">
+                <TarotCardBack />
+              </div>
+              <p className="tarot-orient">未翻开</p>
+              <figcaption className="tarot-pos">{placed.positionLabel}</figcaption>
+            </figure>
+          ),
+        )}
       </div>
 
       <section className="reading">
@@ -82,6 +114,7 @@ export function TarotResult({ record }: ResultProps) {
       <section className="support">
         <h3 className="section-label">文本出处</h3>
         <p className="fine">{view.source}</p>
+        <p className="fine">{IMAGE_CREDIT}</p>
       </section>
 
       <p className="caveat">{view.caveat}</p>
