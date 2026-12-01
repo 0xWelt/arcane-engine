@@ -2,10 +2,10 @@
 
 本文件是给 agent 的仓库入口。人从 [README.md](README.md) 开始。
 
-怎么用命令行和界面，见 [.agents/skills/arcane-engine/SKILL.md](.agents/skills/arcane-engine/SKILL.md)。各体系的方法、原文与解释原则，见：
+怎么用命令行和界面，见 [.agents/skills/arcane-engine/SKILL.md](.agents/skills/arcane-engine/SKILL.md)。各体系怎么读一条记录、按什么规则解释，见该体系的 skill。原文、起卦或抽牌的步骤、异文和书目在同目录的 `reference/`：
 
-- [.agents/skills/zhouyi/SKILL.md](.agents/skills/zhouyi/SKILL.md)
-- [.agents/skills/tarot/SKILL.md](.agents/skills/tarot/SKILL.md)
+- [.agents/skills/zhouyi/SKILL.md](.agents/skills/zhouyi/SKILL.md)，材料在 [.agents/skills/zhouyi/reference/](.agents/skills/zhouyi/reference/)
+- [.agents/skills/tarot/SKILL.md](.agents/skills/tarot/SKILL.md)，材料在 [.agents/skills/tarot/reference/](.agents/skills/tarot/reference/)
 
 不要把某一体系的细则整段写进本文件或 README。
 
@@ -37,5 +37,5 @@ npm run cast -- --system tarot --question "这件事可做吗"
 1. 起卦或抽牌、选辞、JSON 与 `plainText` 写在无 React、无 DOM 的 TypeScript 里，供命令行引用。
 2. 界面只复用这套核心，不要在 UI 里另写一套规则。
 3. 导出 `DivinationSystem`（见 `src/systems/types.ts`），并接好 `--system <id>`。
-4. 领域细则写入 `.agents/skills/<id>/SKILL.md`，用法 skill 只补充如何调用。`.claude/skills` 是指向 `../.agents/skills` 的符号链接，不要改成普通目录。
+4. 解释规则写入 `.agents/skills/<id>/SKILL.md`，给 agent 在拿到记录之后使用。原文和步骤放进同目录的 `reference/`，不写进 README，也不把 skill 写成课程。用法 skill 只补充如何调用。`.claude/skills` 是指向 `../.agents/skills` 的符号链接，不要改成普通目录。
 5. 不要生成解释。只交记录和应当阅读的文本。运行时不要加后端、账户或网络请求。署名用 0xWelt，不要用本名。
