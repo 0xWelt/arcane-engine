@@ -176,8 +176,7 @@ export function parseArgv(argv: string[]): ParsedCli {
       ) {
         return {
           kind: "error",
-          message:
-            "三钱的字面计 2、光背计 3，一次摇完六爻。两数用 --numbers。已不再使用 --manual 或 --convention。",
+          message: "三钱法一次摇完六爻，字面计 2、光背计 3。两数起卦用 --numbers。",
         };
       }
       if (arg === "--numbers" || arg.startsWith("--numbers=")) {
@@ -278,12 +277,12 @@ function validateCast(parsed: Extract<ParsedCli, { kind: "cast" }>): string | un
   }
   if (parsed.system === "tarot") {
     if (parsed.method || parsed.numbers) {
-      return "塔罗不使用 --method 或 --numbers。";
+      return "塔罗请用 --spread、--positions 与 --reversals。";
     }
     return undefined;
   }
   if (parsed.spread || parsed.positions || parsed.reversals !== undefined) {
-    return "周易不使用 --spread、--positions 或 --reversals。";
+    return "周易请用 --method 与 --numbers。";
   }
   const method = inferredMethod(parsed);
   if (!method) {
@@ -293,7 +292,7 @@ function validateCast(parsed: Extract<ParsedCli, { kind: "cast" }>): string | un
     return "数字起卦需要 --numbers 两个正整数，例如 --numbers 8,4。";
   }
   if (method === "coins" && parsed.numbers) {
-    return "三钱法不使用 --numbers。若要用两数起卦，请加上 --method numbers。";
+    return "两数起卦请加上 --method numbers。";
   }
   return undefined;
 }
