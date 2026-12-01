@@ -13,6 +13,8 @@ A modular engine for divinatory systems. Zhouyi and Tarot stand as peers.
 
 Cast one question, keep a structured record, and leave the reading to a person. The engine does not write fortunes, predictions, or commentary. Hexagram texts are bundled. History stays in the browser. There is no account and no server.
 
+The web desk opens on a foyer. Each system is its own stage, with a light palette and a dark palette.
+
 The same desk is published at <https://0xwelt.github.io/arcane-engine/>.
 
 ## Run

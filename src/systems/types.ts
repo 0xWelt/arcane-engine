@@ -30,6 +30,8 @@ export interface ResultProps {
   record: StoredReading;
 }
 
+export type RoomOrnament = "seal" | "card";
+
 /**
  * One divinatory system. The shell never inspects `detail`.
  * A system asks its own questions, casts, and renders its own result.
@@ -39,6 +41,10 @@ export interface DivinationSystem {
   id: string;
   name: string;
   summary: string;
+  /** Visual cue for this system's room. Palettes live in CSS, keyed by `id`. */
+  room?: {
+    ornament?: RoomOrnament;
+  };
   Cast: ComponentType<CastProps>;
   Result: ComponentType<ResultProps>;
 }
