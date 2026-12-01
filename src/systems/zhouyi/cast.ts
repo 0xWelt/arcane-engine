@@ -1,5 +1,11 @@
 import { productName } from "../../branding.ts";
-import { castFromNumbers, throwThreeCoins, type LineValue } from "./engine.ts";
+import {
+  castFromNumbers,
+  throwThreeCoins,
+  valueFromBacks,
+  type CoinFace,
+  type LineValue,
+} from "./engine.ts";
 import {
   presentZhouyi,
   type ConventionId,
@@ -147,14 +153,44 @@ export interface CastInput {
   conventionId?: ConventionId;
   values?: readonly LineValue[];
   numbers?: { a: number; b: number };
-  coinFaces?: ZhouyiDetail["coinFaces"];
+  coinFaces?: readonly (readonly CoinFace[])[] | null;
   castAt?: Date;
   rng?: () => 0 | 1;
+}
+
+function coinThrowFromFaces(
+  coinFaces: readonly (readonly CoinFace[])[],
+  expected?: readonly LineValue[],
+): { values: LineValue[]; coinFaces: CoinFace[][] } {
+  if (coinFaces.length !== 6) {
+    throw new Error("三钱法需要六爻，每爻三枚钱。");
+  }
+  if (expected && expected.length !== 6) {
+    throw new Error("三钱法的爻值需要六个，由初爻到上爻。");
+  }
+  const rows = coinFaces.map((row, index) => {
+    if (row.length !== 3) throw new Error(`第 ${index + 1} 爻需要三枚钱。`);
+    let backs = 0;
+    for (const face of row) {
+      if (face === "back") backs += 1;
+      else if (face !== "character") throw new Error(`第 ${index + 1} 爻出现无法识别的钱面。`);
+    }
+    const value = valueFromBacks(backs);
+    if (expected && expected[index] !== value) {
+      throw new Error(`第 ${index + 1} 爻的爻值与钱面不一致。`);
+    }
+    return { faces: [row[0], row[1], row[2]] as CoinFace[], value };
+  });
+  return {
+    values: rows.map((row) => row.value),
+    coinFaces: rows.map((row) => row.faces),
+  };
 }
 
 /**
  * Headless Zhouyi cast. Returns the same record the CLI prints as JSON
  * and the same plain text the visual app copies.
+ * Coin faces, when supplied, are scored here; the app does not score them itself.
  */
 export function castZhouyi(input: CastInput): ZhouyiRecord {
   const question = input.question.trim();
@@ -166,15 +202,27 @@ export function castZhouyi(input: CastInput): ZhouyiRecord {
   let detail: ZhouyiDetail;
 
   if (method === "coins") {
-    const throws = Array.from({ length: 6 }, () => throwThreeCoins(input.rng));
-    detail = {
-      version: 1,
-      method: "coins",
-      conventionId,
-      values: throws.map((item) => item.value),
-      coinFaces: throws.map((item) => item.faces),
-      numbers: null,
-    };
+    if (input.coinFaces) {
+      const preset = coinThrowFromFaces(input.coinFaces, input.values);
+      detail = {
+        version: 1,
+        method: "coins",
+        conventionId,
+        values: preset.values,
+        coinFaces: preset.coinFaces,
+        numbers: null,
+      };
+    } else {
+      const throws = Array.from({ length: 6 }, () => throwThreeCoins(input.rng));
+      detail = {
+        version: 1,
+        method: "coins",
+        conventionId,
+        values: throws.map((item) => item.value),
+        coinFaces: throws.map((item) => item.faces),
+        numbers: null,
+      };
+    }
   } else if (method === "numbers") {
     if (!input.numbers) {
       throw new Error("数字起卦需要两个正整数（--numbers）");
@@ -203,7 +251,7 @@ export function castZhouyi(input: CastInput): ZhouyiRecord {
       method: "manual",
       conventionId,
       values,
-      coinFaces: input.coinFaces ?? null,
+      coinFaces: input.coinFaces ? input.coinFaces.map((row) => [...row]) : null,
       numbers: null,
     };
   } else {
@@ -215,10 +263,12 @@ export function castZhouyi(input: CastInput): ZhouyiRecord {
   return recordFromView(view, detail, castAt);
 }
 
-/** Fields the visual shell stores alongside the question and timestamp. */
+/** Fields the visual shell stores. Question, time, and plain text come from this cast. */
 export function draftFieldsFromRecord(record: ZhouyiRecord) {
   return {
     systemId: record.systemId,
+    question: record.question,
+    castAt: record.castAt,
     title: record.title,
     methodLabel: record.methodLabel,
     timeLabel: record.timeLabel,

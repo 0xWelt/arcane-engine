@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
-import { castZhouyi, parseLineValues, parseNumberPair, recordFromView } from "./cast.ts";
+import {
+  castZhouyi,
+  draftFieldsFromRecord,
+  parseLineValues,
+  parseNumberPair,
+  recordFromView,
+} from "./cast.ts";
 import type { LineValue } from "./engine.ts";
 import { presentZhouyi } from "./present.ts";
 
@@ -48,6 +54,44 @@ describe("记录格式", () => {
     });
     expect(record.plainText).toBe(view.plainText);
     expect(recordFromView(view, record.detail, castAt).plainText).toBe(view.plainText);
+    expect(draftFieldsFromRecord(record)).toMatchObject({
+      question: "这件事可做吗",
+      castAt: castAt.toISOString(),
+      plainText: record.plainText,
+      detail: record.detail,
+    });
+  });
+
+  it("三钱的钱面在核心里计爻，与界面交给 shell 的字段一致", () => {
+    const coinFaces = [
+      ["back", "back", "back"],
+      ["character", "character", "character"],
+      ["back", "character", "character"],
+      ["back", "back", "character"],
+      ["character", "back", "character"],
+      ["character", "character", "back"],
+    ] as const;
+    const castAt = new Date("2026-12-01T02:00:00Z");
+    const record = castZhouyi({
+      question: " 摇钱 ",
+      method: "coins",
+      coinFaces,
+      castAt,
+    });
+    expect(record.question).toBe("摇钱");
+    expect(record.method).toBe("coins");
+    expect(record.values).toEqual([9, 6, 7, 8, 7, 7]);
+    expect(record.detail.coinFaces).toEqual(coinFaces.map((row) => [...row]));
+    expect(record.plainText).toContain("背 背 背");
+    expect(draftFieldsFromRecord(record).castAt).toBe(castAt.toISOString());
+    expect(() =>
+      castZhouyi({
+        question: "摇钱",
+        method: "coins",
+        coinFaces,
+        values: [6, 6, 6, 6, 6, 6],
+      }),
+    ).toThrow(/不一致/);
   });
 
   it("三钱法用加密随机生成六爻", () => {

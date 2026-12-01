@@ -5,12 +5,15 @@
 [![GitHub stars](https://img.shields.io/github/stars/0xWelt/arcane-engine?style=social)](https://github.com/0xWelt/arcane-engine)
 [![GitHub forks](https://img.shields.io/github/forks/0xWelt/arcane-engine?style=social)](https://github.com/0xWelt/arcane-engine/fork)
 [![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey.svg)](https://github.com/0xWelt/arcane-engine/blob/main/LICENSE)
+[![Website](https://img.shields.io/badge/website-arcane--engine-2ea44f)](https://0xwelt.github.io/arcane-engine/)
 
 A modular engine for divinatory systems. Zhouyi and Tarot stand as peers.
 
 ![Arcane Engine](docs/Arcane-Engine.png)
 
 Cast one question, keep a structured record, and leave the reading to a person. The engine does not write fortunes, predictions, or commentary. Hexagram texts are bundled. History stays in the browser. There is no account and no server.
+
+The same desk is published at <https://0xwelt.github.io/arcane-engine/>.
 
 ## Run
 
