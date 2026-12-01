@@ -8,12 +8,9 @@ description: >
 
 # Arcane Engine 起卦
 
-本 skill 只说明产品怎么用。各体系的方法、原文与解释原则，见对应 skill：
+本 skill 只说明产品怎么用。拿到记录之后如何解释，用自动载入的各体系 skill；长材料在该 skill 的 `reference/`。
 
-- 周易：[.agents/skills/zhouyi/SKILL.md](../zhouyi/SKILL.md)
-- 塔罗：[.agents/skills/tarot/SKILL.md](../tarot/SKILL.md)
-
-仓库级约束见 [AGENTS.md](../../../AGENTS.md)。给人看的产品介绍见 [README.md](../../../README.md)。
+仓库的使用与开发约束见 [AGENTS.md](../../../AGENTS.md)。该文件不列 skill 名单。给人看的产品介绍见 [README.md](../../../README.md)。
 
 引擎只交起卦或抽牌的记录，以及应当阅读的文本。不写命辞、预言或神秘评论。不要编造经文或牌义。
 
