@@ -8,6 +8,7 @@ import { GITHUB_DESCRIPTION, PRODUCT } from "../branding.ts";
 import { CARDS } from "../systems/tarot/catalog.ts";
 import { HEXAGRAMS } from "../systems/zhouyi/catalog.ts";
 import { LocaleProvider } from "./context.tsx";
+import { deskCopy } from "./copy.ts";
 import {
   CARD_NAME_VARIANTS,
   HEXAGRAM_READINGS,
@@ -121,6 +122,17 @@ describe("agreed foyer copy", () => {
     );
     expect(bar).toContain("Follow the system");
     expect(bar).toContain(">EN<");
+    expect(markup).toContain("Waite&#x27;s text");
+    expect(markup).not.toContain("\u2019");
+  });
+
+  it("uses an apostrophe that does not offer a line break in short English chrome", () => {
+    const summary = deskCopy("en").tarotSummary;
+    expect(summary).toContain("Waite's text");
+    expect(summary).not.toContain("\u2019");
+    for (const value of Object.values(deskCopy("en"))) {
+      if (typeof value === "string") expect(value).not.toContain("\u2019");
+    }
   });
 
   it("does not keep the retired phrases", () => {

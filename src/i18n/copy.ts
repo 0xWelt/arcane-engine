@@ -199,12 +199,13 @@ const EN: { [K in keyof typeof ZH]: (typeof ZH)[K] } = {
   reversalsOn: "Allowed, each card judged on its own",
   reversalsOff: "Off, every card upright",
   supportTarot:
-    "These are additional meanings from Waite’s appendix, to set beside the texts to read above.",
+    "These are additional meanings from Waite's appendix, to set beside the texts to read above.",
   unopened: "Not yet turned",
   zhouyiSummary:
     "The Zhouyi, the Chinese classic of asking by hexagrams and lines. Cast for one matter, and read it against the text.",
+  // ASCII apostrophe: U+2019 is a line-break opportunity and splits this word in the door.
   tarotSummary:
-    "The tradition of the seventy-eight Rider–Waite–Smith cards. Draw for one matter, and read the cards against Waite’s text.",
+    "The tradition of the seventy-eight Rider–Waite–Smith cards. Draw for one matter, and read the cards against Waite's text.",
   coinFaces: "Coin faces",
   twoNumbers: "Two numbers",
   twoNumbersValue: (a, b) => `upper trigram from ${a}, lower trigram from ${b}`,
@@ -286,28 +287,28 @@ const EN: { [K in keyof typeof ZH]: (typeof ZH)[K] } = {
   movingLabel: "Moving lines",
   primaryMark: "Primary",
   secondaryMark: "Secondary",
-  waitePrincipal: "Waite’s text (1910)",
-  waiteAdditional: "additional meaning (Waite’s appendix)",
+  waitePrincipal: "Waite's text (1910)",
+  waiteAdditional: "additional meaning (Waite's appendix)",
   supportIntro:
-    "These are additional meanings from Waite’s appendix, to set beside the texts to read above.",
+    "These are additional meanings from Waite's appendix, to set beside the texts to read above.",
   reversalsRecordOn: "allowed (each card judged on its own)",
   reversalsRecordOff: "off (every card upright)",
   orientationUpright: "upright",
   orientationReversed: "reversed",
   additionalNote:
-    "The reversed text of this card is in the same book’s appendix, Some Additional Meanings of the Lesser Arcana, and is marked as an additional meaning.",
+    "The reversed text of this card is in the same book's appendix, Some Additional Meanings of the Lesser Arcana, and is marked as an additional meaning.",
   readingNote:
-    "Read the divinatory meanings in Part III of Waite, The Pictorial Key to the Tarot (1910), for the card that was drawn and for upright or reversed. The Chinese short note was written for this project and is not Waite’s, so this English record does not include it. Additional meanings from the appendix are under For comparison.",
+    "Read the divinatory meanings in Part III of Waite, The Pictorial Key to the Tarot (1910), for the card that was drawn and for upright or reversed. The Chinese short note was written for this project and is not Waite's, so this English record does not include it. Additional meanings from the appendix are under For comparison.",
   sourceCitation:
-    "Arthur Edward Waite, The Pictorial Key to the Tarot (London: William Rider & Son, 1910). The English is the divinatory meanings in Part III, The Outer Method of the Oracles: the principal entries for the Greater Arcana and the Lesser Arcana (also called the Major and Minor Arcana), and the appendix Some Additional Meanings of the Lesser Arcana. Public domain. Transcription from the English Wikisource text, retrieved 2026-12-01. Chinese card names and the short notes were written for this project; they are not Waite’s words.",
+    "Arthur Edward Waite, The Pictorial Key to the Tarot (London: William Rider & Son, 1910). The English is the divinatory meanings in Part III, The Outer Method of the Oracles: the principal entries for the Greater Arcana and the Lesser Arcana (also called the Major and Minor Arcana), and the appendix Some Additional Meanings of the Lesser Arcana. Public domain. Transcription from the English Wikisource text, retrieved 2026-12-01. Chinese card names and the short notes were written for this project; they are not Waite's words.",
   imageCredit:
-    "The card faces are Pamela Colman Smith’s drawings for the Rider–Waite–Smith deck published by Rider in 1910, public domain. The scans are from Wikimedia Commons, “RWS Tarot 1910” (scanned from the 1910 Pamela-A deck), compressed here to the size used on the desk so the whole card can be shown at once. The card back is drawn for this project.",
+    "The card faces are Pamela Colman Smith's drawings for the Rider–Waite–Smith deck published by Rider in 1910, public domain. The scans are from Wikimedia Commons, “RWS Tarot 1910” (scanned from the 1910 Pamela-A deck), compressed here to the size used on the desk so the whole card can be shown at once. The card back is drawn for this project.",
   changedSamePlain: "same as the original hexagram",
   twoNumbersPlain: (a, b) =>
     `Two numbers: the upper trigram is taken from ${a}, the lower trigram from ${b}`,
   rule0:
     "No line moves: read the explanation of the entire figure for the original hexagram. The inner trigram is zhen; the outer trigram is hui.",
-  rule1: "One line moves: read that line’s text in the original hexagram.",
+  rule1: "One line moves: read that line's text in the original hexagram.",
   rule2:
     "Two lines move: read both moving lines of the original hexagram, with the upper line as primary.",
   rule3front:
