@@ -7,10 +7,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 43123 --strictPort",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/build-cli.mjs",
     "lint": "oxlint",
     "preview": "vite preview --host 0.0.0.0 --port 43123 --strictPort",
-    "test": "vitest run"
+    "test": "vitest run",
+    "cast": "tsx src/run-cli.ts"
   },
   "dependencies": {
     "@fontsource/newsreader": "^5.3.0",
@@ -25,10 +26,20 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "esbuild": "^0.28.2",
     "oxlint": "^1.94.0",
     "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.15",
     "typescript": "~7.0.2",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"
+  },
+  "author": "0xWelt",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/0xWelt/arcane-engine.git"
+  },
+  "bin": {
+    "arcane-engine": "bin/arcane-engine.js"
   }
 }

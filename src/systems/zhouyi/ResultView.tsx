@@ -1,6 +1,6 @@
 import type { ResultProps } from "../types.ts";
 import { HexFigure } from "./Figures.tsx";
-import { presentZhouyi, type ZhouyiDetail } from "./present.ts";
+import { moneyFaceNote, presentZhouyi, type ZhouyiDetail } from "./present.ts";
 
 function isDetail(value: unknown): value is ZhouyiDetail {
   if (!value || typeof value !== "object") return false;
@@ -32,11 +32,7 @@ export function ZhouyiResult({ record }: ResultProps) {
           </div>
           <div>
             <dt>钱面</dt>
-            <dd>
-              {view.method === "coins"
-                ? view.convention.detail
-                : "这次用两数起卦，没有摇铜钱。"}
-            </dd>
+            <dd>{moneyFaceNote(view.method, view.convention)}</dd>
           </div>
           {view.numbers ? (
             <div>

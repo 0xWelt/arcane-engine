@@ -40,7 +40,19 @@ export function conventionById(id: ConventionId): Convention {
   return found;
 }
 
-export type ZhouyiMethod = "coins" | "numbers";
+export type ZhouyiMethod = "coins" | "numbers" | "manual";
+
+export function methodLabelOf(method: ZhouyiMethod): string {
+  if (method === "numbers") return "数字起卦（梅花两数）";
+  if (method === "manual") return "手工录入";
+  return "三钱法";
+}
+
+export function moneyFaceNote(method: ZhouyiMethod, convention: Convention): string {
+  if (method === "coins") return convention.detail;
+  if (method === "numbers") return "这次用两数起卦，没有摇铜钱。";
+  return "这次按六爻数值录入，没有摇铜钱。";
+}
 
 export interface ZhouyiDetail {
   version: 1;
@@ -115,7 +127,7 @@ export function presentZhouyi(input: {
   const changedDiffers = original.bits !== changed.bits;
   const title = changedDiffers ? `${original.name}之${changed.name}` : original.name;
   const convention = conventionById(detail.conventionId);
-  const methodLabel = detail.method === "coins" ? "三钱法" : "数字起卦（梅花两数）";
+  const methodLabel = methodLabelOf(detail.method);
   const readingNote =
     detail.method === "numbers"
       ? "数字起卦只动一爻，读本卦这一爻的爻辞。体用只标出卦与五行，不作生克推演。此法不按朱熹多爻变的考变占。"
@@ -187,9 +199,7 @@ function renderPlainText(view: ZhouyiView): string {
     `问题：${view.question}`,
     `时间：${view.timeLabel}`,
     `方法：${view.methodLabel}`,
-    view.method === "coins"
-      ? `钱面：${view.convention.detail}`
-      : "钱面：这次用两数起卦，没有摇铜钱。",
+    `钱面：${moneyFaceNote(view.method, view.convention)}`,
     ...numberLine,
     "",
     ...lines,
