@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { castTarot, recordFromView } from "./cast.ts";
 import { presentTarot } from "./present.ts";
 
@@ -22,11 +22,13 @@ describe("记录格式", () => {
     expect(record.positionsLabel).toBe("过去 / 现在 / 未来");
     expect(record.timeLabel).toBe("2026-12-01 10:00:00（北京时间）");
     expect(record.castAt).toBe(castAt.toISOString());
-    expect(record.cards.map((card) => [card.positionLabel, card.nameZh, card.orientation])).toEqual([
-      ["过去", "愚者", "正位"],
-      ["现在", "月亮", "逆位"],
-      ["未来", "太阳", "正位"],
-    ]);
+    expect(record.cards.map((card) => [card.positionLabel, card.nameZh, card.orientation])).toEqual(
+      [
+        ["过去", "愚者", "正位"],
+        ["现在", "月亮", "逆位"],
+        ["未来", "太阳", "正位"],
+      ],
+    );
     expect(record.title).toContain("三张");
     expect(record.citations).toHaveLength(3);
     expect(record.citations[0]?.text).toContain("Folly");

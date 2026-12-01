@@ -8,12 +8,7 @@ import {
   type CoinFace,
   type LineValue,
 } from "./engine.ts";
-import {
-  CONVENTIONS,
-  presentZhouyi,
-  type ConventionId,
-  type ZhouyiDetail,
-} from "./present.ts";
+import { CONVENTIONS, presentZhouyi, type ConventionId, type ZhouyiDetail } from "./present.ts";
 import { loadConvention, saveConvention } from "./settings.ts";
 
 const MENG = HEXAGRAMS.find((hex) => hex.name === "蒙");
@@ -94,8 +89,7 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
     const delay = reducedMotion() ? 40 : 680;
     const gap = reducedMotion() ? 20 : 260;
     const collected: LineValue[] = sequence === "next" ? [...progress] : [];
-    const coinFaces: CoinFace[][] =
-      sequence === "next" ? progressFaces.map((row) => [...row]) : [];
+    const coinFaces: CoinFace[][] = sequence === "next" ? progressFaces.map((row) => [...row]) : [];
     if (sequence === "all") {
       setProgress([]);
       setProgressFaces([]);
@@ -181,10 +175,7 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
           0: 6,
         })[row.filter((face) => face === "back").length] as LineValue,
     );
-    finish(
-      { version: 1, method: "coins", conventionId, values, coinFaces, numbers: null },
-      text,
-    );
+    finish({ version: 1, method: "coins", conventionId, values, coinFaces, numbers: null }, text);
   }
 
   function castNumbers() {
@@ -290,7 +281,12 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
               : `正在摇${["初", "二", "三", "四", "五", "上"][active]}爻。`}
           </p>
           <div className="actions">
-            <button type="button" className="btn btn-primary" onClick={() => castCoins("all")} disabled={spinning}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => castCoins("all")}
+              disabled={spinning}
+            >
               摇六次
             </button>
             <button
@@ -366,7 +362,8 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
         <div className="numbers">
           <p>
             先天数：乾 1、兑 2、离 3、震 4、巽 5、坎 6、艮 7、坤 8。上卦是第一个数除以 8
-            的余数，下卦是第二个数；余数 0 作 8。动爻是两数之和除以 6 的余数，余数 0 作 6。只动一爻。
+            的余数，下卦是第二个数；余数 0 作 8。动爻是两数之和除以 6 的余数，余数 0 作
+            6。只动一爻。
           </p>
           <div className="number-fields">
             <label>

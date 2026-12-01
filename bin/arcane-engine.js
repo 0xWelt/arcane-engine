@@ -18,16 +18,12 @@ if (existsSync(built)) {
   run(process.execPath, [built, ...args]);
 }
 
-const tsxCandidates = [
-  join(root, "node_modules", "tsx", "dist", "cli.mjs"),
-  join(root, "node_modules", "tsx", "dist", "cli.js"),
-];
-const tsx = tsxCandidates.find((path) => existsSync(path));
-if (tsx && existsSync(source)) {
-  run(process.execPath, [tsx, source, ...args]);
+const vpx = join(root, "node_modules", "vite-plus", "bin", "vpx");
+if (existsSync(vpx) && existsSync(source)) {
+  run(process.execPath, [vpx, source, ...args]);
 }
 
 console.error(
-  'Arcane Engine CLI is not ready. Run `npm install`, then `npm run cast -- --question "..."` or `npm run build`.',
+  'Arcane Engine CLI is not ready. Run `vp install`, then `vp run cast -- --question "..."` or `vp run build`.',
 );
 process.exit(1);

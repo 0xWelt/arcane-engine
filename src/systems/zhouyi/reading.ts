@@ -217,10 +217,7 @@ export function readByZhuXi(values: readonly LineValue[]): ZhuXiReading {
   };
 }
 
-export function supportTexts(
-  values: readonly LineValue[],
-  reading: ZhuXiReading,
-): SupportText[] {
+export function supportTexts(values: readonly LineValue[], reading: ZhuXiReading): SupportText[] {
   const original = lookupHexagram(originalBits(values));
   const changed = lookupHexagram(changedBits(values));
   const differs = original.bits !== changed.bits;

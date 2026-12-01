@@ -12,10 +12,16 @@ import {
   type CoinFace,
   type LineValue,
 } from "./engine.ts";
-import { readByZhuXi, supportTexts, tiYong, type CitedText, type SupportText, type TiYong } from "./reading.ts";
+import {
+  readByZhuXi,
+  supportTexts,
+  tiYong,
+  type CitedText,
+  type SupportText,
+  type TiYong,
+} from "./reading.ts";
 
-export const CAVEAT =
-  "这是传统的象辞对照，不是必然的预言，也不能代替医疗、法律或财务上的判断。";
+export const CAVEAT = "这是传统的象辞对照，不是必然的预言，也不能代替医疗、法律或财务上的判断。";
 
 export type ConventionId = "emblem-back" | "character-back";
 
@@ -96,7 +102,6 @@ export interface ZhouyiView {
   plainText: string;
 }
 
-
 function faceWord(face: CoinFace): string {
   return face === "back" ? "背" : "字";
 }
@@ -164,7 +169,10 @@ function renderPlainText(view: ZhouyiView): string {
     return `${row.position} ${row.heading} ${faces}${row.valueName} ${row.value} ${mark}`;
   });
   const moving =
-    view.rows.filter((row) => row.moving).map((row) => row.position).join("、") || "无";
+    view.rows
+      .filter((row) => row.moving)
+      .map((row) => row.position)
+      .join("、") || "无";
   const selected = view.citations.map((cite) => {
     const role = cite.role === "primary" ? "主" : "辅";
     return `${role} · ${cite.heading}：${cite.text}`;

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { castZhouyi, parseLineValues, parseNumberPair, recordFromView } from "./cast.ts";
 import type { LineValue } from "./engine.ts";
 import { presentZhouyi } from "./present.ts";

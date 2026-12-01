@@ -15,15 +15,31 @@ Arcane Engine 为一问起卦或抽牌，然后交出结构化记录：方法、
 安装依赖后，agent 用命令行：
 
 ```bash
-npm run cast -- --question "这件事可做吗"
-npm run cast -- --system tarot --question "这件事可做吗"
+vp run cast -- --question "这件事可做吗"
+vp run cast -- --system tarot --question "这件事可做吗"
 ```
 
 默认输出 JSON。构建后可用 `npx arcane-engine cast …`。标志齐全时不进入交互；缺项或冲突则以非零状态退出。完整例子与记录字段不写在本文件，由自动载入的 skill 说明。
 
-`npm run dev`（端口 **43123**）是给人用的桌面，不是 agent 的默认路径。
+`vp dev`（端口 **43123**）是给人用的桌面，不是 agent 的默认路径。
 
 ## 开发
+
+工具链是 [Vite+](https://viteplus.dev)（`vp`）。安装、检查、测试、构建、开发服务器和其余脚本都从 `vp` 进入。
+
+```bash
+vp install
+vp check
+vp test
+vp run build
+vp dev
+vp run preview
+vp run cast -- --question "这件事可做吗"
+```
+
+`vp check` 做格式、lint 与类型检查。`vp test` 与 `vp dev` 是内建命令。`vp run build` 跑构建脚本：`vp build` 写出静态站点，`scripts/build-cli.mjs` 打包命令行。`vp run <script>` 跑 `package.json` 里的其它脚本。
+
+依赖更新由 Renovate 按 Asia/Shanghai 处理。每周一凌晨把 minor、patch、pin、digest 合成一个 PR，检查通过后自动 squash 合入；lockfile 维护同样自动合入。major 更新仍开一个 PR，人工审核后 squash 合入。`vite-plus` 与 `@voidzero-dev/vite-plus-core` 必须锁步升级，单独分组，人工审核后合入。
 
 新体系放在 `src/systems/<id>/`，并在 `src/systems/registry.ts` 登记，与现有体系并列。
 

@@ -67,17 +67,9 @@ export function ZhouyiResult({ record }: ResultProps) {
           <p className="eyebrow">之卦</p>
           <HexFigure
             bits={view.changed.bits}
-            label={
-              view.changedDiffers
-                ? `之卦${view.changed.name}，初爻在下`
-                : "之卦与本卦相同"
-            }
+            label={view.changedDiffers ? `之卦${view.changed.name}，初爻在下` : "之卦与本卦相同"}
           />
-          <h3>
-            {view.changedDiffers
-              ? `${view.changed.number} ${view.changed.name}`
-              : "无变爻"}
-          </h3>
+          <h3>{view.changedDiffers ? `${view.changed.number} ${view.changed.name}` : "无变爻"}</h3>
           <p>
             {view.changedDiffers ? view.changedAlias : "六爻皆静，之卦即本卦"}
             {view.changedDiffers ? (

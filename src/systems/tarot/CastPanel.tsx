@@ -102,7 +102,12 @@ export function TarotCast({ question, onComplete }: CastProps) {
       <fieldset className="convention">
         <legend>逆位</legend>
         <label className={reversals ? "is-selected" : ""}>
-          <input type="radio" name="tarot-reversals" checked={reversals} onChange={() => chooseReversals(true)} />
+          <input
+            type="radio"
+            name="tarot-reversals"
+            checked={reversals}
+            onChange={() => chooseReversals(true)}
+          />
           <span>允许逆位（默认。洗牌后每张牌单独判定正逆）</span>
         </label>
         <label className={!reversals ? "is-selected" : ""}>
@@ -128,7 +133,8 @@ export function TarotCast({ question, onComplete }: CastProps) {
         </button>
       </div>
       <p className="fine">
-        使用标准 Rider-Waite-Smith 七十八张牌，洗牌后不放回抽取。引擎只交出抽出的牌和当读的文本，不断语。
+        使用标准 Rider-Waite-Smith
+        七十八张牌，洗牌后不放回抽取。引擎只交出抽出的牌和当读的文本，不断语。
       </p>
     </div>
   );

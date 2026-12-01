@@ -1,7 +1,7 @@
 ---
 name: Arcane Engine 起卦
 description: >
-  说明如何用 Arcane Engine 起卦或抽牌：可视化桌面（npm run dev）与命令行（npm run cast / npx arcane-engine cast）。
+  说明如何用 Arcane Engine 起卦或抽牌：可视化桌面（vp dev）与命令行（vp run cast / npx arcane-engine cast）。
   在需要运行本仓库、选择体系、阅读 JSON 或纯文本记录，或把记录交给各体系 skill 作解释时使用。
   不含周易或塔罗的方法细则、选辞表或牌义表。
 ---
@@ -19,8 +19,8 @@ description: >
 人在浏览器里看卦画或牌阵：
 
 ```bash
-npm install
-npm run dev
+vp install
+vp dev
 ```
 
 开发服务器监听 **43123** 端口。先写下所问（一次一件事），再选择体系（周易或塔罗），按该体系的面板起卦或抽牌。结果出现在「结果」一栏，可点「复制结果」得到与命令行 `--format text` 相同的 `plainText`。历史只存在这台浏览器的 `localStorage`，不会送到别处。时间按 Asia/Shanghai 显示，标记为北京时间。
@@ -28,12 +28,12 @@ npm run dev
 构建静态站点：
 
 ```bash
-npm test
-npm run build
-npm run preview
+vp test
+vp run build
+vp run preview
 ```
 
-`npm run build` 把静态文件写到 `dist/`。页面加载之后不再需要网络。
+`vp run build` 把静态站点写到 `dist/`，并打包命令行。页面加载之后不再需要网络。
 
 若有人把复制的记录或命令行 JSON 贴进对话，请按记录解释，不要擅自重摇，也不要补上记录里没有的原文。
 
@@ -42,7 +42,7 @@ npm run preview
 在仓库目录安装依赖之后：
 
 ```bash
-npm run cast -- --question "这件事可做吗"
+vp run cast -- --question "这件事可做吗"
 ```
 
 默认输出 JSON。标志已经齐全时，不会进入交互提问；缺必填项或标志冲突时，打印用法并以非零状态退出。
@@ -63,11 +63,11 @@ npx arcane-engine cast --question "这件事可做吗"
 ### 周易
 
 ```bash
-npm run cast -- --question "这件事可做吗"
-npm run cast -- --question "这件事可做吗" --method coins --format json
-npm run cast -- --question "这件事可做吗" --method numbers --numbers 8,4
-npm run cast -- --question "这件事可做吗" --method manual --manual 9,7,7,8,6,7
-npm run cast -- --question "这件事可做吗" --manual 9 7 7 8 6 7 --format text
+vp run cast -- --question "这件事可做吗"
+vp run cast -- --question "这件事可做吗" --method coins --format json
+vp run cast -- --question "这件事可做吗" --method numbers --numbers 8,4
+vp run cast -- --question "这件事可做吗" --method manual --manual 9,7,7,8,6,7
+vp run cast -- --question "这件事可做吗" --manual 9 7 7 8 6 7 --format text
 ```
 
 `--method` 为 `coins`（默认，三钱法）、`numbers` 或 `manual`。只给 `--manual` 或只给 `--numbers` 时，会推断方法。`--convention emblem-back`（默认）或 `character-back` 只用于三钱法，记录哪一面为背。方法细则见周易 skill。
@@ -75,10 +75,10 @@ npm run cast -- --question "这件事可做吗" --manual 9 7 7 8 6 7 --format te
 ### 塔罗
 
 ```bash
-npm run cast -- --system tarot --question "这件事可做吗"
-npm run cast -- --system tarot --question "这件事可做吗" --spread three --positions past-present-future
-npm run cast -- --system tarot --question "这件事可做吗" --spread single --no-reversals
-npm run cast -- --system tarot --question "这件事可做吗" --reversals off --format text
+vp run cast -- --system tarot --question "这件事可做吗"
+vp run cast -- --system tarot --question "这件事可做吗" --spread three --positions past-present-future
+vp run cast -- --system tarot --question "这件事可做吗" --spread single --no-reversals
+vp run cast -- --system tarot --question "这件事可做吗" --reversals off --format text
 ```
 
 `--spread` 为 `three`（默认，三张）或 `single`（单张）。三张的 `--positions` 为 `past-present-future`（默认，过去／现在／未来）或 `situation-advice-outcome`（现状／建议／结果）。逆位默认允许；`--no-reversals` 或 `--reversals off` 则全部正位。牌义与读法见塔罗 skill。

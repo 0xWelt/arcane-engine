@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { executeCast, formatRecord, main, parseArgv } from "./cli.ts";
 
 function capture() {
@@ -36,13 +36,7 @@ describe("CLI 参数", () => {
   });
 
   it("推断 manual 与 numbers，默认 format 为 json", () => {
-    const manual = parseArgv([
-      "cast",
-      "--question",
-      "可做吗",
-      "--manual",
-      "9,7,7,8,6,7",
-    ]);
+    const manual = parseArgv(["cast", "--question", "可做吗", "--manual", "9,7,7,8,6,7"]);
     expect(manual).toMatchObject({
       kind: "cast",
       question: "可做吗",
@@ -52,7 +46,20 @@ describe("CLI 参数", () => {
     if (manual.kind !== "cast") throw new Error("expected cast");
     expect(manual.manual).toBe("9,7,7,8,6,7");
 
-    const sixArgs = parseArgv(["cast", "-q", "可做吗", "--method", "manual", "--manual", "7", "8", "9", "6", "7", "8"]);
+    const sixArgs = parseArgv([
+      "cast",
+      "-q",
+      "可做吗",
+      "--method",
+      "manual",
+      "--manual",
+      "7",
+      "8",
+      "9",
+      "6",
+      "7",
+      "8",
+    ]);
     expect(sixArgs).toMatchObject({ kind: "cast", manual: "7,8,9,6,7,8" });
 
     const numbers = parseArgv(["cast", "--question", "两数", "--numbers", "8", "4"]);
@@ -96,7 +103,12 @@ describe("CLI 参数", () => {
     expect(system.stderr.join("")).toContain("astrology");
 
     const conflict = capture();
-    expect(await main(["cast", "--question", "问", "--method", "coins", "--manual", "7,8,9,6,7,8"], conflict.io)).toBe(1);
+    expect(
+      await main(
+        ["cast", "--question", "问", "--method", "coins", "--manual", "7,8,9,6,7,8"],
+        conflict.io,
+      ),
+    ).toBe(1);
     expect(conflict.stderr.join("")).toContain("--method manual");
   });
 });
@@ -104,7 +116,21 @@ describe("CLI 参数", () => {
 describe("CLI 塔罗", () => {
   it("在标志齐全时直接抽牌，默认 json", async () => {
     const run = capture();
-    expect(await main(["cast", "--system", "tarot", "--question", "这件事可做吗", "--spread", "single", "--no-reversals"], run.io)).toBe(0);
+    expect(
+      await main(
+        [
+          "cast",
+          "--system",
+          "tarot",
+          "--question",
+          "这件事可做吗",
+          "--spread",
+          "single",
+          "--no-reversals",
+        ],
+        run.io,
+      ),
+    ).toBe(0);
     const record = JSON.parse(run.stdout.join(""));
     expect(record.systemId).toBe("tarot");
     expect(record.spread).toBe("single");

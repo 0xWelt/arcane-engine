@@ -172,7 +172,11 @@ export function App() {
                       <span>{item.question}</span>
                       <span>{item.timeLabel}</span>
                     </button>
-                    <button type="button" className="btn btn-ghost" onClick={() => removeRecord(item.id)}>
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      onClick={() => removeRecord(item.id)}
+                    >
                       删除
                     </button>
                   </li>

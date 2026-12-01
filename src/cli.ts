@@ -5,10 +5,7 @@ import {
   type TarotRecord,
 } from "./systems/tarot/cast.ts";
 import { parsePositions, parseSpread } from "./systems/tarot/spreads.ts";
-import {
-  CONVENTIONS,
-  type ConventionId,
-} from "./systems/zhouyi/present.ts";
+import { CONVENTIONS, type ConventionId } from "./systems/zhouyi/present.ts";
 import {
   castZhouyi,
   parseLineValues,
@@ -22,7 +19,7 @@ export const USAGE = `Arcane Engine — 起卦或抽牌，打印一份结构化�
 
 Usage:
   npx arcane-engine cast --question "<text>" [options]
-  npm run cast -- --question "<text>" [options]
+  vp run cast -- --question "<text>" [options]
 
 Options:
   --question, -q <text>     必填。所问的事。
@@ -103,7 +100,12 @@ export function normalizeArgv(argv: string[]): string[] {
   return args.slice(start);
 }
 
-function takeTokens(args: string[], start: number, flag: string, needed: number): { values: string[]; next: number } {
+function takeTokens(
+  args: string[],
+  start: number,
+  flag: string,
+  needed: number,
+): { values: string[]; next: number } {
   const current = args[start];
   const prefix = `${flag}=`;
   const gathered: string[] = [];
@@ -170,7 +172,10 @@ export function parseArgv(argv: string[]): ParsedCli {
         const taken = takeTokens(args, i, "--method", 1);
         const value = taken.values.join(" ");
         if (!isMethod(value)) {
-          return { kind: "error", message: `--method 只能是 coins、numbers 或 manual，收到 ${value}` };
+          return {
+            kind: "error",
+            message: `--method 只能是 coins、numbers 或 manual，收到 ${value}`,
+          };
         }
         method = value;
         i = taken.next;
@@ -208,7 +213,10 @@ export function parseArgv(argv: string[]): ParsedCli {
         const taken = takeTokens(args, i, "--convention", 1);
         const value = taken.values.join(" ");
         if (!isConventionId(value)) {
-          return { kind: "error", message: `--convention 只能是 emblem-back 或 character-back，收到 ${value}` };
+          return {
+            kind: "error",
+            message: `--convention 只能是 emblem-back 或 character-back，收到 ${value}`,
+          };
         }
         conventionId = value;
         conventionProvided = true;
@@ -357,11 +365,15 @@ export function executeCast(parsed: Extract<ParsedCli, { kind: "cast" }>): CastR
 }
 
 export function formatRecord(record: CastRecord, format: "json" | "text"): string {
-  if (format === "text") return record.plainText.endsWith("\n") ? record.plainText : `${record.plainText}\n`;
+  if (format === "text")
+    return record.plainText.endsWith("\n") ? record.plainText : `${record.plainText}\n`;
   return `${JSON.stringify(record, null, 2)}\n`;
 }
 
-export async function main(argv: string[] = process.argv.slice(2), io: CliIo = defaultIo): Promise<number> {
+export async function main(
+  argv: string[] = process.argv.slice(2),
+  io: CliIo = defaultIo,
+): Promise<number> {
   const parsed = parseArgv(argv);
   if (parsed.kind === "help") {
     io.stdout(USAGE.endsWith("\n") ? USAGE : `${USAGE}\n`);

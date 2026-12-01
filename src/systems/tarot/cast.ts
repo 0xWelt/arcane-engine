@@ -9,12 +9,7 @@ import {
   type TarotSupport,
   type TarotView,
 } from "./present.ts";
-import {
-  resolveScheme,
-  spreadById,
-  type PositionSchemeId,
-  type SpreadId,
-} from "./spreads.ts";
+import { resolveScheme, spreadById, type PositionSchemeId, type SpreadId } from "./spreads.ts";
 
 export type { PositionSchemeId, SpreadId, TarotDetail };
 
@@ -43,11 +38,7 @@ export interface TarotRecord {
   detail: TarotDetail;
 }
 
-export function recordFromView(
-  view: TarotView,
-  detail: TarotDetail,
-  castAt: Date,
-): TarotRecord {
+export function recordFromView(view: TarotView, detail: TarotDetail, castAt: Date): TarotRecord {
   return {
     engine: productName,
     systemId: "tarot",
@@ -93,7 +84,9 @@ export function castTarot(input: TarotCastInput): TarotRecord {
   const spread = spreadById(spreadId);
   const scheme = resolveScheme(spreadId, input.positions);
   const reversals = input.reversals ?? true;
-  const drawn = input.drawn ? fromPreset(input.drawn, spread.count) : drawCards(spread.count, reversals, input.rng);
+  const drawn = input.drawn
+    ? fromPreset(input.drawn, spread.count)
+    : drawCards(spread.count, reversals, input.rng);
   if (drawn.length !== scheme.positions.length) {
     throw new Error(`牌阵 ${spread.label} 需要 ${scheme.positions.length} 张牌。`);
   }
