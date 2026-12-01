@@ -91,7 +91,7 @@ export function selectWaiteText(
     return {
       textKind: "additional",
       text: card.waiteAdditionalReversed,
-      note: "韦特正文本条未单列逆位辞。下面是同书附录 Some Additional Meanings of the Lesser Arcana 中的逆位，标为附义。",
+      note: "这张牌的逆位在同书附录 Some Additional Meanings of the Lesser Arcana 中，标为附义。",
       gloss: card.glossReversed,
     };
   }
@@ -191,7 +191,8 @@ function renderPlainText(view: TarotView): string {
     view.support.length > 0
       ? [
           "",
-          "参照（附义，不是当读）",
+          "参照",
+          "这些是韦特附录中的附义，可与上面的当读对照。",
           ...view.support.map((block) => `${block.label}：${block.text}`),
         ]
       : [];
