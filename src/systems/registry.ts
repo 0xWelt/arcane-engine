@@ -1,0 +1,9 @@
+import type { DivinationSystem } from "./types.ts";
+import { zhouyiSystem } from "./zhouyi/index.ts";
+
+/** Add a system by appending it here. The shell does not need to change. */
+export const systems: readonly DivinationSystem[] = [zhouyiSystem];
+
+export function systemById(id: string): DivinationSystem | undefined {
+  return systems.find((system) => system.id === id);
+}
