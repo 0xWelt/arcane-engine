@@ -1,4 +1,4 @@
-import { productName, productPage, productTagline } from "../branding.ts";
+import { productName, productTagline } from "../branding.ts";
 import { deskCopy, systemName, systemSummary } from "../i18n/copy.ts";
 import { useLocale } from "../i18n/context.tsx";
 import { systems } from "../systems/registry.ts";
@@ -28,10 +28,8 @@ export function Foyer({
   return (
     <main className="foyer">
       <div className="foyer-intro">
-        <p className="kicker">{copy.foyerKicker}</p>
         <h1 id="foyer-heading">{productName(locale)}</h1>
         <p className="tagline">{productTagline(locale)}</p>
-        <p className="line">{productPage(locale)}</p>
         <p className="foyer-lead">{copy.foyerLead}</p>
       </div>
       {missing ? (
