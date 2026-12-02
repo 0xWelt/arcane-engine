@@ -14,6 +14,9 @@ export const PRODUCT = {
   },
 } as const;
 
+/** Public web address of this repository. The desk links here. */
+export const REPOSITORY_URL = "https://github.com/0xWelt/arcane-engine";
+
 /** GitHub and README short description. package.json uses the English sentence. */
 export const GITHUB_DESCRIPTION = {
   "zh-Hans":

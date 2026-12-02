@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 import { Foyer } from "../app/Foyer.tsx";
 import { TopBar } from "../app/TopBar.tsx";
-import { GITHUB_DESCRIPTION, PRODUCT } from "../branding.ts";
+import { GITHUB_DESCRIPTION, PRODUCT, REPOSITORY_URL } from "../branding.ts";
 import { CARDS } from "../systems/tarot/catalog.ts";
 import { HEXAGRAMS } from "../systems/zhouyi/catalog.ts";
 import { LocaleProvider } from "./context.tsx";
@@ -52,6 +52,40 @@ describe("locale choice", () => {
     expect(html).toContain(PRODUCT.en.name);
     expect(html).toContain(PRODUCT["zh-Hans"].page);
     expect(html).toContain(PRODUCT.en.page);
+  });
+});
+
+describe("repository link in the top bar", () => {
+  function bar(locale: Locale) {
+    return page(
+      locale,
+      createElement(TopBar, {
+        currentId: locale === "en" ? "tarot" : null,
+        foyerCurrent: locale !== "en",
+        choice: "system",
+        href: (target) => target,
+        onNavigate: () => {},
+        onScheme: () => {},
+      }),
+    );
+  }
+
+  it("links to the repository with an accessible name in both locales", () => {
+    expect(REPOSITORY_URL).toBe("https://github.com/0xWelt/arcane-engine");
+    const zh = bar("zh-Hans");
+    const en = bar("en");
+    for (const markup of [zh, en]) {
+      expect(markup).toContain(`href="${REPOSITORY_URL}"`);
+      expect(markup).toContain('target="_blank"');
+      expect(markup).toContain('rel="noreferrer noopener"');
+      expect(markup).toContain('class="github"');
+    }
+    expect(zh).toContain(`aria-label="${deskCopy("zh-Hans").viewOnGitHub}"`);
+    expect(en).toContain(`aria-label="${deskCopy("en").viewOnGitHub}"`);
+    expect(deskCopy("zh-Hans").viewOnGitHub).toBe("在 GitHub 上查看");
+    expect(deskCopy("en").viewOnGitHub).toBe("View on GitHub");
+    expect(zh).not.toContain("View on GitHub");
+    expect(en).not.toContain("在 GitHub 上查看");
   });
 });
 
