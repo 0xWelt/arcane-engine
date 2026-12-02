@@ -71,7 +71,9 @@ describe("agreed foyer copy", () => {
     );
     expect(markup).toContain(PRODUCT["zh-Hans"].name);
     expect(markup).toContain(PRODUCT["zh-Hans"].subtitle);
-    expect(markup).toContain(PRODUCT["zh-Hans"].page);
+    expect(markup).toContain("选择一个体系，进入它自己的房间。");
+    expect(markup).not.toContain("门厅");
+    expect(markup).not.toContain(PRODUCT["zh-Hans"].page);
     expect(markup).toContain("周易");
     expect(markup).toContain("塔罗");
     const bar = page(
@@ -105,7 +107,9 @@ describe("agreed foyer copy", () => {
     );
     expect(markup).toContain(PRODUCT.en.name);
     expect(markup).toContain(PRODUCT.en.subtitle);
-    expect(markup).toContain(PRODUCT.en.page);
+    expect(markup).toContain("Choose a system and enter its own room.");
+    expect(markup).not.toContain("Foyer");
+    expect(markup).not.toContain(PRODUCT.en.page);
     expect(markup).toContain("Zhouyi");
     expect(markup).toContain("Tarot");
     expect(markup).not.toContain(PRODUCT["zh-Hans"].page);
