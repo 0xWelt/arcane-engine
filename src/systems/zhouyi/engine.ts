@@ -92,7 +92,7 @@ export function castFromNumbers(a: number, b: number): NumberCast {
   const lower = trigramByXian(modCycle(b, 8));
   const moving = modCycle(a + b, 6);
   const bits = `${lower.bits}${upper.bits}`;
-  const values = [...bits].map((bit, index) => {
+  const values = bits.split("").map((bit, index) => {
     const yang = bit === "1";
     const moves = index === moving - 1;
     if (yang && moves) return 9;
