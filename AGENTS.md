@@ -37,7 +37,7 @@ vp run preview
 vp run cast -- --question "这件事可做吗"
 ```
 
-`vp check` 做格式、lint 与类型检查。`vp test` 与 `vp dev` 是内建命令。`vp run build` 跑构建脚本：`vp build` 写出静态站点，`scripts/build-cli.mjs` 打包命令行。`vp run <script>` 跑 `package.json` 里的其它脚本。
+`vp check` 做格式、lint 与类型检查。`vp test` 与 `vp dev` 是内建命令。`vp run build` 跑构建脚本：`vp build` 写出静态站点，`vp exec node scripts/build-cli.mjs` 打包命令行。`vp run <script>` 跑 `package.json` 里的其它脚本。
 
 生产构建的 `base` 是 `/arcane-engine/`，对应 GitHub Pages 项目站点 <https://0xwelt.github.io/arcane-engine/>。`vp dev` 仍从 `http://localhost:43123/` 提供页面。`vp build` 只写出网页；Pages 工作流上传这份 `dist`，并带上一份 `404.html`，刷新客户端路径时仍打开同一张桌面。
 

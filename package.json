@@ -16,7 +16,7 @@
   "type": "module",
   "scripts": {
     "dev": "vp dev --host 0.0.0.0 --port 43123 --strictPort",
-    "build": "vp build && node scripts/build-cli.mjs",
+    "build": "vp build && vp exec node scripts/build-cli.mjs",
     "lint": "vp lint",
     "preview": "vp preview --host 0.0.0.0 --port 43123 --strictPort",
     "test": "vp test",
@@ -39,7 +39,6 @@
     "esbuild": "^0.28.2",
     "tailwindcss": "^4.3.5",
     "typescript": "~7.0.2",
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
     "vite-plus": "1.8.0"
   },
   "overrides": {
