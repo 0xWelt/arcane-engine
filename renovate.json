@@ -21,22 +21,25 @@
       "matchPackageNames": ["!/^(vite-plus|@voidzero-dev\\/vite-plus-core|vitest)$/"],
       "groupName": "all non-major dependencies",
       "groupSlug": "all-non-major",
+      "schedule": ["* 0-5 * * 1"],
       "automerge": true
     },
     {
-      "description": "Open one PR for major updates. Review, then squash. vite-plus, vite-plus-core, and the pinned vitest override stay in their own group.",
+      "description": "Open one PR for major updates at any time. Do not automerge; review, then squash. vite-plus, vite-plus-core, and the pinned vitest override stay in their own group.",
       "matchUpdateTypes": ["major"],
       "matchPackageNames": ["!/^(vite-plus|@voidzero-dev\\/vite-plus-core|vitest)$/"],
       "groupName": "all major dependencies",
       "groupSlug": "all-major",
+      "schedule": ["at any time"],
       "automerge": false
     },
     {
-      "description": "vite-plus is the core toolchain; keep vite-plus, its pinned vite override (vite-plus-core), and the pinned vitest override in lockstep and require manual review",
+      "description": "vite-plus is the core toolchain; keep vite-plus, its pinned vite override (vite-plus-core), and the pinned vitest override in lockstep, open the PR at any time, and require manual review",
       "matchPackageNames": ["vite-plus", "@voidzero-dev/vite-plus-core", "vitest"],
-      "automerge": false,
       "groupName": "vite-plus",
-      "groupSlug": "vite-plus"
+      "groupSlug": "vite-plus",
+      "schedule": ["at any time"],
+      "automerge": false
     }
   ]
 }

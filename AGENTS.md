@@ -41,7 +41,7 @@ vp run cast -- --question "这件事可做吗"
 
 生产构建的 `base` 是 `/arcane-engine/`，对应 GitHub Pages 项目站点 <https://0xwelt.github.io/arcane-engine/>。`vp dev` 仍从 `http://localhost:43123/` 提供页面。`vp build` 只写出网页；Pages 工作流上传这份 `dist`，并带上一份 `404.html`，刷新客户端路径时仍打开同一张桌面。
 
-依赖更新由 Renovate 按 Asia/Shanghai 处理。每周一凌晨把 minor、patch、pin、digest 合成一个 PR，检查通过后自动 squash 合入；lockfile 维护同样自动合入。major 更新仍开一个 PR，人工审核后 squash 合入。`vite-plus`、`@voidzero-dev/vite-plus-core` 与 pin 住的 `vitest` 必须锁步升级，单独分组，人工审核后合入。
+依赖更新由 Renovate 按 Asia/Shanghai 处理。每周一凌晨把 minor、patch、pin、digest 合成一个 PR，检查通过后自动 squash 合入；lockfile 维护同样自动合入。需要人工审核的 major 更新与 vite-plus 锁步组随时开 PR，审核后 squash 合入。`vite-plus`、`@voidzero-dev/vite-plus-core` 与 pin 住的 `vitest` 必须锁步升级，单独分组，人工审核后合入。
 
 提交说明用 Conventional Commits。类型用 `feat`、`fix`、`docs`、`chore`、`refactor`、`test`、`ci`、`style`，范围可以不写。例如：`feat(ui): put ritual objects on the Zhouyi and Tarot stages`。
 
