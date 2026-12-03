@@ -11,7 +11,7 @@ import { presentZhouyi } from "./present.ts";
 import { readByZhuXi } from "./reading.ts";
 
 function line(bits: string, movingAt: number[]): LineValue[] {
-  return [...bits].map((bit, index) => {
+  return bits.split("").map((bit, index) => {
     const yang = bit === "1";
     const moves = movingAt.includes(index);
     if (yang && moves) return 9 as const;
