@@ -1,15 +1,15 @@
-import { productName } from "../../branding.ts";
-import { AGENT_PROMPT, agentPrompt, caveatSentence } from "../../lib/agent-prompt.ts";
-import { formatShanghai } from "../../lib/time.ts";
-import { deskCopy } from "../../i18n/copy.ts";
-import { term } from "../../i18n/glossary.ts";
-import type { Locale } from "../../i18n/locale.ts";
-import { SOURCE_CITATION, cardById, displayName, type TarotCard } from "./catalog.ts";
-import { resolveScheme, spreadById, type PositionSchemeId, type SpreadId } from "./spreads.ts";
+import { productName } from '../../branding.ts';
+import { AGENT_PROMPT, agentPrompt, caveatSentence } from '../../lib/agent-prompt.ts';
+import { formatShanghai } from '../../lib/time.ts';
+import { deskCopy } from '../../i18n/copy.ts';
+import { term } from '../../i18n/glossary.ts';
+import type { Locale } from '../../i18n/locale.ts';
+import { SOURCE_CITATION, cardById, displayName, type TarotCard } from './catalog.ts';
+import { resolveScheme, spreadById, type PositionSchemeId, type SpreadId } from './spreads.ts';
 
-export const CAVEAT = caveatSentence("zh-Hans");
+export const CAVEAT = caveatSentence('zh-Hans');
 
-export const READING_NOTE = deskCopy("zh-Hans").readingNote;
+export const READING_NOTE = deskCopy('zh-Hans').readingNote;
 
 export interface PlacedCard {
   positionId: string;
@@ -19,14 +19,14 @@ export interface PlacedCard {
   nameEn: string;
   waiteTitle: string;
   upright: boolean;
-  orientation: "正位" | "逆位" | "upright" | "reversed";
+  orientation: '正位' | '逆位' | 'upright' | 'reversed';
 }
 
 export interface TarotCitation {
-  role: "primary";
+  role: 'primary';
   heading: string;
   /** principal = Part III main entry; additional = appendix, only when the principal reversed text is missing. */
-  textKind: "principal" | "additional";
+  textKind: 'principal' | 'additional';
   text: string;
   gloss: string;
   note: string | null;
@@ -49,7 +49,7 @@ export interface TarotView {
   question: string;
   timeLabel: string;
   title: string;
-  method: "draw";
+  method: 'draw';
   methodLabel: string;
   spread: SpreadId;
   spreadLabel: string;
@@ -67,19 +67,19 @@ export interface TarotView {
 
 export function orientationOf(
   upright: boolean,
-  locale: Locale = "zh-Hans",
-): PlacedCard["orientation"] {
-  if (locale === "en") return upright ? "upright" : "reversed";
-  return upright ? "正位" : "逆位";
+  locale: Locale = 'zh-Hans',
+): PlacedCard['orientation'] {
+  if (locale === 'en') return upright ? 'upright' : 'reversed';
+  return upright ? '正位' : '逆位';
 }
 
 export function selectWaiteText(
   card: TarotCard,
   upright: boolean,
-): { textKind: "principal" | "additional"; text: string; note: string | null; gloss: string } {
+): { textKind: 'principal' | 'additional'; text: string; note: string | null; gloss: string } {
   if (upright) {
     return {
-      textKind: "principal",
+      textKind: 'principal',
       text: card.waiteUpright,
       note: null,
       gloss: card.glossUpright,
@@ -87,7 +87,7 @@ export function selectWaiteText(
   }
   if (card.waiteReversed) {
     return {
-      textKind: "principal",
+      textKind: 'principal',
       text: card.waiteReversed,
       note: null,
       gloss: card.glossReversed,
@@ -95,9 +95,9 @@ export function selectWaiteText(
   }
   if (card.waiteAdditionalReversed) {
     return {
-      textKind: "additional",
+      textKind: 'additional',
       text: card.waiteAdditionalReversed,
-      note: deskCopy("zh-Hans").additionalNote,
+      note: deskCopy('zh-Hans').additionalNote,
       gloss: card.glossReversed,
     };
   }
@@ -110,7 +110,7 @@ export function presentTarot(input: {
   detail: TarotDetail;
   locale?: Locale;
 }): TarotView {
-  const locale = input.locale ?? "zh-Hans";
+  const locale = input.locale ?? 'zh-Hans';
   const spread = spreadById(input.detail.spread);
   const scheme = resolveScheme(input.detail.spread, input.detail.positions);
   if (input.detail.cards.length !== scheme.positions.length) {
@@ -139,7 +139,7 @@ export function presentTarot(input: {
     const card = cardById(placed.cardId);
     const selected = selectWaiteText(card, placed.upright);
     citations.push({
-      role: "primary",
+      role: 'primary',
       heading: `${placed.positionLabel} · ${placed.nameZh}（${placed.orientation}）`,
       textKind: selected.textKind,
       text: selected.text,
@@ -154,21 +154,21 @@ export function presentTarot(input: {
         text: extraUpright,
       });
     }
-    if (!placed.upright && extraReversed && selected.textKind === "principal") {
+    if (!placed.upright && extraReversed && selected.textKind === 'principal') {
       support.push({
         label: `${placed.positionLabel} · ${placed.nameZh}（附义，逆位）`,
         text: extraReversed,
       });
     }
   }
-  const cardTitle = cards.map((item) => `${item.nameZh}（${item.orientation}）`).join("，");
+  const cardTitle = cards.map((item) => `${item.nameZh}（${item.orientation}）`).join('，');
   const title = `${spread.label} · ${cardTitle}`;
   const view: TarotView = {
     question: input.question,
     timeLabel: formatShanghai(input.castAt, locale),
     title,
-    method: "draw",
-    methodLabel: "抽牌",
+    method: 'draw',
+    methodLabel: '抽牌',
     spread: spread.id,
     spreadLabel: spread.label,
     positions: scheme.id,
@@ -180,10 +180,10 @@ export function presentTarot(input: {
     support,
     source: SOURCE_CITATION,
     caveat: CAVEAT,
-    plainText: "",
+    plainText: '',
   };
   view.plainText = renderPlainText(view);
-  if (locale === "en") return englishTarot(view);
+  if (locale === 'en') return englishTarot(view);
   return view;
 }
 
@@ -193,63 +193,63 @@ function renderPlainText(view: TarotView): string {
   );
   const selected = view.citations.flatMap((cite) => {
     const note = cite.note ? [cite.note] : [];
-    const kind = cite.textKind === "additional" ? "附义（韦特附录）" : "原文（Waite, 1910）";
+    const kind = cite.textKind === 'additional' ? '附义（韦特附录）' : '原文（Waite, 1910）';
     return [`${cite.heading}`, ...note, `${kind}：${cite.text}`, `简述：${cite.gloss}`];
   });
   const support =
     view.support.length > 0
       ? [
-          "",
-          "参照",
-          "这些是韦特附录中的附义，可与上面的当读对照。",
+          '',
+          '参照',
+          '这些是韦特附录中的附义，可与上面的当读对照。',
           ...view.support.map((block) => `${block.label}：${block.text}`),
         ]
       : [];
   return [
     AGENT_PROMPT,
-    "",
-    `${productName("zh-Hans")} · 塔罗`,
-    "",
+    '',
+    `${productName('zh-Hans')} · 塔罗`,
+    '',
     `问题：${view.question}`,
     `时间：${view.timeLabel}`,
     `方法：${view.methodLabel}`,
     `牌阵：${view.spreadLabel}`,
     `立场：${view.positionsLabel}`,
-    `逆位：${view.reversalsAllowed ? "允许（各张独立判定）" : "关闭（全部正位）"}`,
-    "",
+    `逆位：${view.reversalsAllowed ? '允许（各张独立判定）' : '关闭（全部正位）'}`,
+    '',
     ...lines,
-    "",
+    '',
     `名称：${view.title}`,
-    "",
+    '',
     view.readingNote,
-    "当读",
+    '当读',
     ...selected,
     ...support,
-    "",
-    "文本出处",
+    '',
+    '文本出处',
     view.source,
-    "",
+    '',
     view.caveat,
-  ].join("\n");
+  ].join('\n');
 }
 
 function positionEn(id: string): string {
-  if (id === "card") return deskCopy("en").thisCard;
-  if (id === "past") return term("past", "en");
-  if (id === "present") return term("present", "en");
-  if (id === "future") return term("future", "en");
-  if (id === "situation") return term("situation", "en");
-  if (id === "advice") return term("advice", "en");
-  if (id === "outcome") return term("outcome", "en");
+  if (id === 'card') return deskCopy('en').thisCard;
+  if (id === 'past') return term('past', 'en');
+  if (id === 'present') return term('present', 'en');
+  if (id === 'future') return term('future', 'en');
+  if (id === 'situation') return term('situation', 'en');
+  if (id === 'advice') return term('advice', 'en');
+  if (id === 'outcome') return term('outcome', 'en');
   return id;
 }
 
 function englishTarot(view: TarotView): TarotView {
-  const copy = deskCopy("en");
+  const copy = deskCopy('en');
   const cards = view.cards.map((card) => ({
     ...card,
     positionLabel: positionEn(card.positionId),
-    orientation: orientationOf(card.upright, "en"),
+    orientation: orientationOf(card.upright, 'en'),
   }));
   const citations = view.citations.map((cite, index) => {
     const card = cards[index];
@@ -258,13 +258,13 @@ function englishTarot(view: TarotView): TarotView {
       heading: card
         ? `${card.positionLabel} · ${card.nameEn} (${card.nameZh}, ${card.orientation})`
         : cite.heading,
-      gloss: "",
+      gloss: '',
       note: cite.note ? copy.additionalNote : null,
     };
   });
   const support = view.support.map((block) => {
     const card = cards.find((item) => block.label.includes(item.nameZh));
-    const orientation = block.label.includes("正位")
+    const orientation = block.label.includes('正位')
       ? copy.orientationUpright
       : copy.orientationReversed;
     return {
@@ -274,12 +274,12 @@ function englishTarot(view: TarotView): TarotView {
         : block.label,
     };
   });
-  const cardTitle = cards.map((item) => `${item.nameEn} (${item.orientation})`).join(", ");
-  const spreadLabel = view.spread === "single" ? copy.spreadSingle : copy.spreadThree;
+  const cardTitle = cards.map((item) => `${item.nameEn} (${item.orientation})`).join(', ');
+  const spreadLabel = view.spread === 'single' ? copy.spreadSingle : copy.spreadThree;
   const positionsLabel =
-    view.positions === "past-present-future"
+    view.positions === 'past-present-future'
       ? copy.schemePast
-      : view.positions === "situation-advice-outcome"
+      : view.positions === 'situation-advice-outcome'
         ? copy.schemeSituation
         : copy.spreadSingle;
   const next: TarotView = {
@@ -293,56 +293,56 @@ function englishTarot(view: TarotView): TarotView {
     citations,
     support,
     source: copy.sourceCitation,
-    caveat: caveatSentence("en"),
-    plainText: "",
+    caveat: caveatSentence('en'),
+    plainText: '',
   };
   next.plainText = renderEnglishPlainText(next);
   return next;
 }
 
 function renderEnglishPlainText(view: TarotView): string {
-  const copy = deskCopy("en");
+  const copy = deskCopy('en');
   const lines = view.cards.map(
     (card) => `${card.positionLabel}: ${card.nameEn} (${card.nameZh}, ${card.orientation})`,
   );
   const selected = view.citations.flatMap((cite) => {
     const note = cite.note ? [cite.note] : [];
-    const kind = cite.textKind === "additional" ? copy.waiteAdditional : copy.waitePrincipal;
+    const kind = cite.textKind === 'additional' ? copy.waiteAdditional : copy.waitePrincipal;
     return [`${cite.heading}`, ...note, `${kind}: ${cite.text}`];
   });
   const support =
     view.support.length > 0
       ? [
-          "",
-          "For comparison",
+          '',
+          'For comparison',
           copy.supportIntro,
           ...view.support.map((block) => `${block.label}: ${block.text}`),
         ]
       : [];
   return [
-    agentPrompt("en"),
-    "",
-    `${productName("en")} · Tarot`,
-    "",
+    agentPrompt('en'),
+    '',
+    `${productName('en')} · Tarot`,
+    '',
     `Question: ${view.question}`,
     `Time: ${view.timeLabel}`,
     `Method: ${view.methodLabel}`,
     `Spread: ${view.spreadLabel}`,
     `Positions: ${view.positionsLabel}`,
     `Reversed cards: ${view.reversalsAllowed ? copy.reversalsRecordOn : copy.reversalsRecordOff}`,
-    "",
+    '',
     ...lines,
-    "",
+    '',
     `Name: ${view.title}`,
-    "",
+    '',
     view.readingNote,
-    "Texts to read",
+    'Texts to read',
     ...selected,
     ...support,
-    "",
-    "Source",
+    '',
+    'Source',
     view.source,
-    "",
+    '',
     view.caveat,
-  ].join("\n");
+  ].join('\n');
 }

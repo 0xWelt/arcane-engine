@@ -1,4 +1,4 @@
-import { lookupHexagram, trigramByName, type HexagramText, type Trigram } from "./catalog.ts";
+import { lookupHexagram, trigramByName, type HexagramText, type Trigram } from './catalog.ts';
 import {
   changedBits,
   changedIsYang,
@@ -7,12 +7,12 @@ import {
   lineHeading,
   originalBits,
   type LineValue,
-} from "./engine.ts";
+} from './engine.ts';
 
 export interface CitedText {
-  role: "primary" | "secondary";
-  source: "original" | "changed";
-  kind: "statement" | "line" | "yong";
+  role: 'primary' | 'secondary';
+  source: 'original' | 'changed';
+  kind: 'statement' | 'line' | 'yong';
   lineIndex?: number;
   heading: string;
   text: string;
@@ -28,7 +28,7 @@ export interface ZhuXiReading {
   movingIndexes: number[];
   stillIndexes: number[];
   /** Set only when three lines move. */
-  group?: "前十卦" | "后十卦";
+  group?: '前十卦' | '后十卦';
   ruleSummary: string;
   citations: CitedText[];
 }
@@ -38,18 +38,18 @@ function indexesWhere(values: readonly LineValue[], moving: boolean): number[] {
 }
 
 function citeLine(
-  source: "original" | "changed",
+  source: 'original' | 'changed',
   index: number,
   values: readonly LineValue[],
-  role: CitedText["role"],
+  role: CitedText['role'],
 ): CitedText {
-  const hex = lookupHexagram(source === "original" ? originalBits(values) : changedBits(values));
-  const yang = source === "original" ? isYang(values[index]) : changedIsYang(values[index]);
-  const place = source === "original" ? "本卦" : "之卦";
+  const hex = lookupHexagram(source === 'original' ? originalBits(values) : changedBits(values));
+  const yang = source === 'original' ? isYang(values[index]) : changedIsYang(values[index]);
+  const place = source === 'original' ? '本卦' : '之卦';
   return {
     role,
     source,
-    kind: "line",
+    kind: 'line',
     lineIndex: index,
     heading: `${place}${lineHeading(index, yang)}`,
     text: hex.lines[index],
@@ -63,7 +63,7 @@ function citeLine(
  * summary of the 启蒙 chart, and it matches Hu Fangping's order.
  */
 export function readByZhuXi(values: readonly LineValue[]): ZhuXiReading {
-  if (values.length !== 6) throw new Error("一卦六爻");
+  if (values.length !== 6) throw new Error('一卦六爻');
   const movingIndexes = indexesWhere(values, true);
   const stillIndexes = indexesWhere(values, false);
   const original = lookupHexagram(originalBits(values));
@@ -75,13 +75,13 @@ export function readByZhuXi(values: readonly LineValue[]): ZhuXiReading {
       changeCount: 0,
       movingIndexes,
       stillIndexes,
-      ruleSummary: "六爻皆不变：读本卦卦辞。内卦为贞，外卦为悔。",
+      ruleSummary: '六爻皆不变：读本卦卦辞。内卦为贞，外卦为悔。',
       citations: [
         {
-          role: "primary",
-          source: "original",
-          kind: "statement",
-          heading: "本卦卦辞",
+          role: 'primary',
+          source: 'original',
+          kind: 'statement',
+          heading: '本卦卦辞',
           text: original.statement,
         },
       ],
@@ -93,8 +93,8 @@ export function readByZhuXi(values: readonly LineValue[]): ZhuXiReading {
       changeCount: 1,
       movingIndexes,
       stillIndexes,
-      ruleSummary: "一爻变：读本卦这一爻的爻辞。",
-      citations: [citeLine("original", movingIndexes[0], values, "primary")],
+      ruleSummary: '一爻变：读本卦这一爻的爻辞。',
+      citations: [citeLine('original', movingIndexes[0], values, 'primary')],
     };
   }
 
@@ -104,10 +104,10 @@ export function readByZhuXi(values: readonly LineValue[]): ZhuXiReading {
       changeCount: 2,
       movingIndexes,
       stillIndexes,
-      ruleSummary: "二爻变：读本卦两变爻的爻辞，以上爻为主。",
+      ruleSummary: '二爻变：读本卦两变爻的爻辞，以上爻为主。',
       citations: [
-        citeLine("original", upper, values, "primary"),
-        citeLine("original", lower, values, "secondary"),
+        citeLine('original', upper, values, 'primary'),
+        citeLine('original', lower, values, 'secondary'),
       ],
     };
   }
@@ -115,27 +115,27 @@ export function readByZhuXi(values: readonly LineValue[]): ZhuXiReading {
   if (count === 3) {
     const front = movingIndexes.includes(0);
     const originalCite: CitedText = {
-      role: front ? "primary" : "secondary",
-      source: "original",
-      kind: "statement",
-      heading: "本卦卦辞",
+      role: front ? 'primary' : 'secondary',
+      source: 'original',
+      kind: 'statement',
+      heading: '本卦卦辞',
       text: original.statement,
     };
     const changedCite: CitedText = {
-      role: front ? "secondary" : "primary",
-      source: "changed",
-      kind: "statement",
-      heading: "之卦卦辞",
+      role: front ? 'secondary' : 'primary',
+      source: 'changed',
+      kind: 'statement',
+      heading: '之卦卦辞',
       text: changed.statement,
     };
     return {
       changeCount: 3,
       movingIndexes,
       stillIndexes,
-      group: front ? "前十卦" : "后十卦",
+      group: front ? '前十卦' : '后十卦',
       ruleSummary: front
-        ? "三爻变，变爻含初爻，属前十卦：两卦卦辞并读，本卦为贞、为主，之卦为悔、为辅。"
-        : "三爻变，初爻不变，属后十卦：两卦卦辞并读，之卦为悔、为主，本卦为贞、为辅。",
+        ? '三爻变，变爻含初爻，属前十卦：两卦卦辞并读，本卦为贞、为主，之卦为悔、为辅。'
+        : '三爻变，初爻不变，属后十卦：两卦卦辞并读，之卦为悔、为主，本卦为贞、为辅。',
       citations: front ? [originalCite, changedCite] : [changedCite, originalCite],
     };
   }
@@ -146,10 +146,10 @@ export function readByZhuXi(values: readonly LineValue[]): ZhuXiReading {
       changeCount: 4,
       movingIndexes,
       stillIndexes,
-      ruleSummary: "四爻变：读之卦两不变爻的爻辞，以下爻为主。",
+      ruleSummary: '四爻变：读之卦两不变爻的爻辞，以下爻为主。',
       citations: [
-        citeLine("changed", lower, values, "primary"),
-        citeLine("changed", upper, values, "secondary"),
+        citeLine('changed', lower, values, 'primary'),
+        citeLine('changed', upper, values, 'secondary'),
       ],
     };
   }
@@ -159,8 +159,8 @@ export function readByZhuXi(values: readonly LineValue[]): ZhuXiReading {
       changeCount: 5,
       movingIndexes,
       stillIndexes,
-      ruleSummary: "五爻变：读之卦那一不变爻的爻辞。",
-      citations: [citeLine("changed", stillIndexes[0], values, "primary")],
+      ruleSummary: '五爻变：读之卦那一不变爻的爻辞。',
+      citations: [citeLine('changed', stillIndexes[0], values, 'primary')],
     };
   }
 
@@ -169,13 +169,13 @@ export function readByZhuXi(values: readonly LineValue[]): ZhuXiReading {
       changeCount: 6,
       movingIndexes,
       stillIndexes,
-      ruleSummary: "六爻皆变，本卦为乾：读用九。",
+      ruleSummary: '六爻皆变，本卦为乾：读用九。',
       citations: [
         {
-          role: "primary",
-          source: "original",
-          kind: "yong",
-          heading: "用九",
+          role: 'primary',
+          source: 'original',
+          kind: 'yong',
+          heading: '用九',
           text: original.yong.text,
         },
       ],
@@ -187,13 +187,13 @@ export function readByZhuXi(values: readonly LineValue[]): ZhuXiReading {
       changeCount: 6,
       movingIndexes,
       stillIndexes,
-      ruleSummary: "六爻皆变，本卦为坤：读用六。",
+      ruleSummary: '六爻皆变，本卦为坤：读用六。',
       citations: [
         {
-          role: "primary",
-          source: "original",
-          kind: "yong",
-          heading: "用六",
+          role: 'primary',
+          source: 'original',
+          kind: 'yong',
+          heading: '用六',
           text: original.yong.text,
         },
       ],
@@ -204,13 +204,13 @@ export function readByZhuXi(values: readonly LineValue[]): ZhuXiReading {
     changeCount: 6,
     movingIndexes,
     stillIndexes,
-    ruleSummary: "六爻皆变：读之卦卦辞。",
+    ruleSummary: '六爻皆变：读之卦卦辞。',
     citations: [
       {
-        role: "primary",
-        source: "changed",
-        kind: "statement",
-        heading: "之卦卦辞",
+        role: 'primary',
+        source: 'changed',
+        kind: 'statement',
+        heading: '之卦卦辞',
         text: changed.statement,
       },
     ],
@@ -222,30 +222,30 @@ export function supportTexts(values: readonly LineValue[], reading: ZhuXiReading
   const changed = lookupHexagram(changedBits(values));
   const differs = original.bits !== changed.bits;
   const citedStatements = new Set(
-    reading.citations.filter((cite) => cite.kind === "statement").map((cite) => cite.source),
+    reading.citations.filter((cite) => cite.kind === 'statement').map((cite) => cite.source),
   );
   const blocks: SupportText[] = [];
-  if (!citedStatements.has("original")) {
-    blocks.push({ label: "本卦卦辞", text: original.statement });
+  if (!citedStatements.has('original')) {
+    blocks.push({ label: '本卦卦辞', text: original.statement });
   }
-  if (differs && !citedStatements.has("changed")) {
-    blocks.push({ label: "之卦卦辞", text: changed.statement });
+  if (differs && !citedStatements.has('changed')) {
+    blocks.push({ label: '之卦卦辞', text: changed.statement });
   }
-  blocks.push({ label: "本卦彖", text: original.tuan });
-  blocks.push({ label: "本卦大象", text: original.daXiang });
+  blocks.push({ label: '本卦彖', text: original.tuan });
+  blocks.push({ label: '本卦大象', text: original.daXiang });
   if (differs) {
-    blocks.push({ label: "之卦彖", text: changed.tuan });
-    blocks.push({ label: "之卦大象", text: changed.daXiang });
+    blocks.push({ label: '之卦彖', text: changed.tuan });
+    blocks.push({ label: '之卦大象', text: changed.daXiang });
   }
   for (const cite of reading.citations) {
-    if (cite.kind === "line" && cite.lineIndex !== undefined) {
-      const hex = cite.source === "original" ? original : changed;
+    if (cite.kind === 'line' && cite.lineIndex !== undefined) {
+      const hex = cite.source === 'original' ? original : changed;
       blocks.push({
         label: `小象 · ${cite.heading}`,
         text: hex.xiaoXiang[cite.lineIndex],
       });
     }
-    if (cite.kind === "yong" && original.yong) {
+    if (cite.kind === 'yong' && original.yong) {
       blocks.push({ label: `${original.yong.label}象`, text: original.yong.xiang });
     }
   }
@@ -255,8 +255,8 @@ export function supportTexts(values: readonly LineValue[], reading: ZhuXiReading
 export interface TiYong {
   ti: Trigram;
   yong: Trigram;
-  tiPlace: "上卦" | "下卦";
-  yongPlace: "上卦" | "下卦";
+  tiPlace: '上卦' | '下卦';
+  yongPlace: '上卦' | '下卦';
 }
 
 /** The trigram that contains the single moving line is 用; the other is 体. */
@@ -265,7 +265,7 @@ export function tiYong(movingIndex: number, original: HexagramText): TiYong {
   return {
     yong: trigramByName(lowerMoves ? original.lower : original.upper),
     ti: trigramByName(lowerMoves ? original.upper : original.lower),
-    yongPlace: lowerMoves ? "下卦" : "上卦",
-    tiPlace: lowerMoves ? "上卦" : "下卦",
+    yongPlace: lowerMoves ? '下卦' : '上卦',
+    tiPlace: lowerMoves ? '上卦' : '下卦',
   };
 }

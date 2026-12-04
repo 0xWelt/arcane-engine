@@ -1,34 +1,34 @@
-import { useEffect, useRef, useState } from "react";
-import { deskCopy } from "../../i18n/copy.ts";
-import { useLocale } from "../../i18n/context.tsx";
-import { LINE_PLACES } from "../../i18n/glossary.ts";
-import type { CastProps } from "../types.ts";
-import { castZhouyi, draftFieldsFromRecord } from "./cast.ts";
-import { HEXAGRAMS } from "./catalog.ts";
-import { CashCoin, ThrowLog } from "./Coins.tsx";
-import { castFromNumbers, throwThreeCoins, type CoinFace, type LineValue } from "./engine.ts";
-import { HexFigure } from "./Figures.tsx";
-import { COIN_FACE_RULE } from "./present.ts";
+import { useEffect, useRef, useState } from 'react';
+import { deskCopy } from '../../i18n/copy.ts';
+import { useLocale } from '../../i18n/context.tsx';
+import { LINE_PLACES } from '../../i18n/glossary.ts';
+import type { CastProps } from '../types.ts';
+import { castZhouyi, draftFieldsFromRecord } from './cast.ts';
+import { HEXAGRAMS } from './catalog.ts';
+import { CashCoin, ThrowLog } from './Coins.tsx';
+import { castFromNumbers, throwThreeCoins, type CoinFace, type LineValue } from './engine.ts';
+import { HexFigure } from './Figures.tsx';
+import { COIN_FACE_RULE } from './present.ts';
 
-const MENG = HEXAGRAMS.find((hex) => hex.name === "蒙");
-const MENG_NOTE = "初筮告，再三渎，渎则不告。";
+const MENG = HEXAGRAMS.find((hex) => hex.name === '蒙');
+const MENG_NOTE = '初筮告，再三渎，渎则不告。';
 
 function reducedMotion(): boolean {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 export function ZhouyiCast({ question, onComplete }: CastProps) {
   const locale = useLocale();
   const copy = deskCopy(locale);
-  const [mode, setMode] = useState<"auto" | "numbers">("auto");
-  const [error, setError] = useState("");
+  const [mode, setMode] = useState<'auto' | 'numbers'>('auto');
+  const [error, setError] = useState('');
   const [progress, setProgress] = useState<LineValue[]>([]);
   const [progressFaces, setProgressFaces] = useState<CoinFace[][]>([]);
   const [spinning, setSpinning] = useState(false);
   const [active, setActive] = useState<number | null>(null);
   const [facesNow, setFacesNow] = useState<CoinFace[] | null>(null);
-  const [numberA, setNumberA] = useState("");
-  const [numberB, setNumberB] = useState("");
+  const [numberA, setNumberA] = useState('');
+  const [numberB, setNumberB] = useState('');
   const timers = useRef<number[]>([]);
   const run = useRef(0);
 
@@ -54,7 +54,7 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
       setError(copy.needQuestion);
       return null;
     }
-    setError("");
+    setError('');
     return text;
   }
 
@@ -64,7 +64,7 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
         draftFieldsFromRecord(
           castZhouyi({
             question: text,
-            method: "coins",
+            method: 'coins',
             coinFaces,
             locale,
           }),
@@ -130,7 +130,7 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
         draftFieldsFromRecord(
           castZhouyi({
             question: text,
-            method: "numbers",
+            method: 'numbers',
             numbers: { a, b },
             locale,
           }),
@@ -150,15 +150,15 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
   return (
     <div className="cast">
       <p className="meng">
-        {locale === "en" ? "Meng, explanation of the entire figure: " : "《蒙》卦辞："}「
+        {locale === 'en' ? 'Meng, explanation of the entire figure: ' : '《蒙》卦辞：'}「
         {MENG?.statement.includes(MENG_NOTE) ? MENG_NOTE : MENG_NOTE}」{copy.mengLead}
       </p>
 
       <div className="mode-switch" role="tablist" aria-label={copy.castMode}>
         {(
           [
-            ["auto", copy.threeCoinsShort],
-            ["numbers", copy.twoNumbersShort],
+            ['auto', copy.threeCoinsShort],
+            ['numbers', copy.twoNumbersShort],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -166,11 +166,11 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
             type="button"
             role="tab"
             aria-selected={mode === id}
-            className={mode === id ? "is-selected" : ""}
+            className={mode === id ? 'is-selected' : ''}
             onClick={() => {
               stop();
               setMode(id);
-              setError("");
+              setError('');
               setProgress([]);
               setProgressFaces([]);
             }}
@@ -180,12 +180,12 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
         ))}
       </div>
 
-      {mode === "auto" ? (
+      {mode === 'auto' ? (
         <div className="throw-panel">
           <p className="coin-rule">
             {copy.coinIntro}
-            {locale === "en" ? " " : ""}
-            {locale === "en" ? copy.coinRule : COIN_FACE_RULE}
+            {locale === 'en' ? ' ' : ''}
+            {locale === 'en' ? copy.coinRule : COIN_FACE_RULE}
           </p>
           <p>{copy.coinSteps}</p>
           <div className="rite">
@@ -198,9 +198,9 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
               <p className="fine">
                 {active !== null
                   ? copy.tossing(
-                      locale === "en"
+                      locale === 'en'
                         ? LINE_PLACES[active].en
-                        : ["初", "二", "三", "四", "五", "上"][active],
+                        : ['初', '二', '三', '四', '五', '上'][active],
                     )
                   : progress.length >= 6
                     ? copy.sixReady
@@ -230,7 +230,7 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
         </div>
       ) : null}
 
-      {mode === "numbers" ? (
+      {mode === 'numbers' ? (
         <div className="numbers">
           <p>{copy.numbersIntro}</p>
           <p>{copy.numbersOrder}</p>

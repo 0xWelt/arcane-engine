@@ -1,7 +1,7 @@
-import { deskCopy, systemName } from "../i18n/copy.ts";
-import { useLocale } from "../i18n/context.tsx";
-import type { DivinationSystem, ReadingDraft, StoredReading } from "../systems/types.ts";
-import { History } from "./History.tsx";
+import { deskCopy, systemName } from '../i18n/copy.ts';
+import { useLocale } from '../i18n/context.tsx';
+import type { DivinationSystem, ReadingDraft, StoredReading } from '../systems/types.ts';
+import { History } from './History.tsx';
 
 export function Stage({
   system,
@@ -40,12 +40,12 @@ export function Stage({
         <div className="stage-main">
           <section className="ask" aria-labelledby="ask-heading">
             <div className="ask-head">
-              {system.room?.ornament === "seal" ? (
+              {system.room?.ornament === 'seal' ? (
                 <span className="seal" aria-hidden="true">
                   易
                 </span>
               ) : null}
-              {system.room?.ornament === "card" ? (
+              {system.room?.ornament === 'card' ? (
                 <span className="card-mark" aria-hidden="true">
                   牌
                 </span>

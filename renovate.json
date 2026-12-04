@@ -1,6 +1,12 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended"],
+  "extends": [
+    "config:recommended",
+    ":semanticCommits",
+    ":semanticCommitTypeAll(chore)",
+    ":semanticCommitScope(deps)",
+    ":disableDependencyDashboard"
+  ],
   "timezone": "Asia/Shanghai",
   "schedule": ["* 0-5 * * 1"],
   "rebaseWhen": "behind-base-branch",
@@ -16,7 +22,7 @@
   },
   "packageRules": [
     {
-      "description": "Batch non-major updates weekly and automerge them. vite-plus, vite-plus-core, and the pinned vitest override stay out of this group.",
+      "description": "Group all non-major updates into a single PR each week and automerge it. vite-plus, vite-plus-core, and the pinned vitest are not in this group",
       "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
       "matchPackageNames": ["!/^(vite-plus|@voidzero-dev\\/vite-plus-core|vitest)$/"],
       "groupName": "all non-major dependencies",
@@ -25,7 +31,7 @@
       "automerge": true
     },
     {
-      "description": "Open one PR for major updates at any time. Do not automerge; review, then squash. vite-plus, vite-plus-core, and the pinned vitest override stay in their own group.",
+      "description": "Open a PR for major updates at any time; do not automerge, and squash after human review. vite-plus, vite-plus-core, and the pinned vitest are not in this group",
       "matchUpdateTypes": ["major"],
       "matchPackageNames": ["!/^(vite-plus|@voidzero-dev\\/vite-plus-core|vitest)$/"],
       "groupName": "all major dependencies",
@@ -34,7 +40,7 @@
       "automerge": false
     },
     {
-      "description": "vite-plus is the core toolchain; keep vite-plus, its pinned vite override (vite-plus-core), and the pinned vitest override in lockstep, open the PR at any time, and require manual review",
+      "description": "vite-plus is the core toolchain; keep it in lockstep with its pinned vite override (vite-plus-core) and the vitest override, open the PR at any time, and do not automerge",
       "matchPackageNames": ["vite-plus", "@voidzero-dev/vite-plus-core", "vitest"],
       "groupName": "vite-plus",
       "groupSlug": "vite-plus",

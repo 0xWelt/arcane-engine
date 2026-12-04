@@ -10,42 +10,42 @@
     />
     <script>
       (function () {
-        var base = "%BASE_URL%";
-        if (!base || base.charAt(0) !== "/") base = "/";
+        var base = '%BASE_URL%';
+        if (!base || base.charAt(0) !== '/') base = '/';
         var path = location.pathname;
-        var prefix = base.endsWith("/") ? base.slice(0, -1) : base;
-        if (prefix && (path === prefix || path.indexOf(prefix + "/") === 0)) {
-          path = path.slice(prefix.length) || "/";
+        var prefix = base.endsWith('/') ? base.slice(0, -1) : base;
+        if (prefix && (path === prefix || path.indexOf(prefix + '/') === 0)) {
+          path = path.slice(prefix.length) || '/';
         }
-        var seg = path.split("/").filter(Boolean)[0] || "";
-        var stage = seg === "zhouyi" || seg === "tarot" ? seg : "foyer";
-        document.documentElement.setAttribute("data-stage", stage);
-        var choice = "";
+        var seg = path.split('/').filter(Boolean)[0] || '';
+        var stage = seg === 'zhouyi' || seg === 'tarot' ? seg : 'foyer';
+        document.documentElement.setAttribute('data-stage', stage);
+        var choice = '';
         try {
-          choice = localStorage.getItem("arcane-engine.color-scheme") || "";
+          choice = localStorage.getItem('arcane-engine.color-scheme') || '';
         } catch (e) {}
-        if (choice === "light" || choice === "dark") {
-          document.documentElement.setAttribute("data-theme", choice);
+        if (choice === 'light' || choice === 'dark') {
+          document.documentElement.setAttribute('data-theme', choice);
         }
-        var saved = "";
+        var saved = '';
         try {
-          saved = localStorage.getItem("arcane-engine.locale") || "";
+          saved = localStorage.getItem('arcane-engine.locale') || '';
         } catch (e) {}
         var locale =
-          saved === "zh-Hans" || saved === "en"
+          saved === 'zh-Hans' || saved === 'en'
             ? saved
-            : (navigator.language || "").toLowerCase().indexOf("zh") === 0
-              ? "zh-Hans"
-              : "en";
+            : (navigator.language || '').toLowerCase().indexOf('zh') === 0
+              ? 'zh-Hans'
+              : 'en';
         document.documentElement.lang = locale;
-        var title = locale === "zh-Hans" ? "奥术引擎" : "Arcane Engine";
+        var title = locale === 'zh-Hans' ? '奥术引擎' : 'Arcane Engine';
         var description =
-          locale === "zh-Hans"
-            ? "有问，便有一卦，或一牌。过程由代码精确还原，再由 AI 为你解读。"
-            : "Where there is a question, there is a hexagram, or a card. The process is precisely reproduced in code, then interpreted for you by AI.";
+          locale === 'zh-Hans'
+            ? '有问，便有一卦，或一牌。过程由代码精确还原，再由 AI 为你解读。'
+            : 'Where there is a question, there is a hexagram, or a card. The process is precisely reproduced in code, then interpreted for you by AI.';
         document.title = title;
         var meta = document.querySelector('meta[name="description"]');
-        if (meta) meta.setAttribute("content", description);
+        if (meta) meta.setAttribute('content', description);
       })();
     </script>
     <style>
@@ -56,63 +56,63 @@
         color: #1b1916;
         color-scheme: light;
       }
-      html[data-stage="zhouyi"],
-      html[data-stage="zhouyi"] body {
+      html[data-stage='zhouyi'],
+      html[data-stage='zhouyi'] body {
         background-color: #f3ecdf;
         color: #1c1612;
       }
-      html[data-stage="tarot"],
-      html[data-stage="tarot"] body {
+      html[data-stage='tarot'],
+      html[data-stage='tarot'] body {
         background-color: #efe4d2;
         color: #1c1712;
       }
       @media (prefers-color-scheme: dark) {
-        html:not([data-theme="light"]),
-        html:not([data-theme="light"]) body {
+        html:not([data-theme='light']),
+        html:not([data-theme='light']) body {
           background-color: #0c1018;
           color: #f3ece3;
           color-scheme: dark;
         }
-        html[data-stage="zhouyi"]:not([data-theme="light"]),
-        html[data-stage="zhouyi"]:not([data-theme="light"]) body {
+        html[data-stage='zhouyi']:not([data-theme='light']),
+        html[data-stage='zhouyi']:not([data-theme='light']) body {
           background-color: #17140f;
           color: #f4ecdf;
         }
-        html[data-stage="tarot"]:not([data-theme="light"]),
-        html[data-stage="tarot"]:not([data-theme="light"]) body {
+        html[data-stage='tarot']:not([data-theme='light']),
+        html[data-stage='tarot']:not([data-theme='light']) body {
           background-color: #071512;
           color: #f4eadc;
         }
       }
-      html[data-theme="dark"],
-      html[data-theme="dark"] body {
+      html[data-theme='dark'],
+      html[data-theme='dark'] body {
         background-color: #0c1018;
         color: #f3ece3;
         color-scheme: dark;
       }
-      html[data-theme="dark"][data-stage="zhouyi"],
-      html[data-theme="dark"][data-stage="zhouyi"] body {
+      html[data-theme='dark'][data-stage='zhouyi'],
+      html[data-theme='dark'][data-stage='zhouyi'] body {
         background-color: #17140f;
         color: #f4ecdf;
       }
-      html[data-theme="dark"][data-stage="tarot"],
-      html[data-theme="dark"][data-stage="tarot"] body {
+      html[data-theme='dark'][data-stage='tarot'],
+      html[data-theme='dark'][data-stage='tarot'] body {
         background-color: #071512;
         color: #f4eadc;
       }
-      html[data-theme="light"],
-      html[data-theme="light"] body {
+      html[data-theme='light'],
+      html[data-theme='light'] body {
         background-color: #e6dfd2;
         color: #1b1916;
         color-scheme: light;
       }
-      html[data-theme="light"][data-stage="zhouyi"],
-      html[data-theme="light"][data-stage="zhouyi"] body {
+      html[data-theme='light'][data-stage='zhouyi'],
+      html[data-theme='light'][data-stage='zhouyi'] body {
         background-color: #f3ecdf;
         color: #1c1612;
       }
-      html[data-theme="light"][data-stage="tarot"],
-      html[data-theme="light"][data-stage="tarot"] body {
+      html[data-theme='light'][data-stage='tarot'],
+      html[data-theme='light'][data-stage='tarot'] body {
         background-color: #efe4d2;
         color: #1c1712;
       }

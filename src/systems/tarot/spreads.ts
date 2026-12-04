@@ -1,6 +1,6 @@
-export type SpreadId = "single" | "three";
+export type SpreadId = 'single' | 'three';
 
-export type PositionSchemeId = "single" | "past-present-future" | "situation-advice-outcome";
+export type PositionSchemeId = 'single' | 'past-present-future' | 'situation-advice-outcome';
 
 export interface Position {
   id: string;
@@ -22,35 +22,35 @@ export interface PositionScheme {
 }
 
 export const SPREADS: readonly SpreadDef[] = [
-  { id: "single", label: "单张", count: 1, defaultPositions: "single" },
-  { id: "three", label: "三张", count: 3, defaultPositions: "past-present-future" },
+  { id: 'single', label: '单张', count: 1, defaultPositions: 'single' },
+  { id: 'three', label: '三张', count: 3, defaultPositions: 'past-present-future' },
 ];
 
 export const POSITION_SCHEMES: readonly PositionScheme[] = [
   {
-    id: "single",
-    label: "单张",
-    spread: "single",
-    positions: [{ id: "card", label: "这一张" }],
+    id: 'single',
+    label: '单张',
+    spread: 'single',
+    positions: [{ id: 'card', label: '这一张' }],
   },
   {
-    id: "past-present-future",
-    label: "过去 / 现在 / 未来",
-    spread: "three",
+    id: 'past-present-future',
+    label: '过去 / 现在 / 未来',
+    spread: 'three',
     positions: [
-      { id: "past", label: "过去" },
-      { id: "present", label: "现在" },
-      { id: "future", label: "未来" },
+      { id: 'past', label: '过去' },
+      { id: 'present', label: '现在' },
+      { id: 'future', label: '未来' },
     ],
   },
   {
-    id: "situation-advice-outcome",
-    label: "现状 / 建议 / 结果",
-    spread: "three",
+    id: 'situation-advice-outcome',
+    label: '现状 / 建议 / 结果',
+    spread: 'three',
     positions: [
-      { id: "situation", label: "现状" },
-      { id: "advice", label: "建议" },
-      { id: "outcome", label: "结果" },
+      { id: 'situation', label: '现状' },
+      { id: 'advice', label: '建议' },
+      { id: 'outcome', label: '结果' },
     ],
   },
 ];
@@ -76,13 +76,13 @@ export function schemeById(id: PositionSchemeId): PositionScheme {
 }
 
 const SPREAD_ALIASES: Record<string, SpreadId> = {
-  single: "single",
-  one: "single",
-  "1": "single",
-  单张: "single",
-  three: "three",
-  "3": "three",
-  三张: "three",
+  single: 'single',
+  one: 'single',
+  '1': 'single',
+  单张: 'single',
+  three: 'three',
+  '3': 'three',
+  三张: 'three',
 };
 
 export function parseSpread(raw: string): SpreadId {
@@ -94,11 +94,11 @@ export function parseSpread(raw: string): SpreadId {
 }
 
 const SCHEME_ALIASES: Record<string, PositionSchemeId> = {
-  single: "single",
-  "past-present-future": "past-present-future",
-  "situation-advice-outcome": "situation-advice-outcome",
-  过去现在未来: "past-present-future",
-  现状建议结果: "situation-advice-outcome",
+  single: 'single',
+  'past-present-future': 'past-present-future',
+  'situation-advice-outcome': 'situation-advice-outcome',
+  过去现在未来: 'past-present-future',
+  现状建议结果: 'situation-advice-outcome',
 };
 
 export function parsePositions(raw: string): PositionSchemeId {

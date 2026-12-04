@@ -1,10 +1,10 @@
-import { productName, productTagline } from "../branding.ts";
-import { deskCopy, systemName, systemSummary } from "../i18n/copy.ts";
-import { useLocale } from "../i18n/context.tsx";
-import { systems } from "../systems/registry.ts";
-import type { StoredReading } from "../systems/types.ts";
-import { History } from "./History.tsx";
-import { isPlainClick } from "./route.ts";
+import { productName, productTagline } from '../branding.ts';
+import { deskCopy, systemName, systemSummary } from '../i18n/copy.ts';
+import { useLocale } from '../i18n/context.tsx';
+import { systems } from '../systems/registry.ts';
+import type { StoredReading } from '../systems/types.ts';
+import { History } from './History.tsx';
+import { isPlainClick } from './route.ts';
 
 export function Foyer({
   missing,
@@ -50,8 +50,8 @@ export function Foyer({
             }}
           >
             <span className="door-ornament" aria-hidden="true">
-              {system.room?.ornament === "seal" ? <span className="seal">易</span> : null}
-              {system.room?.ornament === "card" ? <span className="card-mark">牌</span> : null}
+              {system.room?.ornament === 'seal' ? <span className="seal">易</span> : null}
+              {system.room?.ornament === 'card' ? <span className="card-mark">牌</span> : null}
             </span>
             <h2>{systemName(system.id, locale)}</h2>
             <p>{systemSummary(system.id, locale)}</p>

@@ -1,28 +1,28 @@
-import { useRef, useState } from "react";
-import { deskCopy } from "../../i18n/copy.ts";
-import { useLocale } from "../../i18n/context.tsx";
-import { term, type TermId } from "../../i18n/glossary.ts";
-import type { CastProps } from "../types.ts";
-import { preloadCardArt } from "./art.ts";
-import { draftFieldsFromRecord, castTarot } from "./cast.ts";
-import { TarotCardBack, TarotCardFace } from "./Figures.tsx";
-import { presentTarot, type TarotDetail } from "./present.ts";
-import { cardById } from "./catalog.ts";
-import { loadSettings, saveSettings } from "./settings.ts";
+import { useRef, useState } from 'react';
+import { deskCopy } from '../../i18n/copy.ts';
+import { useLocale } from '../../i18n/context.tsx';
+import { term, type TermId } from '../../i18n/glossary.ts';
+import type { CastProps } from '../types.ts';
+import { preloadCardArt } from './art.ts';
+import { draftFieldsFromRecord, castTarot } from './cast.ts';
+import { TarotCardBack, TarotCardFace } from './Figures.tsx';
+import { presentTarot, type TarotDetail } from './present.ts';
+import { cardById } from './catalog.ts';
+import { loadSettings, saveSettings } from './settings.ts';
 import {
   resolveScheme,
   POSITION_SCHEMES,
   SPREADS,
   type PositionSchemeId,
   type SpreadId,
-} from "./spreads.ts";
+} from './spreads.ts';
 
 function reducedMotion(): boolean {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 function isDetail(value: unknown): value is TarotDetail {
-  if (!value || typeof value !== "object") return false;
+  if (!value || typeof value !== 'object') return false;
   const detail = value as Partial<TarotDetail>;
   return detail.version === 1 && Array.isArray(detail.cards) && detail.cards.length > 0;
 }
@@ -33,10 +33,10 @@ export function TarotCast({ question, record, onComplete }: CastProps) {
   const initial = loadSettings();
   const [spread, setSpread] = useState<SpreadId>(initial.spread);
   const [positions, setPositions] = useState<PositionSchemeId>(
-    initial.positions === "single" ? "past-present-future" : initial.positions,
+    initial.positions === 'single' ? 'past-present-future' : initial.positions,
   );
   const [reversals, setReversals] = useState(initial.reversals);
-  const [error, setError] = useState("");
+  const [error, setError] = useState('');
   const [motion, setMotion] = useState<{ castAt: string; open: number; shuffling: boolean } | null>(
     null,
   );
@@ -56,7 +56,7 @@ export function TarotCast({ question, record, onComplete }: CastProps) {
   function persist(next: { spread: SpreadId; positions: PositionSchemeId; reversals: boolean }) {
     saveSettings({
       spread: next.spread,
-      positions: next.spread === "single" ? "single" : next.positions,
+      positions: next.spread === 'single' ? 'single' : next.positions,
       reversals: next.reversals,
     });
   }
@@ -82,12 +82,12 @@ export function TarotCast({ question, record, onComplete }: CastProps) {
       setError(copy.needQuestion);
       return;
     }
-    setError("");
+    setError('');
     try {
       const next = castTarot({
         question: text,
         spread,
-        positions: spread === "three" ? positions : "single",
+        positions: spread === 'three' ? positions : 'single',
         reversals,
         locale,
       });
@@ -120,16 +120,16 @@ export function TarotCast({ question, record, onComplete }: CastProps) {
     }
   }
 
-  const idleScheme = resolveScheme(spread, spread === "three" ? positions : "single");
+  const idleScheme = resolveScheme(spread, spread === 'three' ? positions : 'single');
   const shownSpread = view?.spread ?? spread;
-  const threeSchemes = POSITION_SCHEMES.filter((item) => item.spread === "three");
+  const threeSchemes = POSITION_SCHEMES.filter((item) => item.spread === 'three');
 
   return (
     <div className="tarot-cast">
       <fieldset className="convention">
         <legend>{copy.spreadLegend}</legend>
         {SPREADS.map((item) => (
-          <label key={item.id} className={item.id === spread ? "is-selected" : ""}>
+          <label key={item.id} className={item.id === spread ? 'is-selected' : ''}>
             <input
               type="radio"
               name="tarot-spread"
@@ -137,18 +137,18 @@ export function TarotCast({ question, record, onComplete }: CastProps) {
               onChange={() => chooseSpread(item.id)}
             />
             <span>
-              {item.id === "single" ? copy.spreadSingle : copy.spreadThree}
-              {item.id === "three" ? copy.spreadDefault : null}
+              {item.id === 'single' ? copy.spreadSingle : copy.spreadThree}
+              {item.id === 'three' ? copy.spreadDefault : null}
             </span>
           </label>
         ))}
       </fieldset>
 
-      {spread === "three" ? (
+      {spread === 'three' ? (
         <fieldset className="convention">
           <legend>{copy.positionsLegend}</legend>
           {threeSchemes.map((item) => (
-            <label key={item.id} className={item.id === positions ? "is-selected" : ""}>
+            <label key={item.id} className={item.id === positions ? 'is-selected' : ''}>
               <input
                 type="radio"
                 name="tarot-positions"
@@ -156,7 +156,7 @@ export function TarotCast({ question, record, onComplete }: CastProps) {
                 onChange={() => choosePositions(item.id)}
               />
               <span>
-                {item.id === "past-present-future" ? copy.schemePast : copy.schemeSituation}
+                {item.id === 'past-present-future' ? copy.schemePast : copy.schemeSituation}
               </span>
             </label>
           ))}
@@ -165,7 +165,7 @@ export function TarotCast({ question, record, onComplete }: CastProps) {
 
       <fieldset className="convention">
         <legend>{copy.reversalsLegend}</legend>
-        <label className={reversals ? "is-selected" : ""}>
+        <label className={reversals ? 'is-selected' : ''}>
           <input
             type="radio"
             name="tarot-reversals"
@@ -174,7 +174,7 @@ export function TarotCast({ question, record, onComplete }: CastProps) {
           />
           <span>{copy.reversalsAllow}</span>
         </label>
-        <label className={!reversals ? "is-selected" : ""}>
+        <label className={!reversals ? 'is-selected' : ''}>
           <input
             type="radio"
             name="tarot-reversals"
@@ -193,13 +193,13 @@ export function TarotCast({ question, record, onComplete }: CastProps) {
 
       <div
         id="tarot-desk"
-        className={`tarot-spread is-${shownSpread}${live?.shuffling ? " is-shuffling" : ""}`}
+        className={`tarot-spread is-${shownSpread}${live?.shuffling ? ' is-shuffling' : ''}`}
         aria-live="polite"
       >
         {view
           ? view.cards.map((placed, index) => (
               <TarotCardFace
-                key={`${record?.id ?? "draw"}-${placed.positionId}`}
+                key={`${record?.id ?? 'draw'}-${placed.positionId}`}
                 card={cardById(placed.cardId)}
                 upright={placed.upright}
                 positionLabel={placed.positionLabel}
@@ -217,9 +217,9 @@ export function TarotCast({ question, record, onComplete }: CastProps) {
                 </div>
                 <p className="tarot-orient">{copy.unopened}</p>
                 <figcaption className="tarot-pos">
-                  {position.id === "card"
+                  {position.id === 'card'
                     ? copy.thisCard
-                    : locale === "en"
+                    : locale === 'en'
                       ? term(position.id as TermId, locale)
                       : position.label}
                 </figcaption>

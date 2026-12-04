@@ -1,7 +1,7 @@
-import { productName } from "../../branding.ts";
-import { AGENT_PROMPT, agentPrompt, caveatSentence } from "../../lib/agent-prompt.ts";
-import { formatShanghai } from "../../lib/time.ts";
-import { deskCopy } from "../../i18n/copy.ts";
+import { productName } from '../../branding.ts';
+import { AGENT_PROMPT, agentPrompt, caveatSentence } from '../../lib/agent-prompt.ts';
+import { formatShanghai } from '../../lib/time.ts';
+import { deskCopy } from '../../i18n/copy.ts';
 import {
   citeHeadingEn,
   hexagramPinyin,
@@ -9,9 +9,9 @@ import {
   linePlaceEn,
   trigramReading,
   VALUE_EN,
-} from "../../i18n/glossary.ts";
-import type { Locale } from "../../i18n/locale.ts";
-import { lookupHexagram, pairedName, type HexagramText } from "./catalog.ts";
+} from '../../i18n/glossary.ts';
+import type { Locale } from '../../i18n/locale.ts';
+import { lookupHexagram, pairedName, type HexagramText } from './catalog.ts';
 import {
   changedBits,
   LINE_POSITIONS,
@@ -22,7 +22,7 @@ import {
   isYang,
   type CoinFace,
   type LineValue,
-} from "./engine.ts";
+} from './engine.ts';
 import {
   readByZhuXi,
   supportTexts,
@@ -30,44 +30,44 @@ import {
   type CitedText,
   type SupportText,
   type TiYong,
-} from "./reading.ts";
+} from './reading.ts';
 
-export const CAVEAT = caveatSentence("zh-Hans");
+export const CAVEAT = caveatSentence('zh-Hans');
 
 /** 贾公彦疏、项安世所记：背为少，计 3；字为多，计 2。 */
-export const COIN_FACE_RULE = "字面计 2，光背计 3。";
+export const COIN_FACE_RULE = '字面计 2，光背计 3。';
 
-export type ConventionId = "back-three" | "emblem-back" | "character-back";
+export type ConventionId = 'back-three' | 'emblem-back' | 'character-back';
 
 export interface Convention {
   id: ConventionId;
   detail: string;
 }
 
-const KNOWN_CONVENTIONS = new Set<ConventionId>(["back-three", "emblem-back", "character-back"]);
+const KNOWN_CONVENTIONS = new Set<ConventionId>(['back-three', 'emblem-back', 'character-back']);
 
 export function conventionById(id: string): Convention {
-  const known = KNOWN_CONVENTIONS.has(id as ConventionId) ? (id as ConventionId) : "back-three";
+  const known = KNOWN_CONVENTIONS.has(id as ConventionId) ? (id as ConventionId) : 'back-three';
   return { id: known, detail: COIN_FACE_RULE };
 }
 
-export type ZhouyiMethod = "coins" | "numbers" | "manual";
+export type ZhouyiMethod = 'coins' | 'numbers' | 'manual';
 
-export function methodLabelOf(method: ZhouyiMethod, locale: Locale = "zh-Hans"): string {
+export function methodLabelOf(method: ZhouyiMethod, locale: Locale = 'zh-Hans'): string {
   const copy = deskCopy(locale);
-  if (method === "numbers") return copy.methodNumbers;
-  if (method === "manual") return copy.methodManual;
+  if (method === 'numbers') return copy.methodNumbers;
+  if (method === 'manual') return copy.methodManual;
   return copy.methodCoins;
 }
 
 export function moneyFaceNote(
   method: ZhouyiMethod,
   convention: Convention,
-  locale: Locale = "zh-Hans",
+  locale: Locale = 'zh-Hans',
 ): string {
   const copy = deskCopy(locale);
-  if (method === "coins") return locale === "en" ? copy.coinRule : convention.detail;
-  if (method === "numbers") return copy.numbersFace;
+  if (method === 'coins') return locale === 'en' ? copy.coinRule : convention.detail;
+  if (method === 'numbers') return copy.numbersFace;
   return copy.manualFace;
 }
 
@@ -113,7 +113,7 @@ export interface ZhouyiView {
 }
 
 function faceWord(face: CoinFace): string {
-  return face === "back" ? "背" : "字";
+  return face === 'back' ? '背' : '字';
 }
 
 export function presentZhouyi(input: {
@@ -123,7 +123,7 @@ export function presentZhouyi(input: {
   locale?: Locale;
 }): ZhouyiView {
   const { detail } = input;
-  const locale = input.locale ?? "zh-Hans";
+  const locale = input.locale ?? 'zh-Hans';
   const original = lookupHexagram(originalBits(detail.values));
   const changed = lookupHexagram(changedBits(detail.values));
   const reading = readByZhuXi(detail.values);
@@ -132,11 +132,11 @@ export function presentZhouyi(input: {
   const convention = conventionById(detail.conventionId);
   const methodLabel = methodLabelOf(detail.method);
   const readingNote =
-    detail.method === "numbers"
-      ? "数字起卦读本卦这一爻的爻辞。体用标出卦与五行，供对照。"
+    detail.method === 'numbers'
+      ? '数字起卦读本卦这一爻的爻辞。体用标出卦与五行，供对照。'
       : `${reading.ruleSummary}取读依朱熹《易学启蒙·考变占》。`;
   const body =
-    detail.method === "numbers" && reading.movingIndexes.length === 1
+    detail.method === 'numbers' && reading.movingIndexes.length === 1
       ? tiYong(reading.movingIndexes[0], original)
       : null;
   const rows: LineRow[] = detail.values.map((value, index) => ({
@@ -168,26 +168,26 @@ export function presentZhouyi(input: {
     body,
     numbers: detail.numbers,
     caveat: CAVEAT,
-    plainText: "",
+    plainText: '',
   };
   view.plainText = renderPlainText(view);
-  if (locale === "en") return englishZhouyi(view);
+  if (locale === 'en') return englishZhouyi(view);
   return view;
 }
 
 function renderPlainText(view: ZhouyiView): string {
   const lines = view.rows.map((row) => {
-    const faces = row.faces ? `${row.faces.map(faceWord).join(" ")} · ` : "";
-    const mark = row.moving ? "动" : "静";
+    const faces = row.faces ? `${row.faces.map(faceWord).join(' ')} · ` : '';
+    const mark = row.moving ? '动' : '静';
     return `${row.position} ${row.heading} ${faces}${row.valueName} ${row.value} ${mark}`;
   });
   const moving =
     view.rows
       .filter((row) => row.moving)
       .map((row) => row.position)
-      .join("、") || "无";
+      .join('、') || '无';
   const selected = view.citations.map((cite) => {
-    const role = cite.role === "primary" ? "主" : "辅";
+    const role = cite.role === 'primary' ? '主' : '辅';
     return `${role} · ${cite.heading}：${cite.text}`;
   });
   const support = view.support.map((block) => `${block.label}：${block.text}`);
@@ -202,37 +202,37 @@ function renderPlainText(view: ZhouyiView): string {
     : [];
   return [
     AGENT_PROMPT,
-    "",
-    `${productName("zh-Hans")} · 周易`,
-    "",
+    '',
+    `${productName('zh-Hans')} · 周易`,
+    '',
     `问题：${view.question}`,
     `时间：${view.timeLabel}`,
     `方法：${view.methodLabel}`,
     `钱面：${moneyFaceNote(view.method, view.convention)}`,
     ...numberLine,
-    "",
+    '',
     ...lines,
-    "",
+    '',
     `本卦：${view.original.number} ${view.original.name}（${view.originalAlias}，${view.original.lower}下${view.original.upper}上）`,
-    `之卦：${view.changedDiffers ? `${view.changed.number} ${view.changed.name}（${view.changedAlias}，${view.changed.lower}下${view.changed.upper}上）` : "与本卦相同"}`,
+    `之卦：${view.changedDiffers ? `${view.changed.number} ${view.changed.name}（${view.changedAlias}，${view.changed.lower}下${view.changed.upper}上）` : '与本卦相同'}`,
     `名称：${view.title}`,
     `动爻：${moving}`,
-    "",
+    '',
     view.readingNote,
-    "当读",
+    '当读',
     ...selected,
     ...bodyLine,
-    "",
-    "参照",
+    '',
+    '参照',
     ...support,
-    "",
+    '',
     view.caveat,
-  ].join("\n");
+  ].join('\n');
 }
 
 function englishRule(view: ZhouyiView): string {
-  const copy = deskCopy("en");
-  if (view.method === "numbers") return copy.numbersReading;
+  const copy = deskCopy('en');
+  if (view.method === 'numbers') return copy.numbersReading;
   const reading = readByZhuXi(view.values);
   const rule =
     reading.changeCount === 0
@@ -242,7 +242,7 @@ function englishRule(view: ZhouyiView): string {
         : reading.changeCount === 2
           ? copy.rule2
           : reading.changeCount === 3
-            ? reading.group === "前十卦"
+            ? reading.group === '前十卦'
               ? copy.rule3front
               : copy.rule3back
             : reading.changeCount === 4
@@ -263,7 +263,7 @@ function named(name: string): string {
 }
 
 function englishZhouyi(view: ZhouyiView): ZhouyiView {
-  const copy = deskCopy("en");
+  const copy = deskCopy('en');
   const rows = view.rows.map((row) => {
     const place = linePlaceEn(row.position) ?? row.position;
     const line = lineNameEn(row.heading);
@@ -279,16 +279,16 @@ function englishZhouyi(view: ZhouyiView): ZhouyiView {
     : named(view.original.name);
   const next: ZhouyiView = {
     ...view,
-    methodLabel: methodLabelOf(view.method, "en"),
+    methodLabel: methodLabelOf(view.method, 'en'),
     convention:
-      view.method === "coins" ? { ...view.convention, detail: copy.coinRule } : view.convention,
+      view.method === 'coins' ? { ...view.convention, detail: copy.coinRule } : view.convention,
     rows,
     title,
     readingNote: englishRule(view),
     citations: view.citations.map((cite) => ({ ...cite, heading: citeHeadingEn(cite.heading) })),
     support: view.support.map((block) => ({ ...block, label: citeHeadingEn(block.label) })),
-    caveat: caveatSentence("en"),
-    plainText: "",
+    caveat: caveatSentence('en'),
+    plainText: '',
   };
   next.plainText = renderEnglishPlainText(next);
   return next;
@@ -300,62 +300,62 @@ function trigramBits(name: string): string {
 }
 
 function renderEnglishPlainText(view: ZhouyiView): string {
-  const copy = deskCopy("en");
+  const copy = deskCopy('en');
   const lines = view.rows.map((row) => {
     const faces = row.faces
-      ? `${row.faces.map((face) => (face === "back" ? copy.back : copy.character)).join(" ")} · `
-      : "";
-    const state = row.moving ? "moving" : "static";
+      ? `${row.faces.map((face) => (face === 'back' ? copy.back : copy.character)).join(' ')} · `
+      : '';
+    const state = row.moving ? 'moving' : 'static';
     return `${row.position} ${row.heading} ${faces}${row.valueName} ${row.value} ${state}`;
   });
   const moving =
     view.rows
       .filter((row) => row.moving)
       .map((row) => row.position)
-      .join(", ") || copy.none;
+      .join(', ') || copy.none;
   const selected = view.citations.map((cite) => {
-    const role = cite.role === "primary" ? copy.primaryMark : copy.secondaryMark;
+    const role = cite.role === 'primary' ? copy.primaryMark : copy.secondaryMark;
     return `${role} · ${cite.heading}: ${cite.text}`;
   });
   const support = view.support.map((block) => `${block.label}: ${block.text}`);
   const numberLine = view.numbers ? [copy.twoNumbersPlain(view.numbers.a, view.numbers.b)] : [];
   const bodyLine = view.body
     ? [
-        `Form trigram: ${view.body.tiPlace === "上卦" ? "upper trigram" : "lower trigram"} ${trigramBits(view.body.ti.name)} (${trigramReading(view.body.ti.name)?.imageEn ?? view.body.ti.nature} · ${trigramReading(view.body.ti.name)?.phaseEn ?? view.body.ti.element})`,
-        `Function trigram: ${view.body.yongPlace === "上卦" ? "upper trigram" : "lower trigram"} ${trigramBits(view.body.yong.name)} (${trigramReading(view.body.yong.name)?.imageEn ?? view.body.yong.nature} · ${trigramReading(view.body.yong.name)?.phaseEn ?? view.body.yong.element})`,
+        `Form trigram: ${view.body.tiPlace === '上卦' ? 'upper trigram' : 'lower trigram'} ${trigramBits(view.body.ti.name)} (${trigramReading(view.body.ti.name)?.imageEn ?? view.body.ti.nature} · ${trigramReading(view.body.ti.name)?.phaseEn ?? view.body.ti.element})`,
+        `Function trigram: ${view.body.yongPlace === '上卦' ? 'upper trigram' : 'lower trigram'} ${trigramBits(view.body.yong.name)} (${trigramReading(view.body.yong.name)?.imageEn ?? view.body.yong.nature} · ${trigramReading(view.body.yong.name)?.phaseEn ?? view.body.yong.element})`,
       ]
     : [];
-  const hexLine = (which: "original" | "changed") => {
+  const hexLine = (which: 'original' | 'changed') => {
     const hex = view[which];
-    const alias = which === "original" ? view.originalAlias : view.changedAlias;
+    const alias = which === 'original' ? view.originalAlias : view.changedAlias;
     return `${hex.number} ${named(hex.name)} (${alias}; ${trigramBits(hex.lower)} lower, ${trigramBits(hex.upper)} upper)`;
   };
   return [
-    agentPrompt("en"),
-    "",
-    `${productName("en")} · Zhouyi`,
-    "",
+    agentPrompt('en'),
+    '',
+    `${productName('en')} · Zhouyi`,
+    '',
     `Question: ${view.question}`,
     `Time: ${view.timeLabel}`,
     `Method: ${view.methodLabel}`,
-    `Coin faces: ${moneyFaceNote(view.method, view.convention, "en")}`,
+    `Coin faces: ${moneyFaceNote(view.method, view.convention, 'en')}`,
     ...numberLine,
-    "",
+    '',
     ...lines,
-    "",
-    `Original hexagram: ${hexLine("original")}`,
-    `Changed hexagram: ${view.changedDiffers ? hexLine("changed") : copy.sameHexagram}`,
+    '',
+    `Original hexagram: ${hexLine('original')}`,
+    `Changed hexagram: ${view.changedDiffers ? hexLine('changed') : copy.sameHexagram}`,
     `Name: ${view.title}`,
     `Moving lines: ${moving}`,
-    "",
+    '',
     view.readingNote,
-    "Texts to read",
+    'Texts to read',
     ...selected,
     ...bodyLine,
-    "",
-    "For comparison",
+    '',
+    'For comparison',
     ...support,
-    "",
+    '',
     view.caveat,
-  ].join("\n");
+  ].join('\n');
 }

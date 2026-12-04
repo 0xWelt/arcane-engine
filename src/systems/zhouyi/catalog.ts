@@ -1,4 +1,4 @@
-import raw from "./data/hexagrams.json" with { type: "json" };
+import raw from './data/hexagrams.json' with { type: 'json' };
 
 export interface YongText {
   label: string;
@@ -32,25 +32,25 @@ export interface Trigram {
 }
 
 export const TRIGRAMS: readonly Trigram[] = [
-  { name: "乾", nature: "天", element: "金", xian: 1, bits: "111" },
-  { name: "兑", nature: "泽", element: "金", xian: 2, bits: "110" },
-  { name: "离", nature: "火", element: "火", xian: 3, bits: "101" },
-  { name: "震", nature: "雷", element: "木", xian: 4, bits: "100" },
-  { name: "巽", nature: "风", element: "木", xian: 5, bits: "011" },
-  { name: "坎", nature: "水", element: "水", xian: 6, bits: "010" },
-  { name: "艮", nature: "山", element: "土", xian: 7, bits: "001" },
-  { name: "坤", nature: "地", element: "土", xian: 8, bits: "000" },
+  { name: '乾', nature: '天', element: '金', xian: 1, bits: '111' },
+  { name: '兑', nature: '泽', element: '金', xian: 2, bits: '110' },
+  { name: '离', nature: '火', element: '火', xian: 3, bits: '101' },
+  { name: '震', nature: '雷', element: '木', xian: 4, bits: '100' },
+  { name: '巽', nature: '风', element: '木', xian: 5, bits: '011' },
+  { name: '坎', nature: '水', element: '水', xian: 6, bits: '010' },
+  { name: '艮', nature: '山', element: '土', xian: 7, bits: '001' },
+  { name: '坤', nature: '地', element: '土', xian: 8, bits: '000' },
 ];
 
 const PURE_NAME: Record<string, string> = {
-  乾: "乾为天",
-  兑: "兑为泽",
-  离: "离为火",
-  震: "震为雷",
-  巽: "巽为风",
-  坎: "坎为水",
-  艮: "艮为山",
-  坤: "坤为地",
+  乾: '乾为天',
+  兑: '兑为泽',
+  离: '离为火',
+  震: '震为雷',
+  巽: '巽为风',
+  坎: '坎为水',
+  艮: '艮为山',
+  坤: '坤为地',
 };
 
 export const HEXAGRAMS: readonly HexagramText[] = raw.hexagrams;

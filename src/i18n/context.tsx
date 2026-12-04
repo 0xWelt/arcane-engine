@@ -1,8 +1,8 @@
 // Hooks and the document helper live with the provider; they are not separate components.
 /* oxlint-disable react/only-export-components */
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
-import { productPage, productName } from "../branding.ts";
-import { loadLocale, saveLocale, type Locale } from "./locale.ts";
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { productPage, productName } from '../branding.ts';
+import { loadLocale, saveLocale, type Locale } from './locale.ts';
 
 interface LocaleApi {
   locale: Locale;
@@ -10,7 +10,7 @@ interface LocaleApi {
 }
 
 const LocaleContext = createContext<LocaleApi>({
-  locale: "zh-Hans",
+  locale: 'zh-Hans',
   setLocale: () => {},
 });
 
@@ -22,7 +22,7 @@ export function LocaleProvider({ initial, children }: { initial?: Locale; childr
       locale,
       setLocale: (next) => {
         saveLocale(next);
-        if (typeof document !== "undefined") document.documentElement.lang = next;
+        if (typeof document !== 'undefined') document.documentElement.lang = next;
         setLocaleState(next);
       },
     }),
@@ -41,11 +41,11 @@ export function useSetLocale(): (locale: Locale) => void {
 }
 
 export function applyLocaleToDocument(locale: Locale, stageTitle?: string): void {
-  if (typeof document === "undefined") return;
+  if (typeof document === 'undefined') return;
   const root = document.documentElement;
   root.lang = locale;
   const name = stageTitle ?? productName(locale);
   document.title = name;
   const meta = document.querySelector('meta[name="description"]');
-  if (meta) meta.setAttribute("content", productPage(locale));
+  if (meta) meta.setAttribute('content', productPage(locale));
 }
