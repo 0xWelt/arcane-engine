@@ -1,32 +1,32 @@
-import { copyFileSync, createReadStream, existsSync, readFileSync } from "node:fs";
-import path from "node:path";
-import tailwindcss from "@tailwindcss/vite";
-import react from "@vitejs/plugin-react";
-import { defineConfig, lazyPlugins, type Plugin } from "vite-plus";
+import { copyFileSync, createReadStream, existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
+import { defineConfig, lazyPlugins, type Plugin } from 'vite-plus';
 
 /** Project-site prefix. Dev stays at `/` so `vp dev` on port 43123 is unchanged. */
-const pagesBase = "/arcane-engine/";
+const pagesBase = '/arcane-engine/';
 
 /** Serve docs/logo.png at /logo.png for the header mark and favicon. */
 function brandLogo(): Plugin {
-  const file = path.resolve("docs/logo.png");
+  const file = path.resolve('docs/logo.png');
   return {
-    name: "brand-logo",
+    name: 'brand-logo',
     configureServer(server) {
-      server.middlewares.use("/logo.png", (_req, res, next) => {
+      server.middlewares.use('/logo.png', (_req, res, next) => {
         if (!existsSync(file)) {
           next();
           return;
         }
-        res.setHeader("Content-Type", "image/png");
+        res.setHeader('Content-Type', 'image/png');
         createReadStream(file).pipe(res);
       });
     },
     generateBundle() {
       if (!existsSync(file)) return;
       this.emitFile({
-        type: "asset",
-        fileName: "logo.png",
+        type: 'asset',
+        fileName: 'logo.png',
         source: readFileSync(file),
       });
     },
@@ -35,36 +35,36 @@ function brandLogo(): Plugin {
 
 /** GitHub Pages serves 404.html when a client route is refreshed. */
 function pagesSpaFallback(): Plugin {
-  let outDir = path.resolve("dist");
+  let outDir = path.resolve('dist');
   return {
-    name: "pages-spa-fallback",
-    apply: "build",
+    name: 'pages-spa-fallback',
+    apply: 'build',
     configResolved(config) {
       outDir = path.resolve(config.root, config.build.outDir);
     },
     closeBundle() {
-      const index = path.join(outDir, "index.html");
+      const index = path.join(outDir, 'index.html');
       if (!existsSync(index)) return;
-      copyFileSync(index, path.join(outDir, "404.html"));
+      copyFileSync(index, path.join(outDir, '404.html'));
     },
   };
 }
 
 /** Preview uses the Pages base. Opening the port root still reaches the desk. */
 function rootRedirect(base: string): Plugin {
-  const destination = base.endsWith("/") ? base : `${base}/`;
+  const destination = base.endsWith('/') ? base : `${base}/`;
   return {
-    name: "root-redirect",
+    name: 'root-redirect',
     configurePreviewServer(server) {
-      if (destination === "/") return;
+      if (destination === '/') return;
       server.middlewares.use((req, res, next) => {
-        const url = req.url?.split("?")[0] ?? "/";
-        if (url !== "/") {
+        const url = req.url?.split('?')[0] ?? '/';
+        if (url !== '/') {
           next();
           return;
         }
         res.statusCode = 302;
-        res.setHeader("Location", destination);
+        res.setHeader('Location', destination);
         res.end();
       });
     },
@@ -72,40 +72,40 @@ function rootRedirect(base: string): Plugin {
 }
 
 export default defineConfig(({ command, isPreview }) => {
-  const base = command === "build" || isPreview ? pagesBase : "/";
+  const base = command === 'build' || isPreview ? pagesBase : '/';
   return {
     fmt: {
       ignorePatterns: [
-        "dist/**",
-        "node_modules/**",
-        "package-lock.json",
-        ".agents/skills/**/reference/**",
-        ".agents/skills/zhouyi/**",
-        ".agents/skills/tarot/**",
-        "src/systems/**/data/**",
+        'dist/**',
+        'node_modules/**',
+        'package-lock.json',
+        '.agents/skills/**/reference/**',
+        '.agents/skills/zhouyi/**',
+        '.agents/skills/tarot/**',
+        'src/systems/**/data/**',
       ],
       semi: true,
-      singleQuote: false,
-      trailingComma: "all",
+      singleQuote: true,
+      trailingComma: 'all',
       printWidth: 100,
       tabWidth: 2,
       useTabs: false,
       sortTailwindcss: {
-        stylesheet: "./src/index.css",
+        stylesheet: './src/index.css',
       },
     },
     lint: {
       ignorePatterns: [
-        "dist/**",
-        "node_modules/**",
-        ".agents/skills/**/reference/**",
-        "src/systems/**/data/**",
+        'dist/**',
+        'node_modules/**',
+        '.agents/skills/**/reference/**',
+        'src/systems/**/data/**',
       ],
-      plugins: ["react", "typescript", "oxc"],
+      plugins: ['react', 'typescript', 'oxc'],
       rules: {
-        "react/rules-of-hooks": "error",
-        "react/only-export-components": ["warn", { allowConstantExport: true }],
-        "vite-plus/prefer-vite-plus-imports": "error",
+        'react/rules-of-hooks': 'error',
+        'react/only-export-components': ['warn', { allowConstantExport: true }],
+        'vite-plus/prefer-vite-plus-imports': 'error',
       },
       options: {
         typeAware: true,
@@ -113,17 +113,17 @@ export default defineConfig(({ command, isPreview }) => {
       },
       jsPlugins: [
         {
-          name: "vite-plus",
-          specifier: "vite-plus/oxlint-plugin",
+          name: 'vite-plus',
+          specifier: 'vite-plus/oxlint-plugin',
         },
       ],
     },
     staged: {
-      "*.{js,jsx,ts,tsx,mjs,cjs,json,md,mdx,css,yml,yaml}": "vp check --fix",
+      '*.{js,jsx,ts,tsx,mjs,cjs,json,md,mdx,css,yml,yaml}': 'vp check --fix',
     },
     test: {
-      environment: "node",
-      include: ["src/**/*.test.ts"],
+      environment: 'node',
+      include: ['src/**/*.test.ts'],
     },
     base,
     plugins: lazyPlugins(() => [
@@ -133,7 +133,7 @@ export default defineConfig(({ command, isPreview }) => {
       pagesSpaFallback(),
       rootRedirect(base),
     ]),
-    server: { host: "0.0.0.0", port: 43123, strictPort: true },
-    preview: { host: "0.0.0.0", port: 43123, strictPort: true },
+    server: { host: '0.0.0.0', port: 43123, strictPort: true },
+    preview: { host: '0.0.0.0', port: 43123, strictPort: true },
   };
 });

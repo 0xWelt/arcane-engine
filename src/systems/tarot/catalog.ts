@@ -1,24 +1,24 @@
-import raw from "./data/cards.json" with { type: "json" };
+import raw from './data/cards.json' with { type: 'json' };
 
-export type Arcana = "major" | "minor";
+export type Arcana = 'major' | 'minor';
 
-export type Suit = "wands" | "cups" | "swords" | "pentacles";
+export type Suit = 'wands' | 'cups' | 'swords' | 'pentacles';
 
 export type Rank =
-  | "ace"
-  | "2"
-  | "3"
-  | "4"
-  | "5"
-  | "6"
-  | "7"
-  | "8"
-  | "9"
-  | "10"
-  | "page"
-  | "knight"
-  | "queen"
-  | "king";
+  | 'ace'
+  | '2'
+  | '3'
+  | '4'
+  | '5'
+  | '6'
+  | '7'
+  | '8'
+  | '9'
+  | '10'
+  | 'page'
+  | 'knight'
+  | 'queen'
+  | 'king';
 
 export interface TarotCard {
   id: string;
@@ -51,7 +51,7 @@ export const TEXT_SOURCE: TextSource = raw.source as TextSource;
 export const CARDS: readonly TarotCard[] = raw.cards as TarotCard[];
 
 export const SOURCE_CITATION =
-  "Arthur Edward Waite, The Pictorial Key to the Tarot（London: William Rider & Son, 1910）。所收英文为该书第三部 The Outer Method of the Oracles 的占卜义（大、小阿卡纳正条，以及小阿卡纳附录 Some Additional Meanings of the Lesser Arcana）。公有领域。转写依据英文维基文库文本，取用日期 2026-12-01。中文牌名与「简述」为本仓库自撰的短注，写在韦特原文之后。";
+  'Arthur Edward Waite, The Pictorial Key to the Tarot（London: William Rider & Son, 1910）。所收英文为该书第三部 The Outer Method of the Oracles 的占卜义（大、小阿卡纳正条，以及小阿卡纳附录 Some Additional Meanings of the Lesser Arcana）。公有领域。转写依据英文维基文库文本，取用日期 2026-12-01。中文牌名与「简述」为本仓库自撰的短注，写在韦特原文之后。';
 
 const byId = new Map(CARDS.map((card) => [card.id, card]));
 

@@ -1,4 +1,4 @@
-import { CARDS, type TarotCard } from "./catalog.ts";
+import { CARDS, type TarotCard } from './catalog.ts';
 
 export interface DrawRng {
   /** Unbiased integer in [0, max). */
@@ -56,7 +56,7 @@ export function drawCards(
   const deck = shuffle(CARDS, rng);
   const seen = new Set<string>();
   return deck.slice(0, count).map((card) => {
-    if (seen.has(card.id)) throw new Error("抽牌时同一张牌出现了两次。");
+    if (seen.has(card.id)) throw new Error('抽牌时同一张牌出现了两次。');
     seen.add(card.id);
     const upright = reversals ? rng.int(2) === 0 : true;
     return { card, upright };

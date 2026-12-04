@@ -38,7 +38,7 @@ Agent 与命令行的用法见 [AGENTS.md](AGENTS.md)。
 
 ## 仓库状态
 
-![Alt](https://repobeats.axiom.co/api/embed/36049620c3de6f6ffc18ec79d81baea1c0040448.svg "Repobeats analytics image")
+![Alt](https://repobeats.axiom.co/api/embed/36049620c3de6f6ffc18ec79d81baea1c0040448.svg 'Repobeats analytics image')
 
 ## 贡献者
 

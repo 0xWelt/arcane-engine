@@ -1,10 +1,10 @@
-import { productName, REPOSITORY_URL } from "../branding.ts";
-import { deskCopy, systemName } from "../i18n/copy.ts";
-import { useLocale, useSetLocale } from "../i18n/context.tsx";
-import { LOCALES, type Locale } from "../i18n/locale.ts";
-import { systems } from "../systems/registry.ts";
-import { isPlainClick } from "./route.ts";
-import type { ColorSchemeChoice } from "./theme.ts";
+import { productName, REPOSITORY_URL } from '../branding.ts';
+import { deskCopy, systemName } from '../i18n/copy.ts';
+import { useLocale, useSetLocale } from '../i18n/context.tsx';
+import { LOCALES, type Locale } from '../i18n/locale.ts';
+import { systems } from '../systems/registry.ts';
+import { isPlainClick } from './route.ts';
+import type { ColorSchemeChoice } from './theme.ts';
 
 function GitHubMark() {
   return (
@@ -18,7 +18,7 @@ function GitHubMark() {
 }
 
 function SchemeIcon({ id }: { id: ColorSchemeChoice }) {
-  if (id === "light") {
+  if (id === 'light') {
     return (
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" strokeWidth="1.7" />
@@ -28,7 +28,7 @@ function SchemeIcon({ id }: { id: ColorSchemeChoice }) {
       </svg>
     );
   }
-  if (id === "dark") {
+  if (id === 'dark') {
     return (
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path
@@ -82,23 +82,23 @@ export function TopBar({
   const setLocale = useSetLocale();
   const copy = deskCopy(locale);
   const schemes: readonly { id: ColorSchemeChoice; label: string }[] = [
-    { id: "system", label: copy.schemeSystem },
-    { id: "light", label: copy.schemeLight },
-    { id: "dark", label: copy.schemeDark },
+    { id: 'system', label: copy.schemeSystem },
+    { id: 'light', label: copy.schemeLight },
+    { id: 'dark', label: copy.schemeDark },
   ];
-  const languageLabel = (id: Locale) => (id === "zh-Hans" ? copy.languageZh : copy.languageEn);
-  const languageShort = (id: Locale) => (id === "zh-Hans" ? "中文" : "EN");
+  const languageLabel = (id: Locale) => (id === 'zh-Hans' ? copy.languageZh : copy.languageEn);
+  const languageShort = (id: Locale) => (id === 'zh-Hans' ? '中文' : 'EN');
 
   return (
     <header className="topbar">
       <a
         className="brand"
-        href={href("/")}
-        aria-current={foyerCurrent ? "page" : undefined}
+        href={href('/')}
+        aria-current={foyerCurrent ? 'page' : undefined}
         onClick={(event) => {
           if (!isPlainClick(event)) return;
           event.preventDefault();
-          onNavigate("/");
+          onNavigate('/');
         }}
       >
         <img
@@ -117,7 +117,7 @@ export function TopBar({
           <a
             key={system.id}
             href={href(system.id)}
-            aria-current={system.id === currentId ? "page" : undefined}
+            aria-current={system.id === currentId ? 'page' : undefined}
             onClick={(event) => {
               if (!isPlainClick(event)) return;
               event.preventDefault();
@@ -138,7 +138,7 @@ export function TopBar({
               aria-checked={locale === id}
               aria-label={languageLabel(id)}
               title={languageLabel(id)}
-              className={locale === id ? "is-selected" : ""}
+              className={locale === id ? 'is-selected' : ''}
               onClick={() => setLocale(id)}
             >
               {languageShort(id)}
@@ -155,7 +155,7 @@ export function TopBar({
               aria-checked={choice === item.id}
               aria-label={item.label}
               title={item.label}
-              className={choice === item.id ? "is-selected" : ""}
+              className={choice === item.id ? 'is-selected' : ''}
               onClick={() => onScheme(item.id)}
             >
               <SchemeIcon id={item.id} />

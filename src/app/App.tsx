@@ -1,25 +1,25 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { productName } from "../branding.ts";
-import { deskCopy, systemName } from "../i18n/copy.ts";
-import { applyLocaleToDocument, useLocale } from "../i18n/context.tsx";
-import { replayPlainText } from "../i18n/replay.ts";
-import { loadHistory, saveHistory } from "../lib/storage.ts";
-import { textFormat } from "../lib/text-format.ts";
-import { systemById } from "../systems/registry.ts";
-import type { ReadingDraft, StoredReading } from "../systems/types.ts";
-import { Foyer } from "./Foyer.tsx";
-import { parseRoute, stageName, appHref } from "./route.ts";
-import { Stage } from "./Stage.tsx";
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { productName } from '../branding.ts';
+import { deskCopy, systemName } from '../i18n/copy.ts';
+import { applyLocaleToDocument, useLocale } from '../i18n/context.tsx';
+import { replayPlainText } from '../i18n/replay.ts';
+import { loadHistory, saveHistory } from '../lib/storage.ts';
+import { textFormat } from '../lib/text-format.ts';
+import { systemById } from '../systems/registry.ts';
+import type { ReadingDraft, StoredReading } from '../systems/types.ts';
+import { Foyer } from './Foyer.tsx';
+import { parseRoute, stageName, appHref } from './route.ts';
+import { Stage } from './Stage.tsx';
 import {
   applyColorScheme,
   loadColorScheme,
   saveColorScheme,
   type ColorSchemeChoice,
-} from "./theme.ts";
-import { TopBar } from "./TopBar.tsx";
+} from './theme.ts';
+import { TopBar } from './TopBar.tsx';
 
 function prefersReducedMotion(): boolean {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 function applyStage(route: ReturnType<typeof parseRoute>): void {
@@ -30,11 +30,11 @@ export function App() {
   const base = import.meta.env.BASE_URL;
   const [pathname, setPathname] = useState(() => window.location.pathname);
   const [choice, setChoiceState] = useState<ColorSchemeChoice>(() => loadColorScheme());
-  const [question, setQuestion] = useState("");
+  const [question, setQuestion] = useState('');
   const [history, setHistory] = useState<StoredReading[]>(() => loadHistory());
   const [shown, setShown] = useState<Record<string, StoredReading | null>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [copyError, setCopyError] = useState("");
+  const [copyError, setCopyError] = useState('');
   const [washing, setWashing] = useState(false);
   const pendingScroll = useRef<string | null>(null);
   const washTimers = useRef<number[]>([]);
@@ -42,8 +42,8 @@ export function App() {
   const locale = useLocale();
   const copy = deskCopy(locale);
   const route = useMemo(() => parseRoute(pathname, base), [pathname, base]);
-  const routeKey = route.kind === "system" ? route.id : route.kind;
-  const system = route.kind === "system" ? systemById(route.id) : undefined;
+  const routeKey = route.kind === 'system' ? route.id : route.kind;
+  const system = route.kind === 'system' ? systemById(route.id) : undefined;
   const record = system ? (shown[system.id] ?? null) : null;
 
   useEffect(() => {
@@ -52,13 +52,13 @@ export function App() {
       applyStage(parseRoute(nextPath, base));
       setPathname(nextPath);
     };
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
   }, [base]);
 
   useEffect(() => {
     applyStage(route);
-    const stage = route.kind === "system" ? systemName(route.id, locale) : undefined;
+    const stage = route.kind === 'system' ? systemName(route.id, locale) : undefined;
     const title = stage ? `${stage} · ${productName(locale)}` : productName(locale);
     applyLocaleToDocument(locale, title);
   }, [route, locale]);
@@ -70,20 +70,20 @@ export function App() {
   useEffect(() => {
     if (!record || pendingScroll.current !== record.id) return;
     pendingScroll.current = null;
-    const target = document.getElementById("tarot-desk") ?? document.getElementById("result");
+    const target = document.getElementById('tarot-desk') ?? document.getElementById('result');
     target?.scrollIntoView({
-      behavior: prefersReducedMotion() ? "auto" : "smooth",
-      block: "start",
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+      block: 'start',
     });
   }, [record]);
 
   function navigate(target: string) {
     const next = appHref(target, base);
-    if (next !== window.location.pathname) window.history.pushState(null, "", next);
+    if (next !== window.location.pathname) window.history.pushState(null, '', next);
     const nextRoute = parseRoute(window.location.pathname, base);
     applyStage(nextRoute);
     setPathname(window.location.pathname);
-    setCopyError("");
+    setCopyError('');
   }
 
   function setChoice(next: ColorSchemeChoice) {
@@ -116,7 +116,7 @@ export function App() {
     setShown((current) => ({ ...current, [draft.systemId]: next }));
     setHistory((current) => saveHistory([next, ...current]));
     setCopiedId(null);
-    setCopyError("");
+    setCopyError('');
   }
 
   function openRecord(item: StoredReading) {
@@ -124,7 +124,7 @@ export function App() {
     setQuestion(item.question);
     setShown((current) => ({ ...current, [item.systemId]: item }));
     setCopiedId(null);
-    setCopyError("");
+    setCopyError('');
     navigate(item.systemId);
   }
 
@@ -144,7 +144,7 @@ export function App() {
     setHistory(saveHistory([]));
     setShown({});
     setCopiedId(null);
-    setCopyError("");
+    setCopyError('');
   }
 
   async function copyRecord() {
@@ -152,7 +152,7 @@ export function App() {
     try {
       await navigator.clipboard.writeText(textFormat(replayPlainText(record, locale)));
       setCopiedId(record.id);
-      setCopyError("");
+      setCopyError('');
     } catch {
       setCopiedId(null);
       setCopyError(copy.clipboardError);
@@ -161,10 +161,10 @@ export function App() {
 
   return (
     <div className="desk">
-      <div className={washing ? "theme-veil is-on" : "theme-veil"} aria-hidden="true" />
+      <div className={washing ? 'theme-veil is-on' : 'theme-veil'} aria-hidden="true" />
       <TopBar
         currentId={system?.id ?? null}
-        foyerCurrent={route.kind === "foyer"}
+        foyerCurrent={route.kind === 'foyer'}
         choice={choice}
         href={(target) => appHref(target, base)}
         onNavigate={navigate}
@@ -189,7 +189,7 @@ export function App() {
       ) : (
         <Foyer
           key="foyer"
-          missing={route.kind === "missing"}
+          missing={route.kind === 'missing'}
           history={history}
           href={(target) => appHref(target, base)}
           onNavigate={navigate}

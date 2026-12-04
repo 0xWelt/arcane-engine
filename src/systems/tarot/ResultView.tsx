@@ -1,10 +1,10 @@
-import { deskCopy, systemName } from "../../i18n/copy.ts";
-import { useLocale } from "../../i18n/context.tsx";
-import type { ResultProps, StoredReading } from "../types.ts";
-import { presentTarot, type TarotDetail } from "./present.ts";
+import { deskCopy, systemName } from '../../i18n/copy.ts';
+import { useLocale } from '../../i18n/context.tsx';
+import type { ResultProps, StoredReading } from '../types.ts';
+import { presentTarot, type TarotDetail } from './present.ts';
 
 function isDetail(value: unknown): value is TarotDetail {
-  if (!value || typeof value !== "object") return false;
+  if (!value || typeof value !== 'object') return false;
   const detail = value as Partial<TarotDetail>;
   return detail.version === 1 && Array.isArray(detail.cards) && detail.cards.length > 0;
 }
@@ -30,7 +30,7 @@ function TarotReading({ record, detail }: { record: StoredReading; detail: Tarot
     <article className="result">
       <header className="result-meta">
         <p className="eyebrow">
-          {systemName("tarot", locale)} · {view.spreadLabel}
+          {systemName('tarot', locale)} · {view.spreadLabel}
         </p>
         <h2>{view.title}</h2>
         <p className="question-quote">「{view.question}」</p>
@@ -56,7 +56,7 @@ function TarotReading({ record, detail }: { record: StoredReading; detail: Tarot
         {view.citations.map((cite) => (
           <blockquote key={cite.heading} className="cite cite-primary">
             <p className="cite-role">
-              {cite.textKind === "additional" ? copy.additional : copy.primary}
+              {cite.textKind === 'additional' ? copy.additional : copy.primary}
             </p>
             <p className="cite-heading">{cite.heading}</p>
             {cite.note ? <p className="fine">{cite.note}</p> : null}

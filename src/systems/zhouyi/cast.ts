@@ -1,19 +1,19 @@
-import { productName } from "../../branding.ts";
-import type { Locale } from "../../i18n/locale.ts";
+import { productName } from '../../branding.ts';
+import type { Locale } from '../../i18n/locale.ts';
 import {
   castFromNumbers,
   throwThreeCoins,
   valueFromBacks,
   type CoinFace,
   type LineValue,
-} from "./engine.ts";
+} from './engine.ts';
 import {
   presentZhouyi,
   type ConventionId,
   type ZhouyiDetail,
   type ZhouyiMethod,
   type ZhouyiView,
-} from "./present.ts";
+} from './present.ts';
 
 export type { LineValue, ZhouyiMethod };
 
@@ -27,15 +27,15 @@ export interface HexagramRef {
 }
 
 export interface BodyRef {
-  ti: { place: "上卦" | "下卦"; name: string; nature: string; element: string };
-  yong: { place: "上卦" | "下卦"; name: string; nature: string; element: string };
+  ti: { place: '上卦' | '下卦'; name: string; nature: string; element: string };
+  yong: { place: '上卦' | '下卦'; name: string; nature: string; element: string };
 }
 
 /** Shared record used by the CLI and the visual app's copyable text. */
 export interface ZhouyiRecord {
   engine: string;
   locale: Locale;
-  systemId: "zhouyi";
+  systemId: 'zhouyi';
   question: string;
   /** ISO-8601. */
   castAt: string;
@@ -46,13 +46,13 @@ export interface ZhouyiRecord {
   convention: { id: ConventionId; detail: string } | null;
   numbers: { a: number; b: number } | null;
   values: LineValue[];
-  rows: ZhouyiView["rows"];
+  rows: ZhouyiView['rows'];
   original: HexagramRef;
   changed: HexagramRef;
   changedDiffers: boolean;
   readingNote: string;
-  citations: ZhouyiView["citations"];
-  support: ZhouyiView["support"];
+  citations: ZhouyiView['citations'];
+  support: ZhouyiView['support'];
   body: BodyRef | null;
   caveat: string;
   plainText: string;
@@ -65,21 +65,21 @@ export function parseNumberPair(raw: string): { a: number; b: number } {
     .map((part) => part.trim())
     .filter(Boolean);
   if (parts.length !== 2) {
-    throw new Error("数字起卦需要两个正整数，例如 --numbers 8,4");
+    throw new Error('数字起卦需要两个正整数，例如 --numbers 8,4');
   }
   const pair = parts.map((part) => Number(part));
   if (!pair.every((value) => Number.isInteger(value) && value >= 1)) {
-    throw new Error("数字起卦的两个数都需要是正整数");
+    throw new Error('数字起卦的两个数都需要是正整数');
   }
   return { a: pair[0], b: pair[1] };
 }
 
-function hexRef(view: ZhouyiView, which: "original" | "changed"): HexagramRef {
+function hexRef(view: ZhouyiView, which: 'original' | 'changed'): HexagramRef {
   const hex = view[which];
   return {
     number: hex.number,
     name: hex.name,
-    alias: which === "original" ? view.originalAlias : view.changedAlias,
+    alias: which === 'original' ? view.originalAlias : view.changedAlias,
     lower: hex.lower,
     upper: hex.upper,
     bits: hex.bits,
@@ -90,12 +90,12 @@ export function recordFromView(
   view: ZhouyiView,
   detail: ZhouyiDetail,
   castAt: Date,
-  locale: Locale = "zh-Hans",
+  locale: Locale = 'zh-Hans',
 ): ZhouyiRecord {
   return {
     engine: productName(locale),
     locale,
-    systemId: "zhouyi",
+    systemId: 'zhouyi',
     question: view.question,
     castAt: castAt.toISOString(),
     timeLabel: view.timeLabel,
@@ -103,12 +103,12 @@ export function recordFromView(
     method: view.method,
     methodLabel: view.methodLabel,
     convention:
-      view.method === "coins" ? { id: view.convention.id, detail: view.convention.detail } : null,
+      view.method === 'coins' ? { id: view.convention.id, detail: view.convention.detail } : null,
     numbers: view.numbers,
     values: view.values,
     rows: view.rows,
-    original: hexRef(view, "original"),
-    changed: hexRef(view, "changed"),
+    original: hexRef(view, 'original'),
+    changed: hexRef(view, 'changed'),
     changedDiffers: view.changedDiffers,
     readingNote: view.readingNote,
     citations: view.citations,
@@ -152,17 +152,17 @@ function coinThrowFromFaces(
   expected?: readonly LineValue[],
 ): { values: LineValue[]; coinFaces: CoinFace[][] } {
   if (coinFaces.length !== 6) {
-    throw new Error("三钱法需要六爻，每爻三枚钱。");
+    throw new Error('三钱法需要六爻，每爻三枚钱。');
   }
   if (expected && expected.length !== 6) {
-    throw new Error("三钱法的爻值需要六个，由初爻到上爻。");
+    throw new Error('三钱法的爻值需要六个，由初爻到上爻。');
   }
   const rows = coinFaces.map((row, index) => {
     if (row.length !== 3) throw new Error(`第 ${index + 1} 爻需要三枚钱。`);
     let backs = 0;
     for (const face of row) {
-      if (face === "back") backs += 1;
-      else if (face !== "character") throw new Error(`第 ${index + 1} 爻出现无法识别的钱面。`);
+      if (face === 'back') backs += 1;
+      else if (face !== 'character') throw new Error(`第 ${index + 1} 爻出现无法识别的钱面。`);
     }
     const value = valueFromBacks(backs);
     if (expected && expected[index] !== value) {
@@ -184,18 +184,18 @@ function coinThrowFromFaces(
 export function castZhouyi(input: CastInput): ZhouyiRecord {
   const question = input.question.trim();
   if (!question) {
-    throw new Error("需要问题（--question）");
+    throw new Error('需要问题（--question）');
   }
-  const method: ZhouyiMethod = input.method ?? "coins";
-  const conventionId = input.conventionId ?? "back-three";
+  const method: ZhouyiMethod = input.method ?? 'coins';
+  const conventionId = input.conventionId ?? 'back-three';
   let detail: ZhouyiDetail;
 
-  if (method === "coins") {
+  if (method === 'coins') {
     if (input.coinFaces) {
       const preset = coinThrowFromFaces(input.coinFaces, input.values);
       detail = {
         version: 1,
-        method: "coins",
+        method: 'coins',
         conventionId,
         values: preset.values,
         coinFaces: preset.coinFaces,
@@ -205,21 +205,21 @@ export function castZhouyi(input: CastInput): ZhouyiRecord {
       const throws = Array.from({ length: 6 }, () => throwThreeCoins(input.rng));
       detail = {
         version: 1,
-        method: "coins",
+        method: 'coins',
         conventionId,
         values: throws.map((item) => item.value),
         coinFaces: throws.map((item) => item.faces),
         numbers: null,
       };
     }
-  } else if (method === "numbers") {
+  } else if (method === 'numbers') {
     if (!input.numbers) {
-      throw new Error("数字起卦需要两个正整数（--numbers）");
+      throw new Error('数字起卦需要两个正整数（--numbers）');
     }
     const result = castFromNumbers(input.numbers.a, input.numbers.b);
     detail = {
       version: 1,
-      method: "numbers",
+      method: 'numbers',
       conventionId,
       values: result.values,
       coinFaces: null,
@@ -230,7 +230,7 @@ export function castZhouyi(input: CastInput): ZhouyiRecord {
   }
 
   const castAt = input.castAt ?? new Date();
-  const locale = input.locale ?? "zh-Hans";
+  const locale = input.locale ?? 'zh-Hans';
   const view = presentZhouyi({ question, castAt, detail, locale });
   return recordFromView(view, detail, castAt, locale);
 }

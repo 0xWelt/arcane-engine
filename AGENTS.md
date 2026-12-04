@@ -25,6 +25,14 @@ vp run cast -- --system tarot --question "这件事可做吗"
 
 ## 开发
 
+### 公共约定
+
+- 约定式提交（Conventional Commits），格式为 `type(scope): 描述`，描述可以用中文。commit 和 PR 标题都用这个格式。类型用 `feat`、`fix`、`docs`、`chore`、`refactor`、`test`、`ci`、`style`。例如：`feat(ui): put ritual objects on the Zhouyi and Tarot stages`。
+- 每个任务在仓库根目录的 `.worktrees/` 下用独立 worktree，自包含，项目相关内容写在仓库内。
+- 默认从分支开 PR，并请 review。本仓库开出的 PR 由开发 agent 自审，检查通过后 squash 合入并删除分支，不要留着开放。
+- 合并使用 squash and merge，并删除分支。
+- 行宽统一为 100。
+
 工具链是 [Vite+](https://viteplus.dev)（`vp`）。安装、检查、测试、构建、开发服务器和其余脚本都从 `vp` 进入。
 
 ```bash
@@ -37,15 +45,15 @@ vp run preview
 vp run cast -- --question "这件事可做吗"
 ```
 
-`vp check` 做格式、lint 与类型检查。`vp test` 与 `vp dev` 是内建命令。`vp run build` 跑构建脚本：`vp build` 写出静态站点，`vp exec node scripts/build-cli.mjs` 打包命令行。`vp run <script>` 跑 `package.json` 里的其它脚本。
+`vp check` 做格式、lint 与类型检查。格式化用 Oxfmt，lint 用 Oxlint。`vp test` 与 `vp dev` 是内建命令。`vp run build` 跑构建脚本：`vp build` 写出静态站点，`vp exec node scripts/build-cli.mjs` 打包命令行。`vp run <script>` 跑 `package.json` 里的其它脚本。
+
+格式是单引号、`trailingComma: 'all'`、`printWidth: 100`。lint 打开 react、typescript、oxc，以及 `vite-plus/prefer-vite-plus-imports`。
 
 生产构建的 `base` 是 `/arcane-engine/`，对应 GitHub Pages 项目站点 <https://0xwelt.github.io/arcane-engine/>。`vp dev` 仍从 `http://localhost:43123/` 提供页面。`vp build` 只写出网页；Pages 工作流上传这份 `dist`，并带上一份 `404.html`，刷新客户端路径时仍打开同一张桌面。
 
 依赖更新由 Renovate 按 Asia/Shanghai 处理。每周一凌晨把 minor、patch、pin、digest 合成一个 PR，检查通过后自动 squash 合入；lockfile 维护同样自动合入。需要人工审核的 major 更新与 vite-plus 锁步组随时开 PR，审核后 squash 合入。`vite-plus`、`@voidzero-dev/vite-plus-core` 与 pin 住的 `vitest` 必须锁步升级，单独分组，人工审核后合入。
 
-提交说明用 Conventional Commits。类型用 `feat`、`fix`、`docs`、`chore`、`refactor`、`test`、`ci`、`style`，范围可以不写。例如：`feat(ui): put ritual objects on the Zhouyi and Tarot stages`。
-
-开出或更新 pull request 之后，盯住这次的 CI，直到通过。检查失败就查原因并修好，不要把红着的 PR 放着不管。
+开出或更新 pull request 之后，盯住这次的 CI，直到通过。检查失败就查原因并修好，不要把红着的 PR 放着不管。检查通过后按上面的约定 squash 合入并删除分支。
 
 新体系放在 `src/systems/<id>/`，并在 `src/systems/registry.ts` 登记，与现有体系并列。
 

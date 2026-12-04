@@ -27,3 +27,6 @@ dist-ssr
 .vitest/
 .vite/
 .vite-hooks/_
+
+# Per-task git worktrees live inside the repo and stay out of commits.
+.worktrees/

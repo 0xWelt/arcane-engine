@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import type { ComponentType } from 'react';
 
 /**
  * What one cast returns to the shell.
@@ -31,7 +31,7 @@ export interface ResultProps {
   record: StoredReading;
 }
 
-export type RoomOrnament = "seal" | "card";
+export type RoomOrnament = 'seal' | 'card';
 
 /**
  * One divinatory system. The shell never inspects `detail`.

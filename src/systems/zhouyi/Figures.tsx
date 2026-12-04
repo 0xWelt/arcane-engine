@@ -1,11 +1,11 @@
-import type { LineValue } from "./engine.ts";
+import type { LineValue } from './engine.ts';
 
 function isYangValue(value: LineValue): boolean {
   return value === 7 || value === 9;
 }
 
 export function HexFigure({
-  bits = "",
+  bits = '',
   values,
   label,
   guides = false,
@@ -25,14 +25,14 @@ export function HexFigure({
         {Array.from({ length: slots }, (_, index) => {
           const value = values?.[index] ?? null;
           const bit = bits[index];
-          const known = value != null || bit === "0" || bit === "1";
+          const known = value != null || bit === '0' || bit === '1';
           const y = 16 + (5 - index) * 33;
           if (!known) {
             return (
               <rect key={index} className="ink-guide" x="18" y={y} width="116" height="12" rx="2" />
             );
           }
-          const yang = value != null ? isYangValue(value) : bit === "1";
+          const yang = value != null ? isYangValue(value) : bit === '1';
           return (
             <g key={index}>
               {yang ? (

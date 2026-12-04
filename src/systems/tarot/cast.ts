@@ -1,7 +1,7 @@
-import { productName } from "../../branding.ts";
-import type { Locale } from "../../i18n/locale.ts";
-import { CARDS, cardById } from "./catalog.ts";
-import { drawCards, type DrawRng, type DrawnCard } from "./engine.ts";
+import { productName } from '../../branding.ts';
+import type { Locale } from '../../i18n/locale.ts';
+import { CARDS, cardById } from './catalog.ts';
+import { drawCards, type DrawRng, type DrawnCard } from './engine.ts';
 import {
   presentTarot,
   type PlacedCard,
@@ -9,21 +9,21 @@ import {
   type TarotDetail,
   type TarotSupport,
   type TarotView,
-} from "./present.ts";
-import { resolveScheme, spreadById, type PositionSchemeId, type SpreadId } from "./spreads.ts";
+} from './present.ts';
+import { resolveScheme, spreadById, type PositionSchemeId, type SpreadId } from './spreads.ts';
 
 export type { PositionSchemeId, SpreadId, TarotDetail };
 
 export interface TarotRecord {
   engine: string;
   locale: Locale;
-  systemId: "tarot";
+  systemId: 'tarot';
   question: string;
   /** ISO-8601. */
   castAt: string;
   timeLabel: string;
   title: string;
-  method: "draw";
+  method: 'draw';
   methodLabel: string;
   spread: SpreadId;
   spreadLabel: string;
@@ -44,12 +44,12 @@ export function recordFromView(
   view: TarotView,
   detail: TarotDetail,
   castAt: Date,
-  locale: Locale = "zh-Hans",
+  locale: Locale = 'zh-Hans',
 ): TarotRecord {
   return {
     engine: productName(locale),
     locale,
-    systemId: "tarot",
+    systemId: 'tarot',
     question: view.question,
     castAt: castAt.toISOString(),
     timeLabel: view.timeLabel,
@@ -87,9 +87,9 @@ export interface TarotCastInput {
 export function castTarot(input: TarotCastInput): TarotRecord {
   const question = input.question.trim();
   if (!question) {
-    throw new Error("需要问题（--question）");
+    throw new Error('需要问题（--question）');
   }
-  const spreadId: SpreadId = input.spread ?? "three";
+  const spreadId: SpreadId = input.spread ?? 'three';
   const spread = spreadById(spreadId);
   const scheme = resolveScheme(spreadId, input.positions);
   const reversals = input.reversals ?? true;
@@ -101,7 +101,7 @@ export function castTarot(input: TarotCastInput): TarotRecord {
   }
   const ids = drawn.map((item) => item.card.id);
   if (new Set(ids).size !== ids.length) {
-    throw new Error("同一阵里每张牌只出现一次。");
+    throw new Error('同一阵里每张牌只出现一次。');
   }
   const detail: TarotDetail = {
     version: 1,
@@ -115,7 +115,7 @@ export function castTarot(input: TarotCastInput): TarotRecord {
     })),
   };
   const castAt = input.castAt ?? new Date();
-  const locale = input.locale ?? "zh-Hans";
+  const locale = input.locale ?? 'zh-Hans';
   const view = presentTarot({ question, castAt, detail, locale });
   return recordFromView(view, detail, castAt, locale);
 }
@@ -129,7 +129,7 @@ function fromPreset(
   }
   const ids = new Set<string>();
   return drawn.map((item) => {
-    if (ids.has(item.cardId)) throw new Error("同一阵里每张牌只出现一次。");
+    if (ids.has(item.cardId)) throw new Error('同一阵里每张牌只出现一次。');
     ids.add(item.cardId);
     const card = cardById(item.cardId);
     if (!CARDS.some((entry) => entry.id === card.id)) {

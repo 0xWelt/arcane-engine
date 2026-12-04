@@ -1,16 +1,16 @@
 /** Keep this key identical to the anti-flash script in index.html. */
-export const THEME_KEY = "arcane-engine.color-scheme";
+export const THEME_KEY = 'arcane-engine.color-scheme';
 
-export type ColorSchemeChoice = "system" | "light" | "dark";
+export type ColorSchemeChoice = 'system' | 'light' | 'dark';
 
 export function parseColorScheme(value: string | null): ColorSchemeChoice {
-  if (value === "light" || value === "dark" || value === "system") return value;
-  return "system";
+  if (value === 'light' || value === 'dark' || value === 'system') return value;
+  return 'system';
 }
 
 /** `null` means follow `prefers-color-scheme` and do not set `data-theme`. */
-export function themeDataset(choice: ColorSchemeChoice): "light" | "dark" | null {
-  if (choice === "system") return null;
+export function themeDataset(choice: ColorSchemeChoice): 'light' | 'dark' | null {
+  if (choice === 'system') return null;
   return choice;
 }
 
@@ -24,7 +24,7 @@ export function loadColorScheme(): ColorSchemeChoice {
   try {
     return parseColorScheme(localStorage.getItem(THEME_KEY));
   } catch {
-    return "system";
+    return 'system';
   }
 }
 

@@ -1,16 +1,16 @@
-import type { Locale } from "./locale.ts";
-import { presentTarot, type TarotDetail } from "../systems/tarot/present.ts";
-import type { StoredReading } from "../systems/types.ts";
-import { presentZhouyi, type ZhouyiDetail } from "../systems/zhouyi/present.ts";
+import type { Locale } from './locale.ts';
+import { presentTarot, type TarotDetail } from '../systems/tarot/present.ts';
+import type { StoredReading } from '../systems/types.ts';
+import { presentZhouyi, type ZhouyiDetail } from '../systems/zhouyi/present.ts';
 
 function isZhouyi(value: unknown): value is ZhouyiDetail {
-  if (!value || typeof value !== "object") return false;
+  if (!value || typeof value !== 'object') return false;
   const detail = value as Partial<ZhouyiDetail>;
   return detail.version === 1 && Array.isArray(detail.values) && detail.values.length === 6;
 }
 
 function isTarot(value: unknown): value is TarotDetail {
-  if (!value || typeof value !== "object") return false;
+  if (!value || typeof value !== 'object') return false;
   const detail = value as Partial<TarotDetail>;
   return detail.version === 1 && Array.isArray(detail.cards) && detail.cards.length > 0;
 }
@@ -19,7 +19,7 @@ function replay(
   record: StoredReading,
   locale: Locale,
 ): { title: string; plainText: string; timeLabel: string } | null {
-  if (record.systemId === "zhouyi" && isZhouyi(record.detail)) {
+  if (record.systemId === 'zhouyi' && isZhouyi(record.detail)) {
     const view = presentZhouyi({
       question: record.question,
       castAt: new Date(record.castAt),
@@ -28,7 +28,7 @@ function replay(
     });
     return { title: view.title, plainText: view.plainText, timeLabel: view.timeLabel };
   }
-  if (record.systemId === "tarot" && isTarot(record.detail)) {
+  if (record.systemId === 'tarot' && isTarot(record.detail)) {
     const view = presentTarot({
       question: record.question,
       castAt: new Date(record.castAt),

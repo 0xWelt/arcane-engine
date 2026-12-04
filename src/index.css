@@ -1,11 +1,11 @@
-@import "tailwindcss";
-@import "@fontsource/newsreader/400.css";
-@import "@fontsource/newsreader/500.css";
-@import "@fontsource/newsreader/600.css";
-@import "@fontsource/noto-sans-sc/chinese-simplified-400.css";
-@import "@fontsource/noto-sans-sc/chinese-simplified-500.css";
-@import "@fontsource/noto-serif-sc/chinese-simplified-500.css";
-@import "@fontsource/noto-serif-sc/chinese-simplified-600.css";
+@import 'tailwindcss';
+@import '@fontsource/newsreader/400.css';
+@import '@fontsource/newsreader/500.css';
+@import '@fontsource/newsreader/600.css';
+@import '@fontsource/noto-sans-sc/chinese-simplified-400.css';
+@import '@fontsource/noto-sans-sc/chinese-simplified-500.css';
+@import '@fontsource/noto-serif-sc/chinese-simplified-500.css';
+@import '@fontsource/noto-serif-sc/chinese-simplified-600.css';
 
 /*
   Each stage has its own light palette and its own dark palette.
@@ -50,13 +50,13 @@ html {
   --card: #f7f1e4;
   --card-ink: #1c1712;
   --card-line: #b08945;
-  --font-display: "Newsreader", "Noto Serif SC", serif;
-  --font-body: "Noto Serif SC", "Newsreader", serif;
-  --font-ui: "Noto Sans SC", "Newsreader", sans-serif;
+  --font-display: 'Newsreader', 'Noto Serif SC', serif;
+  --font-body: 'Noto Serif SC', 'Newsreader', serif;
+  --font-ui: 'Noto Sans SC', 'Newsreader', sans-serif;
   --bg-image: radial-gradient(circle at 50% -20%, rgba(255, 252, 247, 0.75), transparent 26rem);
 }
 
-html[data-stage="zhouyi"] {
+html[data-stage='zhouyi'] {
   --radius: 2px;
   --bg: #f3ecdf;
   --bg-elev: #faf6ee;
@@ -79,15 +79,15 @@ html[data-stage="zhouyi"] {
   --slip-accent-ink: #fff8f2;
   --slip-accent-soft: rgba(143, 45, 42, 0.1);
   --slip-danger: #8f2d2a;
-  --font-display: "Noto Serif SC", "Newsreader", serif;
-  --font-body: "Noto Serif SC", "Newsreader", serif;
-  --font-ui: "Noto Serif SC", "Newsreader", serif;
+  --font-display: 'Noto Serif SC', 'Newsreader', serif;
+  --font-body: 'Noto Serif SC', 'Newsreader', serif;
+  --font-ui: 'Noto Serif SC', 'Newsreader', serif;
   --bg-image:
     radial-gradient(circle at 0 0, rgba(143, 45, 42, 0.08), transparent 26rem),
     radial-gradient(circle at 100% 0, rgba(196, 160, 90, 0.14), transparent 22rem);
 }
 
-html[data-stage="tarot"] {
+html[data-stage='tarot'] {
   --radius: 14px;
   --bg: #efe4d2;
   --bg-elev: #fbf6ee;
@@ -120,14 +120,14 @@ html[data-stage="tarot"] {
   --on-felt-soft: #d9cbb3;
   --on-felt-accent: #f0d7a2;
   --gold-line: rgba(240, 215, 162, 0.55);
-  --font-display: "Newsreader", "Noto Serif SC", serif;
-  --font-body: "Newsreader", "Noto Serif SC", serif;
-  --font-ui: "Noto Sans SC", "Newsreader", sans-serif;
+  --font-display: 'Newsreader', 'Noto Serif SC', serif;
+  --font-body: 'Newsreader', 'Noto Serif SC', serif;
+  --font-ui: 'Noto Sans SC', 'Newsreader', sans-serif;
   --bg-image: radial-gradient(circle at 50% -15%, rgba(255, 248, 236, 0.7), transparent 22rem);
 }
 
 @media (prefers-color-scheme: dark) {
-  html:not([data-theme="light"]) {
+  html:not([data-theme='light']) {
     color-scheme: dark;
     --bg: #0c1018;
     --bg-elev: #161c28;
@@ -154,7 +154,7 @@ html[data-stage="tarot"] {
     --bg-image: radial-gradient(circle at 50% -12%, rgba(48, 68, 110, 0.45), transparent 28rem);
   }
 
-  html[data-stage="zhouyi"]:not([data-theme="light"]) {
+  html[data-stage='zhouyi']:not([data-theme='light']) {
     color-scheme: dark;
     --bg: #17140f;
     --bg-elev: #241e18;
@@ -180,7 +180,7 @@ html[data-stage="tarot"] {
     --bg-image: radial-gradient(circle at 50% -12%, rgba(198, 163, 106, 0.14), transparent 30rem);
   }
 
-  html[data-stage="tarot"]:not([data-theme="light"]) {
+  html[data-stage='tarot']:not([data-theme='light']) {
     color-scheme: dark;
     --bg: #071512;
     --bg-elev: #10241f;
@@ -214,7 +214,7 @@ html[data-stage="tarot"] {
   }
 }
 
-html[data-theme="dark"] {
+html[data-theme='dark'] {
   color-scheme: dark;
   --bg: #0c1018;
   --bg-elev: #161c28;
@@ -241,7 +241,7 @@ html[data-theme="dark"] {
   --bg-image: radial-gradient(circle at 50% -12%, rgba(48, 68, 110, 0.45), transparent 28rem);
 }
 
-html[data-theme="dark"][data-stage="zhouyi"] {
+html[data-theme='dark'][data-stage='zhouyi'] {
   color-scheme: dark;
   --bg: #17140f;
   --bg-elev: #241e18;
@@ -267,7 +267,7 @@ html[data-theme="dark"][data-stage="zhouyi"] {
   --bg-image: radial-gradient(circle at 50% -12%, rgba(198, 163, 106, 0.14), transparent 30rem);
 }
 
-html[data-theme="dark"][data-stage="tarot"] {
+html[data-theme='dark'][data-stage='tarot'] {
   color-scheme: dark;
   --bg: #071512;
   --bg-elev: #10241f;
@@ -341,7 +341,7 @@ textarea {
   padding: 0;
   background: transparent;
   border-bottom: 1px solid var(--line);
-  font-family: "Noto Sans SC", sans-serif;
+  font-family: 'Noto Sans SC', sans-serif;
   font-size: 0.95rem;
   line-height: 1;
 }
@@ -384,7 +384,7 @@ textarea {
   white-space: nowrap;
 }
 
-.rooms a[aria-current="page"] {
+.rooms a[aria-current='page'] {
   color: var(--ink);
   border-bottom-color: var(--accent);
 }
@@ -455,11 +455,11 @@ textarea {
   transition: transform 220ms ease;
 }
 
-.scheme[data-choice="light"] .scheme-thumb {
+.scheme[data-choice='light'] .scheme-thumb {
   transform: translateX(2rem);
 }
 
-.scheme[data-choice="dark"] .scheme-thumb {
+.scheme[data-choice='dark'] .scheme-thumb {
   transform: translateX(4rem);
 }
 
@@ -525,7 +525,7 @@ h4 {
 .cite-role {
   margin: 0;
   color: var(--ink);
-  font-family: "Noto Serif SC", serif;
+  font-family: 'Noto Serif SC', serif;
   font-size: 0.95rem;
   font-weight: 600;
   letter-spacing: 0;
@@ -648,7 +648,7 @@ h4 {
   place-items: center;
   border: 2px solid #8f2d2a;
   color: #8f2d2a;
-  font-family: "Noto Serif SC", serif;
+  font-family: 'Noto Serif SC', serif;
   font-size: 1.15rem;
   line-height: 1;
   transform: rotate(-8deg);
@@ -662,7 +662,7 @@ h4 {
   border: 1px solid #d4b36a;
   border-radius: 0.22rem;
   color: #d4b36a;
-  font-family: "Newsreader", "Noto Serif SC", serif;
+  font-family: 'Newsreader', 'Noto Serif SC', serif;
   font-size: 0.95rem;
   line-height: 1;
   box-shadow:
@@ -687,8 +687,8 @@ h4 {
 
 .ask,
 .ledger,
-[data-stage="zhouyi"] .ritual,
-[data-stage="zhouyi"] .outcome {
+[data-stage='zhouyi'] .ritual,
+[data-stage='zhouyi'] .outcome {
   background: var(--slip);
   color: var(--slip-ink);
   border: 1px solid var(--slip-line);
@@ -725,7 +725,7 @@ h4 {
 }
 
 textarea,
-input[type="text"],
+input[type='text'],
 .number-fields input,
 .copy-fallback,
 .plain-fallback {
@@ -747,7 +747,7 @@ textarea::placeholder {
   color: var(--ink-soft);
 }
 
-[data-stage="tarot"] .stage-main {
+[data-stage='tarot'] .stage-main {
   background-color: var(--felt);
   background-image: var(--felt-image);
   border-radius: 1.6rem;
@@ -757,22 +757,22 @@ textarea::placeholder {
     0 24px 50px rgba(0, 0, 0, 0.16);
 }
 
-[data-stage="tarot"] .ritual {
+[data-stage='tarot'] .ritual {
   color: var(--on-felt);
   padding: 0.25rem 0.35rem 0.1rem;
 }
 
-[data-stage="tarot"] .ritual .fine,
-[data-stage="tarot"] .ritual p {
+[data-stage='tarot'] .ritual .fine,
+[data-stage='tarot'] .ritual p {
   color: var(--on-felt-soft);
 }
 
-[data-stage="tarot"] .ritual legend {
+[data-stage='tarot'] .ritual legend {
   color: var(--on-felt-accent);
   font-family: var(--font-display);
 }
 
-[data-stage="tarot"] .outcome {
+[data-stage='tarot'] .outcome {
   background: transparent;
   color: var(--on-felt);
   border: 0;
@@ -780,11 +780,11 @@ textarea::placeholder {
   padding: 0;
 }
 
-[data-stage="tarot"] .outcome .result-meta,
-[data-stage="tarot"] .outcome .reading,
-[data-stage="tarot"] .outcome .support,
-[data-stage="tarot"] .outcome .empty,
-[data-stage="tarot"] .outcome .copy-fallback {
+[data-stage='tarot'] .outcome .result-meta,
+[data-stage='tarot'] .outcome .reading,
+[data-stage='tarot'] .outcome .support,
+[data-stage='tarot'] .outcome .empty,
+[data-stage='tarot'] .outcome .copy-fallback {
   display: block;
   background: var(--slip);
   color: var(--slip-ink);
@@ -859,29 +859,29 @@ textarea::placeholder {
 
 .convention label.is-selected,
 .mode-switch button.is-selected,
-.face-pair button[aria-pressed="true"] {
+.face-pair button[aria-pressed='true'] {
   border-color: var(--accent);
   background: var(--accent-soft);
   color: var(--ink);
 }
 
-[data-stage="tarot"] .convention label,
-[data-stage="tarot"] .mode-switch button,
-[data-stage="tarot"] .ritual .btn {
+[data-stage='tarot'] .convention label,
+[data-stage='tarot'] .mode-switch button,
+[data-stage='tarot'] .ritual .btn {
   background: transparent;
   color: var(--on-felt);
   border-color: var(--gold-line);
 }
 
-[data-stage="tarot"] .convention label.is-selected {
+[data-stage='tarot'] .convention label.is-selected {
   background: rgba(240, 215, 162, 0.14);
   border-color: var(--on-felt-accent);
   color: var(--on-felt);
 }
 
-[data-stage="tarot"] .mode-switch button.is-selected,
-[data-stage="tarot"] .ritual .btn-primary,
-[data-stage="tarot"] .outcome > .result-bar .btn-primary {
+[data-stage='tarot'] .mode-switch button.is-selected,
+[data-stage='tarot'] .ritual .btn-primary,
+[data-stage='tarot'] .outcome > .result-bar .btn-primary {
   background: var(--felt-accent);
   color: var(--felt-accent-ink);
   border-color: var(--felt-accent);
@@ -952,7 +952,7 @@ textarea::placeholder {
 }
 
 .cash-script {
-  font-family: "Noto Serif SC", serif;
+  font-family: 'Noto Serif SC', serif;
 }
 
 .cash-disc {
@@ -962,7 +962,7 @@ textarea::placeholder {
   transform-style: preserve-3d;
 }
 
-.cash[data-land="back"] .cash-disc {
+.cash[data-land='back'] .cash-disc {
   transform: rotateX(180deg);
 }
 
@@ -983,11 +983,11 @@ textarea::placeholder {
   transform: rotateX(180deg);
 }
 
-.cash.is-tossing[data-land="character"] .cash-disc {
+.cash.is-tossing[data-land='character'] .cash-disc {
   animation: toss-character 740ms cubic-bezier(0.16, 0.72, 0.24, 1) forwards;
 }
 
-.cash.is-tossing[data-land="back"] .cash-disc {
+.cash.is-tossing[data-land='back'] .cash-disc {
   animation: toss-back 740ms cubic-bezier(0.16, 0.72, 0.24, 1) forwards;
 }
 
@@ -1073,7 +1073,7 @@ textarea::placeholder {
   border-radius: 999px;
 }
 
-.coin-place[aria-pressed="true"] {
+.coin-place[aria-pressed='true'] {
   box-shadow: 0 0 0 2px #e7c27a;
 }
 

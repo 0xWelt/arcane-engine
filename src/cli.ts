@@ -1,24 +1,24 @@
-import { productName } from "./branding.ts";
-import type { Locale } from "./i18n/locale.ts";
-import { pick } from "./i18n/locale.ts";
-import { textFormat } from "./lib/text-format.ts";
+import { productName } from './branding.ts';
+import type { Locale } from './i18n/locale.ts';
+import { pick } from './i18n/locale.ts';
+import { textFormat } from './lib/text-format.ts';
 import {
   castTarot,
   type PositionSchemeId,
   type SpreadId,
   type TarotRecord,
-} from "./systems/tarot/cast.ts";
-import { parsePositions, parseSpread } from "./systems/tarot/spreads.ts";
+} from './systems/tarot/cast.ts';
+import { parsePositions, parseSpread } from './systems/tarot/spreads.ts';
 import {
   castZhouyi,
   parseNumberPair,
   type ZhouyiMethod,
   type ZhouyiRecord,
-} from "./systems/zhouyi/cast.ts";
+} from './systems/zhouyi/cast.ts';
 
-export function usage(locale: Locale = "zh-Hans"): string {
-  if (locale === "en") {
-    return `${productName("en")} — cast a hexagram or draw cards, and print a structured record.
+export function usage(locale: Locale = 'zh-Hans'): string {
+  if (locale === 'en') {
+    return `${productName('en')} — cast a hexagram or draw cards, and print a structured record.
 plainText opens by asking an agent to interpret from the texts in the record.
 
 Usage:
@@ -52,7 +52,7 @@ See AGENTS.md, .agents/skills/arcane-engine/SKILL.md,
 and the skill for each system.
 `;
   }
-  return `${productName("zh-Hans")} — 起卦或抽牌，打印一份结构化记录。
+  return `${productName('zh-Hans')} — 起卦或抽牌，打印一份结构化记录。
 plainText 开头请 agent 按记录里的原文帮助解释。
 
 Usage:
@@ -87,7 +87,7 @@ Options:
 `;
 }
 
-export const USAGE = usage("zh-Hans");
+export const USAGE = usage('zh-Hans');
 
 export interface CliIo {
   stdout: (text: string) => void;
@@ -104,14 +104,14 @@ const defaultIo: CliIo = {
 };
 
 export type ParsedCli =
-  | { kind: "help" }
-  | { kind: "error"; message: string }
+  | { kind: 'help' }
+  | { kind: 'error'; message: string }
   | {
-      kind: "cast";
+      kind: 'cast';
       question?: string;
       method?: ZhouyiMethod;
       numbers?: string;
-      format: "json" | "text";
+      format: 'json' | 'text';
       system: string;
       spread?: SpreadId;
       positions?: PositionSchemeId;
@@ -120,7 +120,7 @@ export type ParsedCli =
     };
 
 function isMethod(value: string): value is ZhouyiMethod {
-  return value === "coins" || value === "numbers";
+  return value === 'coins' || value === 'numbers';
 }
 
 function looksLikeLauncher(arg: string): boolean {
@@ -128,7 +128,7 @@ function looksLikeLauncher(arg: string): boolean {
 }
 
 export function normalizeArgv(argv: string[]): string[] {
-  const args = argv[0] === "--" ? argv.slice(1) : argv;
+  const args = argv[0] === '--' ? argv.slice(1) : argv;
   let start = 0;
   while (start < args.length && looksLikeLauncher(args[start])) start += 1;
   return args.slice(start);
@@ -151,7 +151,7 @@ function takeTokens(
   } else {
     index += 1;
   }
-  while (gathered.length < needed && index < args.length && !args[index].startsWith("-")) {
+  while (gathered.length < needed && index < args.length && !args[index].startsWith('-')) {
     gathered.push(args[index]);
     index += 1;
   }
@@ -163,15 +163,15 @@ function takeTokens(
 
 export function parseLocaleFlag(raw: string): Locale {
   const value = raw.trim();
-  if (value === "zh-Hans" || value === "zh" || value === "zh-CN") return "zh-Hans";
-  if (value === "en" || value.toLowerCase().startsWith("en-")) return "en";
+  if (value === 'zh-Hans' || value === 'zh' || value === 'zh-CN') return 'zh-Hans';
+  if (value === 'en' || value.toLowerCase().startsWith('en-')) return 'en';
   throw new Error(`--locale 只能是 zh-Hans 或 en，收到 ${raw}`);
 }
 
 function parseReversals(raw: string): boolean {
   const value = raw.trim().toLowerCase();
-  if (["on", "true", "yes", "1", "allow", "allowed"].includes(value)) return true;
-  if (["off", "false", "no", "0", "deny", "none"].includes(value)) return false;
+  if (['on', 'true', 'yes', '1', 'allow', 'allowed'].includes(value)) return true;
+  if (['off', 'false', 'no', '0', 'deny', 'none'].includes(value)) return false;
   throw new Error(`--reversals 只能是 on 或 off，收到 ${raw}`);
 }
 
@@ -181,38 +181,38 @@ export function parseArgv(argv: string[]): ParsedCli {
   let question: string | undefined;
   let method: ZhouyiMethod | undefined;
   let numbers: string | undefined;
-  let format: "json" | "text" = "json";
-  let system = "zhouyi";
+  let format: 'json' | 'text' = 'json';
+  let system = 'zhouyi';
   let spread: SpreadId | undefined;
   let positions: PositionSchemeId | undefined;
   let reversals: boolean | undefined;
-  let locale: Locale = "zh-Hans";
+  let locale: Locale = 'zh-Hans';
 
   let i = 0;
   while (i < args.length) {
     const arg = args[i];
-    if (arg === "-h" || arg === "--help" || arg === "help") {
-      return { kind: "help" };
+    if (arg === '-h' || arg === '--help' || arg === 'help') {
+      return { kind: 'help' };
     }
-    if (!arg.startsWith("-") && command === undefined && i === 0) {
+    if (!arg.startsWith('-') && command === undefined && i === 0) {
       command = arg;
       i += 1;
       continue;
     }
     try {
-      if (arg === "--question" || arg.startsWith("--question=") || arg === "-q") {
-        const flag = arg === "-q" ? "-q" : "--question";
+      if (arg === '--question' || arg.startsWith('--question=') || arg === '-q') {
+        const flag = arg === '-q' ? '-q' : '--question';
         const taken = takeTokens(args, i, flag, 1);
-        question = taken.values.join(" ");
+        question = taken.values.join(' ');
         i = taken.next;
         continue;
       }
-      if (arg === "--method" || arg.startsWith("--method=")) {
-        const taken = takeTokens(args, i, "--method", 1);
-        const value = taken.values.join(" ");
+      if (arg === '--method' || arg.startsWith('--method=')) {
+        const taken = takeTokens(args, i, '--method', 1);
+        const value = taken.values.join(' ');
         if (!isMethod(value)) {
           return {
-            kind: "error",
+            kind: 'error',
             message: `--method 只能是 coins 或 numbers，收到 ${value}`,
           };
         }
@@ -221,63 +221,63 @@ export function parseArgv(argv: string[]): ParsedCli {
         continue;
       }
       if (
-        arg === "--manual" ||
-        arg.startsWith("--manual=") ||
-        arg === "--convention" ||
-        arg.startsWith("--convention=")
+        arg === '--manual' ||
+        arg.startsWith('--manual=') ||
+        arg === '--convention' ||
+        arg.startsWith('--convention=')
       ) {
         return {
-          kind: "error",
-          message: "三钱法一次摇完六爻，字面计 2、光背计 3。两数起卦用 --numbers。",
+          kind: 'error',
+          message: '三钱法一次摇完六爻，字面计 2、光背计 3。两数起卦用 --numbers。',
         };
       }
-      if (arg === "--numbers" || arg.startsWith("--numbers=")) {
-        const taken = takeTokens(args, i, "--numbers", 2);
-        numbers = taken.values.join(",");
+      if (arg === '--numbers' || arg.startsWith('--numbers=')) {
+        const taken = takeTokens(args, i, '--numbers', 2);
+        numbers = taken.values.join(',');
         i = taken.next;
         continue;
       }
-      if (arg === "--format" || arg.startsWith("--format=")) {
-        const taken = takeTokens(args, i, "--format", 1);
-        const value = taken.values.join(" ");
-        if (value !== "json" && value !== "text") {
-          return { kind: "error", message: `--format 只能是 json 或 text，收到 ${value}` };
+      if (arg === '--format' || arg.startsWith('--format=')) {
+        const taken = takeTokens(args, i, '--format', 1);
+        const value = taken.values.join(' ');
+        if (value !== 'json' && value !== 'text') {
+          return { kind: 'error', message: `--format 只能是 json 或 text，收到 ${value}` };
         }
         format = value;
         i = taken.next;
         continue;
       }
-      if (arg === "--locale" || arg.startsWith("--locale=")) {
-        const taken = takeTokens(args, i, "--locale", 1);
-        locale = parseLocaleFlag(taken.values.join(" "));
+      if (arg === '--locale' || arg.startsWith('--locale=')) {
+        const taken = takeTokens(args, i, '--locale', 1);
+        locale = parseLocaleFlag(taken.values.join(' '));
         i = taken.next;
         continue;
       }
-      if (arg === "--system" || arg.startsWith("--system=")) {
-        const taken = takeTokens(args, i, "--system", 1);
-        system = taken.values.join(" ");
+      if (arg === '--system' || arg.startsWith('--system=')) {
+        const taken = takeTokens(args, i, '--system', 1);
+        system = taken.values.join(' ');
         i = taken.next;
         continue;
       }
-      if (arg === "--spread" || arg.startsWith("--spread=")) {
-        const taken = takeTokens(args, i, "--spread", 1);
-        spread = parseSpread(taken.values.join(" "));
+      if (arg === '--spread' || arg.startsWith('--spread=')) {
+        const taken = takeTokens(args, i, '--spread', 1);
+        spread = parseSpread(taken.values.join(' '));
         i = taken.next;
         continue;
       }
-      if (arg === "--positions" || arg.startsWith("--positions=")) {
-        const taken = takeTokens(args, i, "--positions", 1);
-        positions = parsePositions(taken.values.join(" "));
+      if (arg === '--positions' || arg.startsWith('--positions=')) {
+        const taken = takeTokens(args, i, '--positions', 1);
+        positions = parsePositions(taken.values.join(' '));
         i = taken.next;
         continue;
       }
-      if (arg === "--no-reversals") {
+      if (arg === '--no-reversals') {
         reversals = false;
         i += 1;
         continue;
       }
-      if (arg === "--reversals") {
-        if (i + 1 < args.length && !args[i + 1].startsWith("-")) {
+      if (arg === '--reversals') {
+        if (i + 1 < args.length && !args[i + 1].startsWith('-')) {
           reversals = parseReversals(args[i + 1]);
           i += 2;
         } else {
@@ -286,19 +286,19 @@ export function parseArgv(argv: string[]): ParsedCli {
         }
         continue;
       }
-      if (arg.startsWith("--reversals=")) {
-        reversals = parseReversals(arg.slice("--reversals=".length));
+      if (arg.startsWith('--reversals=')) {
+        reversals = parseReversals(arg.slice('--reversals='.length));
         i += 1;
         continue;
       }
     } catch (error) {
-      return { kind: "error", message: error instanceof Error ? error.message : String(error) };
+      return { kind: 'error', message: error instanceof Error ? error.message : String(error) };
     }
-    return { kind: "error", message: `未知参数：${arg}` };
+    return { kind: 'error', message: `未知参数：${arg}` };
   }
 
-  if (command !== undefined && command !== "cast") {
-    return { kind: "error", message: `未知命令：${command}` };
+  if (command !== undefined && command !== 'cast') {
+    return { kind: 'error', message: `未知命令：${command}` };
   }
 
   if (
@@ -310,11 +310,11 @@ export function parseArgv(argv: string[]): ParsedCli {
     positions === undefined &&
     reversals === undefined
   ) {
-    return { kind: "error", message: "需要命令 cast，或传入 --question。" };
+    return { kind: 'error', message: '需要命令 cast，或传入 --question。' };
   }
 
   return {
-    kind: "cast",
+    kind: 'cast',
     question,
     method,
     numbers,
@@ -327,24 +327,24 @@ export function parseArgv(argv: string[]): ParsedCli {
   };
 }
 
-function validateCast(parsed: Extract<ParsedCli, { kind: "cast" }>): string | undefined {
+function validateCast(parsed: Extract<ParsedCli, { kind: 'cast' }>): string | undefined {
   const locale = parsed.locale;
   if (!parsed.question?.trim()) {
-    return pick(locale, "需要问题（--question）。", "A question is required (--question).");
+    return pick(locale, '需要问题（--question）。', 'A question is required (--question).');
   }
-  if (parsed.system !== "zhouyi" && parsed.system !== "tarot") {
+  if (parsed.system !== 'zhouyi' && parsed.system !== 'tarot') {
     return pick(
       locale,
       `未知体系：${parsed.system}。可用：zhouyi、tarot。`,
       `Unknown system: ${parsed.system}. Use zhouyi or tarot.`,
     );
   }
-  if (parsed.system === "tarot") {
+  if (parsed.system === 'tarot') {
     if (parsed.method || parsed.numbers) {
       return pick(
         locale,
-        "塔罗请用 --spread、--positions 与 --reversals。",
-        "For Tarot, use --spread, --positions, and --reversals.",
+        '塔罗请用 --spread、--positions 与 --reversals。',
+        'For Tarot, use --spread, --positions, and --reversals.',
       );
     }
     return undefined;
@@ -352,64 +352,64 @@ function validateCast(parsed: Extract<ParsedCli, { kind: "cast" }>): string | un
   if (parsed.spread || parsed.positions || parsed.reversals !== undefined) {
     return pick(
       locale,
-      "周易请用 --method 与 --numbers。",
-      "For Zhouyi, use --method and --numbers.",
+      '周易请用 --method 与 --numbers。',
+      'For Zhouyi, use --method and --numbers.',
     );
   }
   const method = inferredMethod(parsed);
   if (!method) {
     return pick(
       locale,
-      "无法判断起卦方法。请使用 --method coins 或 --method numbers。",
-      "The cast method is missing. Use --method coins or --method numbers.",
+      '无法判断起卦方法。请使用 --method coins 或 --method numbers。',
+      'The cast method is missing. Use --method coins or --method numbers.',
     );
   }
-  if (method === "numbers" && !parsed.numbers) {
+  if (method === 'numbers' && !parsed.numbers) {
     return pick(
       locale,
-      "数字起卦需要 --numbers 两个正整数，例如 --numbers 8,4。",
-      "A two-number cast needs --numbers, two positive integers, for example --numbers 8,4.",
+      '数字起卦需要 --numbers 两个正整数，例如 --numbers 8,4。',
+      'A two-number cast needs --numbers, two positive integers, for example --numbers 8,4.',
     );
   }
-  if (method === "coins" && parsed.numbers) {
+  if (method === 'coins' && parsed.numbers) {
     return pick(
       locale,
-      "两数起卦请加上 --method numbers。",
-      "A two-number cast needs --method numbers.",
+      '两数起卦请加上 --method numbers。',
+      'A two-number cast needs --method numbers.',
     );
   }
   return undefined;
 }
 
-function inferredMethod(parsed: Extract<ParsedCli, { kind: "cast" }>): ZhouyiMethod | undefined {
+function inferredMethod(parsed: Extract<ParsedCli, { kind: 'cast' }>): ZhouyiMethod | undefined {
   if (parsed.method) return parsed.method;
-  if (parsed.numbers) return "numbers";
-  return "coins";
+  if (parsed.numbers) return 'numbers';
+  return 'coins';
 }
 
 export type CastRecord = ZhouyiRecord | TarotRecord;
 
-export function executeCast(parsed: Extract<ParsedCli, { kind: "cast" }>): CastRecord {
-  if (parsed.system === "tarot") {
+export function executeCast(parsed: Extract<ParsedCli, { kind: 'cast' }>): CastRecord {
+  if (parsed.system === 'tarot') {
     return castTarot({
-      question: parsed.question ?? "",
+      question: parsed.question ?? '',
       spread: parsed.spread,
       positions: parsed.positions,
       reversals: parsed.reversals,
       locale: parsed.locale,
     });
   }
-  const method = inferredMethod(parsed) ?? "coins";
+  const method = inferredMethod(parsed) ?? 'coins';
   return castZhouyi({
-    question: parsed.question ?? "",
+    question: parsed.question ?? '',
     method,
     numbers: parsed.numbers ? parseNumberPair(parsed.numbers) : undefined,
     locale: parsed.locale,
   });
 }
 
-export function formatRecord(record: CastRecord, format: "json" | "text"): string {
-  if (format === "text") return textFormat(record.plainText);
+export function formatRecord(record: CastRecord, format: 'json' | 'text'): string {
+  if (format === 'text') return textFormat(record.plainText);
   return `${JSON.stringify(record, null, 2)}\n`;
 }
 
@@ -418,15 +418,15 @@ function localeOfArgv(argv: string[]): Locale {
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index];
     try {
-      if (arg === "--locale" && args[index + 1] && !args[index + 1].startsWith("-")) {
+      if (arg === '--locale' && args[index + 1] && !args[index + 1].startsWith('-')) {
         return parseLocaleFlag(args[index + 1]);
       }
-      if (arg.startsWith("--locale=")) return parseLocaleFlag(arg.slice("--locale=".length));
+      if (arg.startsWith('--locale=')) return parseLocaleFlag(arg.slice('--locale='.length));
     } catch {
-      return "zh-Hans";
+      return 'zh-Hans';
     }
   }
-  return "zh-Hans";
+  return 'zh-Hans';
 }
 
 export async function main(
@@ -434,13 +434,13 @@ export async function main(
   io: CliIo = defaultIo,
 ): Promise<number> {
   const parsed = parseArgv(argv);
-  if (parsed.kind === "help") {
+  if (parsed.kind === 'help') {
     const helpLocale = localeOfArgv(argv);
     const text = usage(helpLocale);
-    io.stdout(text.endsWith("\n") ? text : `${text}\n`);
+    io.stdout(text.endsWith('\n') ? text : `${text}\n`);
     return 0;
   }
-  if (parsed.kind === "error") {
+  if (parsed.kind === 'error') {
     io.stderr(`${parsed.message}\n\n${usage(localeOfArgv(argv))}`);
     return 1;
   }

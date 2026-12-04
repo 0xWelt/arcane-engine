@@ -1,8 +1,8 @@
-import { useState } from "react";
-import { deskCopy, systemName } from "../i18n/copy.ts";
-import { useLocale } from "../i18n/context.tsx";
-import { replayTime, replayTitle } from "../i18n/replay.ts";
-import type { StoredReading } from "../systems/types.ts";
+import { useState } from 'react';
+import { deskCopy, systemName } from '../i18n/copy.ts';
+import { useLocale } from '../i18n/context.tsx';
+import { replayTime, replayTitle } from '../i18n/replay.ts';
+import type { StoredReading } from '../systems/types.ts';
 
 export function History({
   records,
@@ -49,11 +49,11 @@ export function History({
           {records.map((item) => {
             const active = item.id === activeId;
             return (
-              <li key={item.id} className={active ? "is-active" : ""}>
+              <li key={item.id} className={active ? 'is-active' : ''}>
                 <button
                   type="button"
                   className="history-open"
-                  aria-current={active ? "true" : undefined}
+                  aria-current={active ? 'true' : undefined}
                   onClick={() => {
                     setConfirmClear(false);
                     onOpen(item);

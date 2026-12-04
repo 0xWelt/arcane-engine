@@ -1,8 +1,8 @@
-import { useId } from "react";
-import { deskCopy } from "../../i18n/copy.ts";
-import { useLocale } from "../../i18n/context.tsx";
-import { LINE_PLACES, VALUE_EN } from "../../i18n/glossary.ts";
-import { LINE_POSITIONS, VALUE_NAME, isMoving, type CoinFace, type LineValue } from "./engine.ts";
+import { useId } from 'react';
+import { deskCopy } from '../../i18n/copy.ts';
+import { useLocale } from '../../i18n/context.tsx';
+import { LINE_PLACES, VALUE_EN } from '../../i18n/glossary.ts';
+import { LINE_POSITIONS, VALUE_NAME, isMoving, type CoinFace, type LineValue } from './engine.ts';
 
 function CoinFaceArt({ face, raw, grain }: { face: CoinFace; raw: string; grain: boolean }) {
   return (
@@ -40,7 +40,7 @@ function CoinFaceArt({ face, raw, grain }: { face: CoinFace; raw: string; grain:
         <circle cx="40" cy="40" r="33.4" fill="none" stroke="#f6e4b6" strokeWidth="1.15" />
         <circle cx="40" cy="40" r="30.4" fill="none" stroke="#6b4018" strokeWidth="0.7" />
         <ellipse cx="28" cy="24" rx="10" ry="6" fill="#fff4d4" opacity="0.28" />
-        {face === "back" ? (
+        {face === 'back' ? (
           <circle cx="40" cy="40" r="16.5" fill="none" stroke="#7a4e1c" strokeWidth="0.9" />
         ) : (
           <g className="cash-script" fill="#3c2410">
@@ -87,26 +87,26 @@ export function CashCoin({
   decorative?: boolean;
   label?: string;
 }) {
-  const raw = useId().replace(/:/g, "");
+  const raw = useId().replace(/:/g, '');
   const copy = deskCopy(useLocale());
-  const land: CoinFace = face ?? "character";
+  const land: CoinFace = face ?? 'character';
   const spoken =
     label ??
     (tossing
       ? copy.coinSpinning
-      : land === "back"
+      : land === 'back'
         ? copy.back
-        : land === "character"
+        : land === 'character'
           ? copy.character
           : copy.coin);
-  const size = small ? "cash is-small" : "cash";
-  const motion = tossing && !small ? " is-tossing" : "";
+  const size = small ? 'cash is-small' : 'cash';
+  const motion = tossing && !small ? ' is-tossing' : '';
 
   if (small) {
     return (
       <span
         className={size}
-        {...(decorative ? {} : { role: "img" as const, "aria-label": spoken })}
+        {...(decorative ? {} : { role: 'img' as const, 'aria-label': spoken })}
       >
         <CoinFaceArt face={land} raw={raw} grain={false} />
       </span>
@@ -117,7 +117,7 @@ export function CashCoin({
     <span
       className={`${size}${motion}`}
       data-land={land}
-      {...(decorative ? {} : { role: "img" as const, "aria-label": spoken })}
+      {...(decorative ? {} : { role: 'img' as const, 'aria-label': spoken })}
     >
       <span className="cash-disc">
         <span className="cash-side cash-character">
@@ -144,23 +144,23 @@ export function ThrowLog({
     <ol className="throw-log">
       {values.map((value, index) => (
         <li key={LINE_POSITIONS[index]}>
-          <span>{locale === "en" ? LINE_PLACES[index].en : LINE_POSITIONS[index]}</span>
+          <span>{locale === 'en' ? LINE_PLACES[index].en : LINE_POSITIONS[index]}</span>
           <span className="throw-coins">
             {(faces[index] ?? []).map((face, coin) => (
               <CashCoin key={coin} face={face} small />
             ))}
           </span>
           <span>
-            {locale === "en" ? VALUE_EN[VALUE_NAME[value]] : VALUE_NAME[value]} {value}
+            {locale === 'en' ? VALUE_EN[VALUE_NAME[value]] : VALUE_NAME[value]} {value}
           </span>
-          <span className={isMoving(value) ? "is-moving" : ""}>
+          <span className={isMoving(value) ? 'is-moving' : ''}>
             {isMoving(value)
-              ? locale === "en"
-                ? "moving"
-                : "动"
-              : locale === "en"
-                ? "static"
-                : "静"}
+              ? locale === 'en'
+                ? 'moving'
+                : '动'
+              : locale === 'en'
+                ? 'static'
+                : '静'}
           </span>
         </li>
       ))}

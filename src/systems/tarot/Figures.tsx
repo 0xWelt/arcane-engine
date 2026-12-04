@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
-import { deskCopy } from "../../i18n/copy.ts";
-import { useLocale } from "../../i18n/context.tsx";
-import { cardArtUrl } from "./art.ts";
-import type { TarotCard } from "./catalog.ts";
-import { orientationOf } from "./present.ts";
+import { useEffect, useState } from 'react';
+import { deskCopy } from '../../i18n/copy.ts';
+import { useLocale } from '../../i18n/context.tsx';
+import { cardArtUrl } from './art.ts';
+import type { TarotCard } from './catalog.ts';
+import { orientationOf } from './present.ts';
 
 /** Original back. A geometric star on a dark field, not a published deck back. */
 export function TarotCardBack() {
@@ -60,9 +60,9 @@ export function TarotCardFace({
   const copy = deskCopy(locale);
   const orientation = orientationOf(upright, locale);
   const alt =
-    locale === "en"
-      ? `${positionLabel ? `${positionLabel}, ` : ""}${card.nameEn} (${card.nameZh}, ${orientation})`
-      : `${positionLabel ? `${positionLabel}，` : ""}${card.nameZh}（${card.nameEn}，${orientation}）`;
+    locale === 'en'
+      ? `${positionLabel ? `${positionLabel}, ` : ''}${card.nameEn} (${card.nameZh}, ${orientation})`
+      : `${positionLabel ? `${positionLabel}，` : ''}${card.nameZh}（${card.nameEn}，${orientation}）`;
   const url = cardArtUrl(card.id);
   const [ready, setReady] = useState(false);
   const open = revealed && ready;
@@ -70,12 +70,12 @@ export function TarotCardFace({
   useEffect(() => {
     let live = true;
     const img = new Image();
-    img.decoding = "sync";
+    img.decoding = 'sync';
     img.src = url;
     const done = () => {
       if (live) setReady(true);
     };
-    if (typeof img.decode === "function") {
+    if (typeof img.decode === 'function') {
       img.decode().then(done).catch(done);
     } else {
       img.onload = done;
@@ -87,7 +87,7 @@ export function TarotCardFace({
   }, [url]);
 
   return (
-    <figure className={`tarot-card${upright ? "" : " is-reversed"}${open ? " is-open" : ""}`}>
+    <figure className={`tarot-card${upright ? '' : ' is-reversed'}${open ? ' is-open' : ''}`}>
       <div className="tarot-flip">
         <div className="tarot-flip-inner">
           <div className="tarot-flip-face tarot-flip-back">
@@ -95,9 +95,9 @@ export function TarotCardFace({
           </div>
           <div className="tarot-flip-face tarot-flip-front">
             <img
-              className={ready ? "tarot-card-art is-shown" : "tarot-card-art"}
+              className={ready ? 'tarot-card-art is-shown' : 'tarot-card-art'}
               src={url}
-              alt={open ? alt : ""}
+              alt={open ? alt : ''}
               width={480}
               height={828}
               decoding="sync"

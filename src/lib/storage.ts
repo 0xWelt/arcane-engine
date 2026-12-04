@@ -1,6 +1,6 @@
-import type { StoredReading } from "../systems/types.ts";
+import type { StoredReading } from '../systems/types.ts';
 
-const HISTORY_KEY = "arcane-engine.history.v1";
+const HISTORY_KEY = 'arcane-engine.history.v1';
 
 export function loadHistory(): StoredReading[] {
   try {
@@ -25,13 +25,13 @@ export function saveHistory(records: StoredReading[]): StoredReading[] {
 }
 
 function isReading(value: unknown): value is StoredReading {
-  if (!value || typeof value !== "object") return false;
+  if (!value || typeof value !== 'object') return false;
   const record = value as Partial<StoredReading>;
   return (
-    typeof record.id === "string" &&
-    typeof record.systemId === "string" &&
-    typeof record.question === "string" &&
-    typeof record.plainText === "string" &&
-    typeof record.title === "string"
+    typeof record.id === 'string' &&
+    typeof record.systemId === 'string' &&
+    typeof record.question === 'string' &&
+    typeof record.plainText === 'string' &&
+    typeof record.title === 'string'
   );
 }
