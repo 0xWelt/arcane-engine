@@ -2,12 +2,27 @@ import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdirSync, rmSync } from 'node:fs';
 import { createServer, type ServerResponse, type IncomingMessage } from 'node:http';
+import {
+  PORT,
+  createInvitation,
+  sharedKey,
+  openBox,
+  seal,
+  isAgent,
+  type AgentKind,
+  type Box,
+} from '../lib/channel.ts';
 import { importReading, type Reading, MAX_BYTES } from '../lib/record.ts';
 import { directory, socketPath, requestId, jsonBody, officialOrigin } from './protocol.ts';
 
 function respond(res: ServerResponse, status: number, body: unknown = null) {
-  res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-  res.end(JSON.stringify(body));
+  const text = status === 204 ? '' : JSON.stringify(body);
+  res.writeHead(status, {
+    'Content-Type': 'application/json',
+    'Cache-Control': 'no-store',
+    'Content-Length': Buffer.byteLength(text),
+  });
+  res.end(text);
 }
 function listener(handle: (req: IncomingMessage, res: ServerResponse) => Promise<void>) {
   const server = createServer(
@@ -22,7 +37,10 @@ function listener(handle: (req: IncomingMessage, res: ServerResponse) => Promise
 }
 const secret = () => randomBytes(32).toString('base64url');
 
-async function serve(origin: string, seconds: number) {
+async function serve(origin: string, seconds: number, invite: string, kind: AgentKind) {
+  if (!isAgent(kind)) throw new Error('Unknown agent');
+  const identity = await createInvitation();
+  const key = await sharedKey(identity, invite, origin);
   if (origin !== officialOrigin && !/^http:\/\/127\.0\.0\.1:\d{4,5}$/.test(origin))
     throw new Error('Invalid origin');
   if (!Number.isInteger(seconds) || seconds < 1 || seconds > 3600)
@@ -33,9 +51,7 @@ async function serve(origin: string, seconds: number) {
   const clean = () => rmSync(dir, { recursive: true, force: true });
   process.once('exit', clean);
   const expires = Date.now() + seconds * 1000;
-  let pairing: string | null = secret();
-  const token = secret();
-  let include = false;
+  let include: boolean | undefined;
   let request: { id: string; reading: Reading } | undefined;
   let waiter: ServerResponse | undefined;
   let receipt: string | undefined;
@@ -49,10 +65,6 @@ async function serve(origin: string, seconds: number) {
     const body = await jsonBody(req);
     if (closed || Date.now() >= expires) return respond(res, 410);
     switch (req.url) {
-      case '/pair':
-        return pairing
-          ? respond(res, 200, { code: 'AE1.' + port + '.' + pairing })
-          : respond(res, 409);
       case '/wait':
         if (waiter || receipt || received) return respond(res, 409);
         waiter = res;
@@ -103,8 +115,8 @@ async function serve(origin: string, seconds: number) {
   // No files, redirects, AI credentials or reply-writing endpoint on the browser port.
   const web = listener(async (req, res) => {
     const h = req.headers;
-    if (closed || h.host !== '127.0.0.1:' + port || h.origin !== origin) return respond(res, 403);
-    if (!['/pair', '/reading', '/status', '/disconnect'].includes(req.url ?? ''))
+    if (closed || h.host !== '127.0.0.1:' + PORT || h.origin !== origin) return respond(res, 403);
+    if (!['/hello', '/activate', '/reading', '/status', '/disconnect'].includes(req.url ?? ''))
       return respond(res, 404);
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
@@ -113,7 +125,7 @@ async function serve(origin: string, seconds: number) {
       const headers = h['access-control-request-headers']?.toString().toLowerCase().split(/,\s*/);
       if (
         h['access-control-request-method'] !== 'POST' ||
-        headers?.some((key) => !['authorization', 'content-type'].includes(key))
+        headers?.some((key) => key !== 'content-type')
       )
         return respond(res, 403);
       // Reuse a successful preflight for repeated polls, never beyond this session.
@@ -121,35 +133,50 @@ async function serve(origin: string, seconds: number) {
       const maxAge = Math.max(0, Math.min(300, Math.floor((expires - Date.now()) / 1000)));
       res.setHeader('Access-Control-Max-Age', String(maxAge));
       res.setHeader('Access-Control-Allow-Methods', 'POST');
-      res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
       if (h['access-control-request-private-network'] === 'true')
         res.setHeader('Access-Control-Allow-Private-Network', 'true');
       return respond(res, 204);
     }
     if (req.method !== 'POST') return respond(res, 405);
-    const expected = req.url === '/pair' ? pairing : pairing === null ? token : null;
-    if (!expected || h.authorization !== 'Bearer ' + expected) return respond(res, 403);
-    const body = await jsonBody(req, req.url === '/reading' ? MAX_BYTES : 256);
-    if (closed || Date.now() >= expires) return respond(res, 410);
-    if (req.url === '/pair') {
-      if (!pairing || typeof body.include !== 'boolean' || Object.keys(body).length !== 1)
-        return respond(res, 403);
-      pairing = null;
-      include = body.include;
-      return respond(res, 200, { token, expires });
+    if (req.url === '/hello') {
+      const { nonce } = await jsonBody(req, 128);
+      if (include !== undefined || typeof nonce !== 'string' || !/^[a-f0-9-]{36}$/.test(nonce))
+        return respond(res, 409);
+      const proof = await seal(key, 'hello ' + nonce, { expires, agent: kind, waiting: !!waiter });
+      return respond(res, 200, { publicKey: identity.publicKey, proof });
     }
-    if (req.url === '/disconnect' && body === null) return cancel(res);
+    const packet: Box = await jsonBody(req, req.url === '/reading' ? 2 * MAX_BYTES : 512);
+    const body = await openBox(key, 'request ' + req.url, packet);
+    if (closed || Date.now() >= expires) return respond(res, 410);
+    const success = async (result: unknown) => {
+      const box = await seal(key, 'response ' + req.url + ' ' + packet.iv, result);
+      respond(res, 200, box);
+    };
+    if (req.url === '/activate') {
+      if (include !== undefined || !waiter || typeof body?.include !== 'boolean')
+        return respond(res, 409);
+      include = body.include;
+      return success({ ready: true, include });
+    }
+    if (include === undefined) return respond(res, 403);
+    if (req.url === '/disconnect' && body === null) {
+      closed = true;
+      res.once('finish', close);
+      return success({ closed: true });
+    }
     if (req.url === '/status' && body === null)
-      return respond(res, 200, {
+      return success({
         id: request?.id ?? null,
         received,
         answer: answer ?? null,
+        waiting: !!waiter,
       });
     if (
       req.url !== '/reading' ||
-      Object.keys(body).length !== 2 ||
-      typeof body.id !== 'string' ||
+      typeof body?.id !== 'string' ||
       !requestId.test(body.id) ||
+      Object.keys(body).length !== 2 ||
       body.reading?.schemaVersion !== 1
     )
       return respond(res, 400);
@@ -159,10 +186,11 @@ async function serve(origin: string, seconds: number) {
       if (request.id !== body.id || JSON.stringify(request.reading) !== JSON.stringify(reading))
         return respond(res, 409);
     } else {
+      if (!waiter) return respond(res, 409);
       request = { id: body.id, reading };
       deliver();
     }
-    respond(res, 200, { accepted: request.id });
+    return success({ accepted: request.id });
   });
   function cancel(res: ServerResponse) {
     closed = true;
@@ -181,23 +209,35 @@ async function serve(origin: string, seconds: number) {
   const timer = setTimeout(close, seconds * 1000);
   process.once('SIGINT', close);
   process.once('SIGTERM', close);
-  let port = 0;
   if (Buffer.byteLength(socketPath(session)) >= 104) throw new Error('Temporary path too long');
   agent.listen(socketPath(session));
   await once(agent, 'listening');
-  web.listen(0, '127.0.0.1');
+  web.listen({ port: PORT, host: '127.0.0.1', exclusive: true });
   await once(web, 'listening');
-  const address = web.address();
-  if (!address || typeof address === 'string') throw new Error('Loopback unavailable');
-  port = address.port;
   return { session, expires, close };
 }
 
-process.once('message', ({ origin, seconds }: { origin: string; seconds: number }) => {
-  void serve(origin, seconds)
-    .then(({ session, expires, close }) => {
-      if (!process.connected) return close();
-      process.send?.({ session, expires });
-    })
-    .catch(() => process.exit(1));
-});
+process.once(
+  'message',
+  ({
+    origin,
+    seconds,
+    invite,
+    agent,
+  }: {
+    origin: string;
+    seconds: number;
+    invite: string;
+    agent: AgentKind;
+  }) => {
+    void serve(origin, seconds, invite, agent)
+      .then(({ session, expires, close }) => {
+        if (!process.connected) return close();
+        process.send?.({ session, expires });
+      })
+      .catch((error: NodeJS.ErrnoException) => {
+        if (!process.send || !process.connected) process.exit(1);
+        process.send({ error: error.code ?? 'START_FAILED' }, () => process.exit(1));
+      });
+  },
+);

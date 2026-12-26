@@ -1,0 +1,70 @@
+import {
+  PORT,
+  createInvitation,
+  sharedKey,
+  openBox,
+  seal,
+  isAgent,
+  type Invitation,
+} from '../lib/channel.ts';
+
+export { createInvitation };
+const base = 'http://127.0.0.1:' + PORT;
+
+async function post(path: string, body: unknown, signal: AbortSignal) {
+  const res = await fetch(base + path, {
+    method: 'POST',
+    mode: 'cors',
+    credentials: 'omit',
+    redirect: 'error',
+    referrerPolicy: 'no-referrer',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!res.ok || res.headers.get('content-type') !== 'application/json')
+    throw new Error('Unexpected service');
+  const size = Number(res.headers.get('content-length'));
+  if (!size || size > (path === '/status' ? 300000 : 2048)) throw new Error('Invalid response');
+  return res.json();
+}
+
+export async function send(
+  key: CryptoKey,
+  path: '/reading' | '/disconnect' | '/status' | '/activate',
+  body: unknown,
+  signal: AbortSignal,
+) {
+  const message = await seal(key, 'request ' + path, body);
+  const response = await post(path, message, signal);
+  return openBox(key, 'response ' + path + ' ' + message.iv, response);
+}
+
+export async function welcome(invite: Invitation, include: boolean, signal: AbortSignal) {
+  const nonce = crypto.randomUUID();
+  let raw;
+  try {
+    raw = await post('/hello', { nonce }, signal);
+  } catch (error) {
+    // A refused connection and a denied browser permission both surface as TypeError.
+    // Retry only the empty greeting. Never probe a different address or send a reading here.
+    if (error instanceof TypeError && !signal.aborted) return null;
+    throw error;
+  }
+  const key = await sharedKey(invite, raw.publicKey, location.origin);
+  const proof = await openBox(key, 'hello ' + nonce, raw.proof);
+  if (
+    !isAgent(proof.agent) ||
+    !Number.isSafeInteger(proof.expires) ||
+    proof.expires > Date.now() + 3600000
+  )
+    throw new Error('Invalid session');
+  if (proof.expires <= Date.now()) return 'expired' as const;
+  if (proof.waiting !== true) return null;
+  const ready = await send(key, '/activate', { include }, signal);
+  if (ready.ready !== true || ready.include !== include) throw new Error('Activation failed');
+  // A browser permission prompt can outlive even a successful activation.
+  if (proof.expires <= Date.now()) return 'expired' as const;
+  return { key, agent: proof.agent, expires: proof.expires as number };
+}

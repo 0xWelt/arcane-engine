@@ -46,9 +46,11 @@ export function App() {
   const linkedRecord = useRef<StoredReading | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [deletion, setDeletion] = useState<'cleared' | 'failed' | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [attempt, setAttempt] = useState<AgentState | null>(null);
   // Replies belong to this page only. Keep them out of history, exports and future pairings.
-  const [answers, setAnswers] = useState(() => new Map<string, string>());
+  const [answers, setAnswers] = useState(
+    () => new Map<string, Pick<AgentState, 'answer' | 'agent'>>(),
+  );
   const locale = useLocale();
   const en = locale === 'en';
   const route = useMemo(() => parseRoute(pathname, base), [pathname, base]);
@@ -58,9 +60,9 @@ export function App() {
   useEffect(
     () =>
       link.subscribe(() => {
-        const { recordId, answer, phase } = link.snapshot();
+        const { recordId, answer, phase, agent } = link.snapshot();
         if (phase === 'answered' && recordId && answer)
-          setAnswers((previous) => new Map(previous).set(recordId, answer));
+          setAnswers((previous) => new Map(previous).set(recordId, { answer, agent }));
       }),
     [link],
   );
@@ -180,7 +182,7 @@ export function App() {
   const answer = record && answers.get(record.id);
   const readingState: AgentState =
     record && answer && record.id !== agent.recordId
-      ? { phase: 'answered', include: false, recordId: record.id, answer }
+      ? { phase: 'answered', include: false, recordId: record.id, ...answer }
       : agent;
   return (
     <div className="desk">
@@ -191,7 +193,10 @@ export function App() {
             state={agent}
             link={link}
             onExpanded={setConnecting}
-            busy={busy}
+            busy={!!attempt}
+            sharingNow={
+              !!attempt?.generation && attempt.generation === agent.generation && !agent.recordId
+            }
           />
         }
         onHistory={() => setArchive(true)}
@@ -254,7 +259,7 @@ export function App() {
             onNew={() => resetVisit()}
             agent={readingState}
             link={link}
-            onBusy={setBusy}
+            onBusy={(busy) => setAttempt(busy ? link.snapshot() : null)}
             onComplete={onComplete}
           />
         </CuePaused>

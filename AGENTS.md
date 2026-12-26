@@ -19,7 +19,7 @@ vp exec node bin/arcane-engine.js cast --question "这件事可做吗"
 vp exec node bin/arcane-engine.js cast --system tarot --question "这件事可做吗"
 ```
 
-直接读 stdout 的单份 JSON。已有记录可在官网导入。本机配对用 `connect`、`pair`、`wait`、`reply`、`cancel`，详见[使用指引](docs/usage.md)。
+直接读 stdout 的单份 JSON。已有记录可在官网导入。本机连接按官网复制的公开邀请用 `connect`、`wait`、`reply`、`cancel`，详见[使用指引](docs/usage.md)。
 
 `vp dev`（端口 **43123**）是给人用的桌面，不是 agent 的默认路径。
 
@@ -61,4 +61,4 @@ vp exec node bin/arcane-engine.js cast --question "这件事可做吗"
 2. 界面只复用这套核心，不要在 UI 里另写一套规则。
 3. 导出 `DivinationSystem`（见 `src/systems/types.ts`），并接好 `--system <id>`。
 4. 解释规则写入 `.agents/skills/<id>/SKILL.md`，给 agent 在拿到记录之后使用。原文和步骤放进同目录的 `reference/`。不要把 skill 写成给人上课的课程，也不要把细则写进 README。用法 skill 只写如何调用引擎。`.claude/skills` 是指向 `../.agents/skills` 的符号链接，不要改成普通目录。
-5. 不要在引擎里生成解释。只交记录和应当阅读的文本。官网是唯一前端，未配对不探测本机。用户显式提交配对码后，只联系对应的限时回环服务。本机通信不提供网页，不加公共后端、账户或内置模型。署名用 0xWelt，不要用本名。
+5. 不要在引擎里生成解释。只交记录和应当阅读的文本。官网是唯一前端，用户复制完整启动指令前不探测本机。只联系固定的限时回环服务，核对本页邀请和 wait 状态后才连接。本机通信不提供网页，不加公共后端、账户或内置模型。署名用 0xWelt，不要用本名。

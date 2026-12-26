@@ -1,15 +1,19 @@
 import { replayRecord, type Reading } from '../lib/record.ts';
 import type { StoredReading } from '../systems/types.ts';
+import { validPublicKey, type Invitation, type AgentKind } from '../lib/channel.ts';
+import { welcome, send } from './bridge.ts';
+declare const __ARCANE_REVISION__: string;
 
 type Phase =
   | 'off'
   | 'pairing'
   | 'timeout'
-  | 'malformed'
   | 'invalid'
   | 'ready'
+  | 'checking'
   | 'sending'
   | 'waiting'
+  | 'unclaimed'
   | 'received'
   | 'answered'
   | 'failed'
@@ -18,6 +22,7 @@ type Phase =
   | 'expired';
 export interface AgentState {
   phase: Phase;
+  agent?: AgentKind;
   generation?: symbol;
   include: boolean;
   recordId?: string;
@@ -26,16 +31,16 @@ export interface AgentState {
 type Channel = {
   readonly generation: symbol;
   readonly include: boolean;
-  base: string;
-  token: string;
+  key: CryptoKey;
   expires: number;
   checked?: boolean;
+  accepted?: boolean;
   payload?: { id: string; reading: Reading };
 };
 
 type Page = Pick<Location, 'origin' | 'pathname'>;
 
-function target(page: Page) {
+export function target(page: Page) {
   const room = /^\/(?:zhouyi\/?|tarot\/?)?$/;
   const project = /^\/arcane-engine\/(?:zhouyi\/?|tarot\/?)?$/;
   if (page.origin === 'https://0xwelt.github.io' && project.test(page.pathname)) return 'official';
@@ -54,45 +59,44 @@ export function currentPage(): Page | null {
   return location;
 }
 
-export function pairingInstruction(page: Page | null, en: boolean): string | null {
+const revision = typeof __ARCANE_REVISION__ === 'string' ? __ARCANE_REVISION__ : '';
+export function pairingInstruction(
+  page: Page | null,
+  en: boolean,
+  publicKey: string,
+  sha = revision,
+): string | null {
   const site = page ? target(page) : null;
-  if (site === null) return null;
-  if (site === 'official')
-    return en
-      ? 'Use the Arcane Engine skill from https://github.com/0xWelt/arcane-engine on this computer. If needed, help me set it up first. Start one connection, show the pairing code privately and run wait now. Interpret the next reading and send it back with reply.'
-      : '请用本机的 Arcane Engine Skill 连接官网。若未安装，请先帮我从 https://github.com/0xWelt/arcane-engine 设置。启动一次连接，私下展示配对码，立即运行 wait，收到本局记录后解读并用 reply 发回网页。';
-  // Only a validated decimal port enters the command. Never interpolate a URL or its path.
-  const command = 'vp exec node bin/arcane-engine.js connect --dev-port ' + site;
-  return en
-    ? `Use the Arcane Engine checkout serving this test page. After building, run\n${command}\nShow the pairing code privately and run wait now. Interpret the next reading and send it back with reply.`
-    : `请在提供本机测试页的 Arcane Engine 项目根目录构建后运行\n${command}\n私下展示配对码，立即运行 wait，收到本局记录后解读并用 reply 发回测试页。`;
-}
-
-export function parseCode(code: string, page: Page) {
-  if (target(page) === null) throw new Error();
-  const match = /^AE1\.([1-9]\d{3,4})\.([\w-]{43})$/.exec(code.trim());
-  if (!match || Number(match[1]) < 1024 || Number(match[1]) > 65535) throw new Error();
-  return { base: 'http://127.0.0.1:' + match[1], token: match[2] };
-}
-
-async function post(
-  auth: Pick<Channel, 'base' | 'token'>,
-  path: '/pair' | '/reading' | '/status' | '/disconnect',
-  body: unknown = null,
-  signal: AbortSignal = AbortSignal.timeout(10000),
-) {
-  const response = await fetch(auth.base + path, {
-    method: 'POST',
-    mode: 'cors',
-    credentials: 'omit',
-    redirect: 'error',
-    referrerPolicy: 'no-referrer',
-    headers: { Authorization: 'Bearer ' + auth.token, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    signal,
-  });
-  if (!response.ok) throw new Error();
-  return response.json();
+  if (!site || !validPublicKey(publicKey)) return null;
+  const pinned = /^[a-f0-9]{40}$/.test(sha);
+  if (site === 'official' && !pinned) return null;
+  const source =
+    'https://raw.githubusercontent.com/0xWelt/arcane-engine/' +
+    sha +
+    '/.agents/skills/arcane-engine/SKILL.md';
+  const command =
+    'node src/run-cli.ts connect --invite ' +
+    publicKey +
+    (site === 'official' ? '' : ' --dev-port ' + site);
+  const setup =
+    site === 'official'
+      ? en
+        ? 'Use the same revision in a private temporary directory. No skill installation needed.'
+        : '请在私有临时目录使用同版源码，无需安装 Skill。'
+      : en
+        ? 'Use the checkout serving this test page.'
+        : '请使用提供当前测试页的本机项目。';
+  return [
+    en
+      ? 'Read this official Arcane Engine skill directly on this Mac or Linux computer:'
+      : '请在这台 Mac 或 Linux 电脑上直接读取奥术引擎（Arcane Engine）的官方指引：',
+    site === 'official' ? source : '.agents/skills/arcane-engine/SKILL.md',
+    setup,
+    command,
+    en
+      ? 'Append --agent with your actual tool category. Run wait immediately, interpret only the next reading in its own language and return it via reply. Cite sources without long foreign quotations unless requested. Do not draw, open a page or change settings.'
+      : '按指引追加 --agent 声明你实际使用的工具。立即执行 wait，只解读下一局，用记录指定的语言自然说明，标明出处，除非用户要求，勿整段照抄外语原文。用 reply 回传。不要代抽、另开网页或改配置。',
+  ].join('\n');
 }
 
 // One instance per page. The capability is never placed in React props, storage or navigation.
@@ -124,8 +128,8 @@ export class AgentLink {
     clearTimeout(this.expiry);
     this.stopRequest();
     this.channel = undefined;
-    const { recordId, answer } = this.state;
-    this.update({ phase, include: false, ...(answer ? { recordId, answer } : {}) });
+    const { recordId, answer, agent } = this.state;
+    this.update({ phase, include: false, ...(answer ? { recordId, answer, agent } : {}) });
   }
   cancelPair() {
     const pending = this.pending;
@@ -135,18 +139,10 @@ export class AgentLink {
     this.update({ phase: 'off', include: false });
   }
 
-  async pair(code: string, include: boolean) {
-    if (this.channel || this.state.phase === 'pairing') return;
+  async connect(invite: Invitation, include: boolean) {
     const page = currentPage();
-    if (!page || target(page) === null) return;
-    let initial: ReturnType<typeof parseCode>;
-    try {
-      initial = parseCode(code, page);
-    } catch {
-      this.update({ phase: 'malformed', include: false });
-      return;
-    }
-    // Waiting for permission must not extend the expiry returned by the server.
+    if (!page || !target(page) || !validPublicKey(invite.publicKey) || this.channel || this.pending)
+      return false;
     const pending = new AbortController();
     this.pending = pending;
     const deadline = setTimeout(() => {
@@ -154,34 +150,47 @@ export class AgentLink {
       this.pending = undefined;
       pending.abort();
       this.update({ phase: 'timeout', include: false });
-    }, 90000);
+    }, 300000);
     pending.signal.addEventListener('abort', () => clearTimeout(deadline), { once: true });
     this.update({ phase: 'pairing', include });
     try {
-      const { token, expires } = await post(initial, '/pair', { include }, pending.signal);
-      if (this.pending !== pending) return;
-      if (
-        typeof token !== 'string' ||
-        !/^[\w-]{43}$/.test(token) ||
-        !Number.isSafeInteger(expires) ||
-        expires <= Date.now() ||
-        expires > Date.now() + 3600000
-      )
-        throw new Error();
-      this.pending = undefined;
-      const channel = { base: initial.base, token, expires, generation: Symbol(), include };
-      this.channel = channel;
-      this.expiry = setTimeout(() => this.clear('expired'), expires - Date.now());
-      this.update({ phase: 'ready', include, generation: channel.generation });
-      this.schedule(channel);
-      return true;
+      while (this.pending === pending) {
+        const response = await welcome(invite, include, pending.signal);
+        if (this.pending !== pending) return false;
+        if (response) {
+          this.pending = undefined;
+          const now = Date.now();
+          if (response === 'expired' || response.expires <= now) {
+            this.clear('expired');
+            return false;
+          }
+          const { key, expires, agent } = response;
+          const channel = { key, expires, generation: Symbol(), include };
+          this.channel = channel;
+          this.expiry = setTimeout(() => this.clear('expired'), expires - now);
+          this.update({ phase: 'ready', agent, include, generation: channel.generation });
+          this.schedule(channel);
+          return true;
+        }
+        await new Promise<void>((resolve) => {
+          const finish = () => {
+            clearTimeout(timer);
+            pending.signal.removeEventListener('abort', finish);
+            resolve();
+          };
+          const timer = setTimeout(finish, 3000);
+          pending.signal.addEventListener('abort', finish, { once: true });
+        });
+      }
     } catch {
-      if (this.pending !== pending) return;
-      this.pending = undefined;
-      this.update({ phase: 'invalid', include: false });
+      if (this.pending === pending) {
+        this.pending = undefined;
+        this.update({ phase: 'invalid', include: false });
+      }
     } finally {
       clearTimeout(deadline);
     }
+    return false;
   }
 
   // Only the first cast in this pairing can claim it. Transient status updates replace the
@@ -192,7 +201,7 @@ export class AgentLink {
       !channel ||
       ticket.generation !== channel.generation ||
       channel.payload ||
-      (this.state.phase !== 'ready' && this.state.phase !== 'failed')
+      !['ready', 'checking', 'failed'].includes(this.state.phase)
     )
       return;
     if (Date.now() >= channel.expires) {
@@ -231,8 +240,8 @@ export class AgentLink {
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(timeout)]);
     const id = channel.payload?.id ?? null;
     try {
-      const result = await post(
-        channel,
+      const result = await send(
+        channel.key,
         sending ? '/reading' : '/status',
         sending ? channel.payload : null,
         signal,
@@ -243,9 +252,10 @@ export class AgentLink {
       if (sending) {
         if (result.accepted !== id) throw new Error();
         if (before !== this.state) return;
+        channel.accepted = true;
         this.update({ ...before, phase: 'waiting' });
       } else {
-        if (result.id !== id) throw new Error();
+        if (result.id !== id || (!channel.payload && result.waiting !== true)) throw new Error();
         channel.checked = true;
         if (before !== this.state) {
           if (this.state.phase === 'sending' && channel.payload) {
@@ -263,8 +273,18 @@ export class AgentLink {
           this.update({ ...before, phase: 'answered', answer: result.answer });
           return;
         }
-        if (channel.payload && result.received && before.phase !== 'received')
-          this.update({ ...before, phase: 'received' });
+        if (channel.payload) {
+          // /reading only reserves the record. Delivery needs the wait process's stdout ACK.
+          if (
+            typeof result.received !== 'boolean' ||
+            (!result.received && typeof result.waiting !== 'boolean')
+          )
+            throw new Error();
+          const phase = result.received ? 'received' : result.waiting ? 'waiting' : 'unclaimed';
+          if (phase !== before.phase) this.update({ ...before, phase });
+        } else if (before.phase === 'checking') {
+          this.update({ ...before, phase: 'ready' });
+        }
       }
       this.schedule(channel);
     } catch {
@@ -275,7 +295,9 @@ export class AgentLink {
   }
   retry() {
     if (this.state.phase !== 'failed' || !this.channel) return;
-    this.update({ ...this.state, phase: this.channel.payload ? 'sending' : 'ready' });
+    // Once accepted, even an explicit retry after a network fault only needs /status.
+    const phase = this.channel.accepted ? 'waiting' : this.channel.payload ? 'sending' : 'checking';
+    this.update({ ...this.state, phase });
     void this.sync(this.channel);
   }
   async disconnect() {
@@ -286,7 +308,7 @@ export class AgentLink {
     this.stopRequest();
     this.update({ ...this.state, phase: 'closing' });
     try {
-      const result = await post(channel, '/disconnect');
+      const result = await send(channel.key, '/disconnect', null, AbortSignal.timeout(10000));
       if (result.closed !== true) throw new Error();
       if (this.channel === channel) this.clear('off');
     } catch {

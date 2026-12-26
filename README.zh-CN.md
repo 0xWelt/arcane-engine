@@ -19,9 +19,11 @@ AI 驱动的模块化占卜引擎。一种占卜体系一个模块。用代码�
 
 ## 在同一网页看解读
 
-点[官网](https://0xwelt.github.io/arcane-engine/)的**连接本地 Agent**，把启动指令复制给 Mac 或 Linux 上能运行命令的 Agent。它可帮你安装[本仓 Skill](.agents/skills/arcane-engine/SKILL.md)。在原网页粘贴私密配对码，决定是否附带问题，亲手完成一局。原 Agent 会收到这一次的记录，解读后自动回到本局结果旁。Agent 可能使用云端模型，网页不会发送历史。
+在[官网](https://0xwelt.github.io/arcane-engine/)点**连接本地 Agent**，选择是否附上问题（默认不附），把启动指令复制给这台 Mac 或 Linux 电脑上的 Agent。它会直接读取与网页同版的[官方指引](.agents/skills/arcane-engine/SKILL.md)，用 Node.js 运行源码。无需预装 Skill、Git 或构建工具，也不用回填配对码。
 
-配对需要 Agent 能运行本机命令并持续等待。Windows、远程 Agent 或浏览器拒绝本机连接时，仍可使用**复制给 AI 解读**。网页无需账户，也不内置模型。
+保持窗口打开，按意愿允许本机访问。看到**已连接 · Codex** 或其他工具名称后，亲手完成一局。原 Agent 只收到本局记录，解读会显示在原页面。Agent 可能使用云端模型，网页不会发送历史。
+
+Agent 需要能运行本机命令并持续等待。缺少 Node.js 时，可由 Agent 征得同意后准备经核验的临时运行时。Windows、远程 Agent 或无法授权时，仍可用**复制给 AI 解读**。网页无需账户，也不内置模型。
 
 ## 命令行与开发
 
@@ -34,7 +36,7 @@ vp exec node bin/arcane-engine.js --help
 vp exec node bin/arcane-engine.js cast -q "这件事可做吗"
 ```
 
-[使用指引](docs/usage.md)涵盖配对、等待、解读回传、异常恢复和本地调试。用 `vp check`、`vp test` 检查，构建后用 `vp run verify:agent` 验收。Pages 仅使用 `vp build`，站点前缀为 `/arcane-engine/`。
+[使用指引](docs/usage.md)涵盖连接、等待、解读回传、异常恢复和本地调试。用 `vp check`、`vp test` 检查，构建后用 `vp run verify:agent` 验收。Pages 仅使用 `vp build`，站点前缀为 `/arcane-engine/`。
 
 ## 仓库状态
 

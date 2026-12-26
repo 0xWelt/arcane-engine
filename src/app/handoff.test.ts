@@ -5,7 +5,7 @@ import { LocaleProvider } from '../i18n/context.tsx';
 import { castZhouyi } from '../systems/zhouyi/cast.ts';
 import { castTarot } from '../systems/tarot/cast.ts';
 import { AgentPanel, Interpretation } from './AgentPanel.tsx';
-import { AgentLink, pairingInstruction, parseCode } from './agent.ts';
+import { AgentLink, pairingInstruction } from './agent.ts';
 import { ReadingActions } from './ReadingActions.tsx';
 
 it('offers bilingual opt-in sharing without leaking the question into controls', () => {
@@ -20,7 +20,9 @@ it('offers bilingual opt-in sharing without leaking the question into controls',
   }
 });
 
-const code = 'AE1.54044.' + 'x'.repeat(43);
+import { invite } from './bridge.fixture.ts';
+vi.mock('./bridge.ts', () => import('./bridge.fixture.ts'));
+const sha = '1'.repeat(40);
 const page = { origin: 'https://0xwelt.github.io', pathname: '/arcane-engine/tarot' };
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -36,18 +38,10 @@ it('offers pairing without connecting until explicitly requested', async () => {
   expect(html).toContain('连接本地 Agent');
   const record = { ...castTarot({ question: 'private' }), id: 'a' };
   link.submit(record, link.snapshot());
-  await link.pair('https://example.org', false);
+  await link.connect({ ...invite, publicKey: 'https://example.org' }, false);
   expect(fetch).not.toHaveBeenCalled();
-  expect(parseCode(code, page).base).toBe('http://127.0.0.1:54044');
-  for (const bad of [
-    'url',
-    'AE1.80.' + 'x'.repeat(43),
-    code + '?x',
-    code.replace('54044', '70000'),
-  ])
-    expect(() => parseCode(bad, page)).toThrow();
-  expect(() => parseCode(code, { ...page, pathname: '/other/' })).toThrow();
-  expect(() => parseCode(code, { ...page, origin: 'https://example.org' })).toThrow();
+  expect(pairingInstruction(page, false, invite.publicKey, 'main')).toBeNull();
+  expect(pairingInstruction(page, false, invite.publicKey + '; echo bad', sha)).toBeNull();
 });
 
 it('binds the next completed cast, retries the same sanitized payload, and checks disconnect receipts', async () => {
@@ -55,7 +49,7 @@ it('binds the next completed cast, retries the same sanitized payload, and check
   vi.stubGlobal('location', page);
   const fetch = vi
     .fn()
-    .mockResolvedValueOnce(Response.json({ token: 'y'.repeat(43), expires: Date.now() + 60000 }))
+    .mockResolvedValueOnce(Response.json({ expires: Date.now() + 60000 }))
     .mockRejectedValueOnce(new Error())
     .mockImplementationOnce((_url, init) => Response.json({ accepted: JSON.parse(init.body).id }))
     .mockResolvedValueOnce(Response.json({ closed: false }))
@@ -63,7 +57,7 @@ it('binds the next completed cast, retries the same sanitized payload, and check
   vi.stubGlobal('fetch', fetch);
   const link = new AgentLink();
   const stale = link.snapshot();
-  await link.pair(code, false);
+  await link.connect(invite, false);
   const ready = link.snapshot();
   const record = { ...castTarot({ question: 'private', locale: 'en' }), id: 'a' };
   link.submit(record, stale);
@@ -105,12 +99,12 @@ it('expires locally and ignores stale status responses for another request', asy
   vi.stubGlobal('location', page);
   const fetch = vi
     .fn()
-    .mockResolvedValueOnce(Response.json({ token: 'y'.repeat(43), expires: Date.now() + 3000 }))
+    .mockResolvedValueOnce(Response.json({ expires: Date.now() + 3000 }))
     .mockImplementationOnce((_url, init) => Response.json({ accepted: JSON.parse(init.body).id }))
     .mockResolvedValueOnce(Response.json({ id: 'wrong', received: true, answer: 'wrong reading' }));
   vi.stubGlobal('fetch', fetch);
   const link = new AgentLink();
-  await link.pair(code, true);
+  await link.connect(invite, true);
   link.submit({ ...castTarot({ question: 'test' }), id: 'a' }, link.snapshot());
   await vi.advanceTimersByTimeAsync(1300);
   expect(link.snapshot().phase).toBe('failed');
@@ -124,8 +118,10 @@ it('expires locally and ignores stale status responses for another request', asy
 it('gives the exact developer command only on valid loopback desk routes', () => {
   for (const en of [true, false]) {
     for (const path of ['/arcane-engine/', '/arcane-engine/zhouyi', '/arcane-engine/tarot/']) {
-      const official = pairingInstruction({ ...page, pathname: path }, en);
-      expect(official).toContain('https://github.com/0xWelt/arcane-engine');
+      const official = pairingInstruction({ ...page, pathname: path }, en, invite.publicKey, sha);
+      expect(official).toContain(
+        `https://raw.githubusercontent.com/0xWelt/arcane-engine/${sha}/.agents/skills/arcane-engine/SKILL.md`,
+      );
       expect(official).not.toContain('--dev-port');
     }
     for (const [port, path] of [
@@ -135,10 +131,11 @@ it('gives the exact developer command only on valid loopback desk routes', () =>
       [65535, '/arcane-engine/'],
     ] as const) {
       const testPage = new URL('http://127.0.0.1:' + port + path + '?test=never-copy#secret');
-      const message = pairingInstruction(testPage, en);
-      expect(message).toContain('vp exec node bin/arcane-engine.js connect --dev-port ' + port);
+      const message = pairingInstruction(testPage, en, invite.publicKey, sha);
+      expect(message).toContain(
+        'node src/run-cli.ts connect --invite ' + invite.publicKey + ' --dev-port ' + port,
+      );
       expect(message).not.toMatch(/官网|github|never-copy|secret/);
-      expect(parseCode(code, testPage).base).toBe('http://127.0.0.1:54044');
     }
   }
 });
@@ -167,45 +164,38 @@ it('neither prompts nor fetches for unrelated sites, invalid ports, paths and fr
   ];
   for (const address of unsupported) {
     vi.stubGlobal('location', address);
-    expect(pairingInstruction(address, false)).toBeNull();
-    expect(() => parseCode(code, address)).toThrow();
+    expect(pairingInstruction(address, false, invite.publicKey, sha)).toBeNull();
     const markup = renderToStaticMarkup(
       createElement(AgentPanel, { link, state: link.snapshot() }),
     );
-    expect(markup).toContain('当前地址不支持配对');
+    expect(markup).toContain('当前地址不支持连接');
     expect(markup).not.toContain('<button');
-    await link.pair(code, false);
+    await link.connect(invite, false);
   }
   vi.stubGlobal('location', page);
   vi.stubGlobal('window', { top: {}, self: {} });
-  await link.pair(code, false);
+  await link.connect(invite, false);
   expect(fetch).not.toHaveBeenCalled();
 });
 
-it('asks for a fresh copy of malformed codes before requesting any permissions', async () => {
-  const fetch = vi.fn().mockRejectedValue(new Error());
-  vi.stubGlobal('fetch', fetch);
+it('retries only the greeting while the agent starts and rejects an unrelated listener', async () => {
+  vi.useFakeTimers();
   vi.stubGlobal('location', page);
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(null))
+    .mockRejectedValueOnce(new Error());
+  vi.stubGlobal('fetch', fetch);
   const link = new AgentLink();
-  for (const bad of ['', 'A', 'AE1.1.invalid', code + ' extra', 'https://example.invalid']) {
-    await link.pair(bad, true);
-    expect(link.snapshot()).toEqual({ phase: 'malformed', include: false });
-    for (const initial of ['zh-Hans', 'en'] as const) {
-      const html = renderToStaticMarkup(
-        createElement(
-          LocaleProvider,
-          { initial },
-          createElement(AgentPanel, { link, state: link.snapshot() }),
-        ),
-      );
-      expect(html).toContain(initial === 'en' ? 'Copy the complete code' : '重新复制完整配对码');
-      expect(html).not.toMatch(/permission|访问权限/);
-    }
-  }
-  expect(fetch).not.toHaveBeenCalled();
-  await link.pair(code, false);
-  expect(fetch).toHaveBeenCalledTimes(1);
-  expect(link.snapshot().phase).toBe('invalid');
+  const pending = link.connect(invite, true);
+  await vi.advanceTimersByTimeAsync(2999);
+  expect(link.snapshot().phase).toBe('pairing');
+  await vi.advanceTimersByTimeAsync(1);
+  expect(await pending).toBe(false);
+  expect(link.snapshot()).toEqual({ phase: 'invalid', include: false });
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual(
+    Array(2).fill('http://127.0.0.1:43124/hello'),
+  );
 });
 
 it.each([true, false])(
@@ -215,14 +205,14 @@ it.each([true, false])(
     vi.stubGlobal('location', page);
     const fetch = vi
       .fn()
-      .mockResolvedValueOnce(Response.json({ token: 'y'.repeat(43), expires: Date.now() + 60000 }))
+      .mockResolvedValueOnce(Response.json({ expires: Date.now() + 60000 }))
       .mockRejectedValueOnce(new Error('offline'))
       .mockImplementationOnce((_url, init) =>
         Response.json({ accepted: JSON.parse(init.body).id }),
       );
     vi.stubGlobal('fetch', fetch);
     const link = new AgentLink();
-    await link.pair(code, include);
+    await link.connect(invite, include);
     const start = link.snapshot();
     const a = { ...castZhouyi({ question: 'first-private', rng: () => 0 }), id: 'a' };
     const b = { ...castZhouyi({ question: 'second-private', rng: () => 1 }), id: 'b' };
@@ -249,23 +239,23 @@ it('does not transfer permission on interruption, disconnection, expiry or re-pa
   vi.useFakeTimers();
   vi.stubGlobal('location', page);
   const fetch = vi.fn(async (url: string) =>
-    url.endsWith('/pair')
-      ? Response.json({ token: 'y'.repeat(43), expires: Date.now() + 1000 })
+    url.endsWith('/hello')
+      ? Response.json({ expires: Date.now() + 1000 })
       : Response.json({ closed: true }),
   );
   vi.stubGlobal('fetch', fetch);
   const link = new AgentLink();
   const record = { ...castZhouyi({ question: 'private' }), id: 'aborted' };
-  await link.pair(code, true);
+  await link.connect(invite, true);
   const interrupted = link.snapshot();
   link.abortCast(interrupted);
   link.submit(record, interrupted);
   await vi.advanceTimersByTimeAsync(0);
   expect(link.snapshot().phase).toBe('off');
-  await link.pair(code, true);
+  await link.connect(invite, true);
   const old = link.snapshot();
   await link.disconnect();
-  await link.pair(code, false);
+  await link.connect(invite, false);
   const current = link.snapshot();
   link.submit(record, old);
   link.abortCast(old);
@@ -287,19 +277,19 @@ function delayedPair() {
     .fn<(url: string, init: RequestInit) => Promise<Response>>()
     .mockReturnValueOnce(delayed)
     .mockImplementation(async (url) =>
-      url.endsWith('/pair')
-        ? Response.json({ token: 'z'.repeat(43), expires: Date.now() + 60000 })
-        : Response.json({ id: null }),
+      url.endsWith('/hello')
+        ? Response.json({ expires: Date.now() + 60000 })
+        : Response.json({ id: null, waiting: true }),
     );
   vi.stubGlobal('fetch', fetch);
   const link = new AgentLink();
-  const pending = link.pair(code, true);
+  const pending = link.connect(invite, true);
   return {
     fetch,
     link,
     pending,
     signal: fetch.mock.calls[0][1].signal,
-    respond: () => respond(Response.json({ token: 'q'.repeat(43), expires: Date.now() + 8000 })),
+    respond: () => respond(Response.json({ expires: Date.now() + 8000 })),
   };
 }
 
@@ -329,7 +319,7 @@ it.each(['cancel', 'timeout'])(
     const stale = link.snapshot();
     if (reason === 'cancel') link.cancelPair();
     else {
-      await vi.advanceTimersByTimeAsync(89999);
+      await vi.advanceTimersByTimeAsync(299999);
       expect(signal?.aborted).toBe(false);
       await vi.advanceTimersByTimeAsync(1);
     }
@@ -338,7 +328,7 @@ it.each(['cancel', 'timeout'])(
       phase: reason === 'cancel' ? 'off' : 'timeout',
       include: false,
     });
-    await link.pair(code, false);
+    await link.connect(invite, false);
     const next = link.snapshot();
     expect(next).toMatchObject({ phase: 'ready', include: false });
     respond();
@@ -361,29 +351,28 @@ it('queues exactly one cast behind a slow permission prompt and restores the 10s
   const fetch = vi.fn(async (url: string, init: RequestInit) => {
     const path = new URL(url).pathname;
     paths.push(path);
-    if (path === '/pair')
-      return Response.json({ token: 'y'.repeat(43), expires: Date.now() + 150000 });
+    if (path === '/hello') return Response.json({ expires: Date.now() + 150000 });
     await new Promise<void>((done) => waiting.push(done));
     if (path === '/reading') {
       const body = JSON.parse(init.body as string);
       expect(body.reading.question).toBe('first');
       return Response.json({ accepted: body.id });
     }
-    return Response.json({ id: null });
+    return Response.json({ id: null, waiting: true });
   });
   vi.stubGlobal('fetch', fetch);
   try {
     const link = new AgentLink();
-    await link.pair(code, true);
+    await link.connect(invite, true);
     const ticket = link.snapshot();
     await vi.advanceTimersByTimeAsync(50000);
     link.submit({ ...castTarot({ question: 'first' }), id: 'a' }, ticket);
     link.submit({ ...castTarot({ question: 'next' }), id: 'b' }, ticket);
-    expect(paths).toEqual(['/pair', '/status']);
+    expect(paths).toEqual(['/hello', '/status']);
     expect(link.snapshot()).toMatchObject({ phase: 'sending', recordId: 'a' });
     waiting.shift()!();
     await vi.advanceTimersByTimeAsync(50000);
-    expect(paths).toEqual(['/pair', '/status', '/reading']);
+    expect(paths).toEqual(['/hello', '/status', '/reading']);
     waiting.shift()!();
     await vi.advanceTimersByTimeAsync(1200);
     expect(link.snapshot().phase).toBe('waiting');
@@ -401,17 +390,16 @@ it('aborts a slow status check on disconnect and ignores its late reply', async 
   vi.stubGlobal('location', page);
   let release!: () => void;
   const fetch = vi.fn(async (url: string, _init: RequestInit) => {
-    if (url.endsWith('/pair'))
-      return Response.json({ token: 'y'.repeat(43), expires: Date.now() + 60000 });
+    if (url.endsWith('/hello')) return Response.json({ expires: Date.now() + 60000 });
     if (url.endsWith('/disconnect')) return Response.json({ closed: true });
     await new Promise<void>((done) => {
       release = done;
     });
-    return Response.json({ id: null });
+    return Response.json({ id: null, waiting: true });
   });
   vi.stubGlobal('fetch', fetch);
   const link = new AgentLink();
-  await link.pair(code, true);
+  await link.connect(invite, true);
   await vi.advanceTimersByTimeAsync(4000);
   link.submit({ ...castTarot({ question: 'do not send' }), id: 'a' }, link.snapshot());
   await link.disconnect();
@@ -420,4 +408,165 @@ it('aborts a slow status check on disconnect and ignores its late reply', async 
   await vi.advanceTimersByTimeAsync(10000);
   expect(link.snapshot().phase).toBe('off');
   expect(fetch).toHaveBeenCalledTimes(3);
+});
+
+it('localizes all connection statuses, tool labels and accessible button names', () => {
+  vi.stubGlobal('location', page);
+  const link = new AgentLink();
+  const labels = {
+    off: ['连接本地 Agent', 'Connect a local agent'],
+    pairing: ['连接中…', 'Connecting…'],
+    invalid: ['连接本地 Agent', 'Connect a local agent'],
+    timeout: ['重新连接', 'Reconnect'],
+    ready: ['已连接', 'Connected'],
+    checking: ['正在检查', 'Checking…'],
+    sending: ['发送中…', 'Sending…'],
+    waiting: ['等待接收', 'Awaiting agent'],
+    unclaimed: ['接收暂停', 'Delivery paused'],
+    received: ['等待解读', 'Interpreting…'],
+    answered: ['解读已送达', 'Reading ready'],
+    failed: ['检查连接', 'Check access'],
+    closing: ['正在断开', 'Disconnecting…'],
+    uncertain: ['请检查连接', 'Check agent'],
+    expired: ['重新连接', 'Reconnect'],
+  };
+  for (const phase of Object.keys(labels) as (keyof typeof labels)[]) {
+    const connected = !['off', 'invalid', 'pairing', 'timeout', 'expired'].includes(phase);
+    for (const agent of ['codex', 'claude-code', 'local'] as const) {
+      for (const initial of ['zh-Hans', 'en'] as const) {
+        const state = { phase, include: false, agent };
+        const html = renderToStaticMarkup(
+          createElement(LocaleProvider, { initial }, createElement(AgentPanel, { link, state })),
+        );
+        const en = initial === 'en';
+        const name = {
+          codex: 'Codex',
+          'claude-code': 'Claude Code',
+          local: en ? 'Local agent' : '本地 Agent',
+        }[agent];
+        const label = labels[phase][en ? 1 : 0] + (connected ? ' · ' + name : '');
+        expect(html).toContain('aria-label="' + label + '"');
+        expect(html).toContain('<span>' + label + '</span>');
+        if (en) expect(html).not.toMatch(/[\u4e00-\u9fff]/);
+        if (!connected) expect(html).not.toMatch(/Codex|Claude Code/);
+      }
+    }
+  }
+});
+
+it('localizes short source headings without editing reply text or inventing a tool name', () => {
+  const answer = '原话 “The Fool” · 引文不变';
+  for (const initial of ['zh-Hans', 'en'] as const) {
+    const en = initial === 'en';
+    for (const agent of ['codex', 'claude-code', 'local', undefined] as const) {
+      const state = {
+        phase: 'answered',
+        agent,
+        answer,
+        recordId: 'first',
+        include: false,
+      } as const;
+      const html = renderToStaticMarkup(
+        createElement(
+          LocaleProvider,
+          { initial },
+          createElement(Interpretation, { id: 'first', state }),
+        ),
+      );
+      const name = agent === 'codex' ? 'Codex' : agent === 'claude-code' ? 'Claude Code' : null;
+      const title = name
+        ? en
+          ? 'Reading by ' + name
+          : name + ' 解读'
+        : en
+          ? 'Agent interpretation'
+          : 'Agent 解读';
+      expect(html).toContain('<h2>' + title + '</h2>');
+      expect(html).toContain('<p>' + answer + '</p>');
+    }
+  }
+});
+
+it('detects a dropped wait and resumes only the accepted reading without resubmission', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('location', page);
+  let id = '';
+  let waiting = false;
+  let received = false;
+  let answer: string | null = null;
+  const paths: string[] = [];
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    const path = new URL(url).pathname;
+    paths.push(path);
+    if (path === '/hello') return Response.json({ expires: Date.now() + 60000 });
+    if (path === '/reading') {
+      id = JSON.parse(init.body as string).id;
+      return Response.json({ accepted: id });
+    }
+    return Response.json({ id, waiting, received, answer });
+  });
+  const link = new AgentLink();
+  await link.connect(invite, true);
+  const ticket = link.snapshot();
+  const first = { ...castTarot({ question: 'first' }), id: 'first' };
+  link.submit(first, ticket);
+  await vi.advanceTimersByTimeAsync(1200);
+  expect(link.snapshot()).toMatchObject({ phase: 'unclaimed', recordId: 'first' });
+  for (const initial of ['zh-Hans', 'en'] as const) {
+    const state = link.snapshot();
+    const html = renderToStaticMarkup(
+      createElement(
+        LocaleProvider,
+        { initial },
+        createElement(Interpretation, { state, id: 'first' }),
+      ),
+    );
+    expect(html).toContain(initial === 'en' ? 'resumes automatically' : '自动继续');
+    expect(html).not.toMatch(/Delivered|已送达|first/);
+  }
+  link.submit({ ...first, id: 'other', question: 'unrelated' }, link.snapshot());
+  link.retry();
+  waiting = true;
+  await vi.advanceTimersByTimeAsync(1200);
+  expect(link.snapshot().phase).toBe('waiting');
+  received = true;
+  waiting = false;
+  await vi.advanceTimersByTimeAsync(1200);
+  expect(link.snapshot().phase).toBe('received');
+  answer = 'read this one only';
+  await vi.advanceTimersByTimeAsync(1200);
+  expect(link.snapshot()).toMatchObject({ phase: 'answered', recordId: 'first', answer });
+  expect(paths).toEqual(['/hello', '/reading', '/status', '/status', '/status', '/status']);
+});
+
+it('only checks status on retry after the local service accepted a record', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('location', page);
+  let accepted = '';
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ expires: Date.now() + 60000 }))
+    .mockImplementationOnce((_url, init) => {
+      accepted = JSON.parse(init.body).id;
+      return Response.json({ accepted });
+    })
+    .mockRejectedValueOnce(new Error('network interrupted'))
+    .mockImplementation(() => Response.json({ id: accepted, received: false, waiting: false }));
+  vi.stubGlobal('fetch', fetch);
+  const link = new AgentLink();
+  await link.connect(invite, false);
+  link.submit({ ...castTarot({ question: 'private' }), id: 'original' }, link.snapshot());
+  await vi.advanceTimersByTimeAsync(1200);
+  expect(link.snapshot().phase).toBe('failed');
+  link.retry();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(link.snapshot()).toMatchObject({ phase: 'unclaimed', recordId: 'original' });
+  expect(fetch.mock.calls.map(([url]) => new URL(url).pathname)).toEqual([
+    '/hello',
+    '/reading',
+    '/status',
+    '/status',
+  ]);
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(link.snapshot().phase).toBe('expired');
 });
