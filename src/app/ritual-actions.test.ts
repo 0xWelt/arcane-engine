@@ -1,0 +1,586 @@
+// @vitest-environment happy-dom
+// @vitest-environment-options {"url":"http://127.0.0.1:43268/"}
+import { getByLabelText, getByRole, queryByRole } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { act, createElement, StrictMode, type ComponentProps, type ReactNode } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { LocaleProvider } from '../i18n/context.tsx';
+import { loadHistory } from '../lib/storage.ts';
+import { tarotSystem } from '../systems/tarot/index.ts';
+import { zhouyiSystem } from '../systems/zhouyi/index.ts';
+import type { DivinationSystem, ReadingDraft, StoredReading } from '../systems/types.ts';
+import { AgentLink } from './agent.ts';
+import { App } from './App.tsx';
+import { Stage } from './Stage.tsx';
+import { CuePaused } from './useCue.ts';
+
+let root: Root;
+let user: ReturnType<typeof userEvent.setup>;
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  localStorage.clear();
+  window.history.replaceState(null, '', '/');
+  root = createRoot(document.body.appendChild(document.createElement('div')));
+  user = userEvent.setup({ delay: null });
+});
+afterEach(() => {
+  act(() => root.unmount());
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+function render(node: ReactNode) {
+  act(() =>
+    root.render(
+      createElement(StrictMode, null, createElement(LocaleProvider, { initial: 'zh-Hans' }, node)),
+    ),
+  );
+}
+function button(name: string | RegExp) {
+  return getByRole(document.body, 'button', { name });
+}
+async function click(name: string | RegExp) {
+  const target = button(name);
+  await act(() => user.click(target));
+}
+function tick(ms = 3000) {
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
+}
+function finishTimers() {
+  // The timer for each next phase is installed by its React commit.
+  for (let i = 0; i < 16; i++) tick();
+}
+
+function mountStage(system: DivinationSystem) {
+  const link = new AgentLink();
+  const events: string[] = [];
+  const records: StoredReading[] = [];
+  function show(
+    session: string,
+    options: Partial<ComponentProps<typeof Stage>> = {},
+    paused = false,
+  ) {
+    const props: ComponentProps<typeof Stage> = {
+      system,
+      question: '第一问',
+      onQuestion: vi.fn(),
+      record: null,
+      link,
+      agent: link.snapshot(),
+      onNew: vi.fn(),
+      onBusy: (busy) => events.push(session + (busy ? ' start' : ' release')),
+      onComplete: (draft) => {
+        events.push(session + ' complete');
+        records.push({ ...draft, id: String(records.length) });
+      },
+      ...options,
+    };
+    render(createElement(CuePaused, { value: paused }, createElement(Stage, props)));
+  }
+  show('A');
+  return { events, records, show };
+}
+
+describe.each([
+  { system: zhouyiSystem, start: '六次摇爻' },
+  { system: tarotSystem, start: '洗牌选牌' },
+])('$system.id user actions', ({ system, start }) => {
+  it('validates without claiming a ticket, then releases only the original ticket on cancel or exit', async () => {
+    const { events, show } = mountStage(system);
+    show('A', { question: '  ' });
+    await click(start);
+    expect(events).toEqual([]);
+    expect(document.activeElement).toBe(getByRole(document.body, 'textbox'));
+    show('A');
+    await act(() => user.keyboard('{Control>}{Enter}{/Control}'));
+    expect(events).toEqual(['A start']);
+    show('B');
+    await click('中止');
+    expect(events).toEqual(['A start', 'A release']);
+    expect((getByRole(document.body, 'textbox') as HTMLTextAreaElement).value).toBe('第一问');
+    await click(start);
+    show('C');
+    render(null);
+    finishTimers();
+    expect(events).toEqual(['A start', 'A release', 'B start', 'B release']);
+  });
+
+  it('pauses for history, resumes and completes once without drawing again after a rerender', async () => {
+    const { events, records, show } = mountStage(system);
+    const random = vi.spyOn(crypto, 'getRandomValues');
+    await click(start);
+    const count = random.mock.calls.length;
+    expect(count).toBeGreaterThan(0);
+    show('B', {}, true);
+    finishTimers();
+    expect(events).toEqual(['A start']);
+    show('B');
+    if (system.id === 'tarot') {
+      tick();
+      await click('选第 6 张');
+      await click('自动发牌');
+    }
+    finishTimers();
+    expect(events).toEqual(['A start', 'A complete', 'A release']);
+    expect(records).toHaveLength(1);
+    expect(random).toHaveBeenCalledTimes(count);
+    show('B', { record: records[0] });
+    expect(document.activeElement?.id).toBe('result');
+    await click('重温仪式');
+    tick();
+    await click('跳过演出');
+    await click('重温仪式');
+    finishTimers();
+    await click('重温仪式');
+    show('C', { record: { ...records[0], id: 'imported', question: '另一问' } });
+    expect(document.activeElement?.id).toBe('result');
+    await click('重温仪式');
+    render(null);
+    finishTimers();
+    expect(events).toEqual(['A start', 'A complete', 'A release']);
+    expect(random).toHaveBeenCalledTimes(count);
+  });
+
+  it('revokes a paused attempt when opening a stored result, with no callback on that result', async () => {
+    const { show, events, records } = mountStage(system);
+    await click(start);
+    await click('跳过演出');
+    show('A', { record: records[0] });
+    show('B', { question: '第二问' });
+    await click(start);
+    tick();
+    show('B', {}, true);
+    show('C', { record: records[0] });
+    finishTimers();
+    expect(events).toEqual(['A start', 'A complete', 'A release', 'B start', 'B release']);
+    expect(records).toHaveLength(1);
+  });
+
+  it('never opens an attempt inside either replay path, even without the Stage guard', async () => {
+    const { records } = mountStage(system);
+    await click(start);
+    await click('跳过演出');
+    const props = {
+      record: records[0],
+      question: '第一问',
+      onQuestion: vi.fn(),
+      onBusy: vi.fn(),
+      onComplete: vi.fn(),
+      onCancel: vi.fn(),
+    };
+    const replay = () => render(createElement(system.Cast, props));
+    replay();
+    await act(() => user.keyboard('{Escape}'));
+    render(null);
+    replay();
+    await click('跳过演出');
+    render(null);
+    replay();
+    finishTimers();
+    render(null);
+    expect(props.onCancel).toHaveBeenCalledTimes(3);
+    expect(props.onBusy).not.toHaveBeenCalled();
+    expect(props.onComplete).not.toHaveBeenCalled();
+  });
+
+  it('retries the first cast through AgentLink after a status failure, never the next reading', async () => {
+    const service = pairedDesk(system);
+    const field = () =>
+      getByRole(document.body, 'textbox', { name: /所问/ }) as HTMLTextAreaElement;
+    await pair(system.id === 'tarot');
+    await act(() => user.type(field(), '第一问'));
+    await click(start);
+    await elapse(4000);
+    expect(button('检查连接')).toBeTruthy();
+    const skip = button('跳过演出');
+    act(() => {
+      skip.click();
+      skip.click();
+    });
+    const first = loadHistory()[0];
+    expect(first.question).toBe('第一问');
+    await click('再问一事');
+    expect(field().value).toBe('');
+    await act(() => user.type(field(), '第二问'));
+    await click(start);
+    await click('跳过演出');
+    expect(loadHistory().map((item) => item.question)).toEqual(['第二问', '第一问']);
+    expect(service.readings).toHaveLength(0);
+    await click('回到本次解读');
+    await click('重试本局');
+    expect(service.readings).toHaveLength(1);
+    expect(service.readings[0]).toMatchObject({
+      question: system.id === 'tarot' ? '第一问' : '',
+      detail: first.detail,
+    });
+    expect(JSON.stringify(service.readings)).not.toContain('第二问');
+    await click('本机记录');
+    await click(/^(周易|塔罗).*第二问/);
+    await elapse(1200);
+    expect(document.body.textContent).not.toContain('仅首局可见');
+    await click('回到本次解读');
+    expect(document.body.textContent).toContain('仅首局可见');
+    expect(JSON.stringify(localStorage)).not.toContain('仅首局可见');
+    await click('解读已送达');
+    await click('断开连接');
+    expect(document.body.textContent).toContain('仅首局可见');
+    await pair(false);
+    await click('重温仪式');
+    await click('跳过演出');
+    expect(document.body.textContent).toContain('仅首局可见');
+    expect(service.readings).toHaveLength(1);
+  });
+
+  it('releases consent on document Escape after a focused action is removed', async () => {
+    const service = pairedDesk(system, false);
+    await pair(true);
+    await act(() =>
+      user.type(getByRole(document.body, 'textbox', { name: /所问/ }), '这次不能发出'),
+    );
+    if (system.id === 'tarot') {
+      await click(start);
+      await elapse(1480);
+      button('自动发牌').focus();
+      await act(() => user.keyboard('{Enter}'));
+    } else {
+      await act(() => user.click(getByRole(document.body, 'checkbox', { name: '自动连掷六次' })));
+      await click('掷初爻');
+      await elapse(1040);
+      button('再掷一爻').focus();
+      for (let i = 1; i < 6; i++) {
+        await act(() => user.keyboard('{Enter}'));
+        await elapse(1040);
+      }
+    }
+    expect(document.activeElement?.classList.contains('theatre')).toBe(true);
+    (document.activeElement as HTMLElement).blur();
+    act(() => {
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true }),
+      );
+    });
+    expect(button('中止')).toBeTruthy();
+    await act(() => user.keyboard('{Escape}'));
+    await elapse(0);
+    finishTimers();
+    expect(service.paths).toContain('/disconnect');
+    expect(service.readings).toHaveLength(0);
+    expect(loadHistory()).toHaveLength(0);
+    expect(document.activeElement).toBe(getByRole(document.body, 'textbox', { name: /所问/ }));
+  });
+
+  it('renders the active validation error in the new language', async () => {
+    pairedDesk(system);
+    await click(start);
+    expect(getByRole(document.body, 'alert').textContent).toBe('先写下要问的事。');
+    await click('English');
+    expect(getByRole(document.body, 'alert').textContent).toBe('Write the matter first.');
+    if (system.id === 'zhouyi') {
+      await act(() =>
+        user.type(getByRole(document.body, 'textbox', { name: /The question/ }), '问'),
+      );
+      await click('Two numbers');
+      await click('Cast from these two numbers');
+      expect(getByRole(document.body, 'alert').textContent).toMatch(/positive integer/);
+      await click('简体中文');
+      expect(getByRole(document.body, 'alert').textContent).toContain('正整数');
+    }
+  });
+
+  it('revokes a paired attempt even if the connection fails before the user leaves', async () => {
+    const service = pairedDesk(system);
+    await pair(false);
+    await act(() => user.type(getByRole(document.body, 'textbox', { name: /所问/ }), '不交接'));
+    await click(start);
+    await elapse(4000);
+    if (system.id === 'tarot') await click('中止');
+    else await act(() => user.click(getByRole(document.body, 'link', { name: '塔罗' })));
+    await elapse(0);
+    expect(service.paths).toEqual(['/pair', '/status', '/disconnect']);
+    expect(loadHistory()).toHaveLength(0);
+    expect(button('连接本地 Agent')).toBeTruthy();
+  });
+});
+
+function pairedDesk(system: DivinationSystem, failStatus = true) {
+  window.history.replaceState(null, '', '/' + system.id);
+  const readings: ReadingDraft[] = [];
+  const paths: string[] = [];
+  let id: string | undefined;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init: RequestInit) => {
+      const path = new URL(url).pathname;
+      paths.push(path);
+      if (path === '/pair')
+        return Response.json({ token: 'y'.repeat(43), expires: Date.now() + 60000 });
+      if (path === '/disconnect') return Response.json({ closed: true });
+      if (path === '/reading') {
+        if (typeof init.body !== 'string') throw new Error('Missing reading payload');
+        const payload = JSON.parse(init.body);
+        id = payload.id;
+        readings.push(payload.reading);
+        return Response.json({ accepted: id });
+      }
+      if (path === '/status' && id)
+        return Response.json({ id, received: true, answer: '仅首局可见' });
+      if (path === '/status' && !failStatus) return Response.json({ id: null });
+      throw new Error('offline');
+    }),
+  );
+  render(createElement(App));
+  expect(paths).toHaveLength(0);
+  return { paths, readings };
+}
+
+async function elapse(ms: number) {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+}
+
+async function pair(include: boolean) {
+  await click('连接本地 Agent');
+  const field = getByLabelText(document.body, '配对码');
+  expect(field.getAttribute('autocomplete')).toBe('one-time-code');
+  await act(() => user.type(field, 'AE1.54044.' + 'x'.repeat(43)));
+  if (include)
+    await act(() => user.click(getByRole(document.body, 'checkbox', { name: '同时发送我的问题' })));
+  await click('配对一次');
+  await elapse(0);
+  expect(button('Agent 已连接')).toBeTruthy();
+}
+
+it('switches between actual saved readings during a throw and replay without adding a duplicate', async () => {
+  window.history.replaceState(null, '', '/zhouyi');
+  render(createElement(App));
+  const field = () => getByRole(document.body, 'textbox', { name: /所问/ });
+  await act(() => user.type(field(), '第一问'));
+  await click('六次摇爻');
+  await click('跳过演出');
+  expect(loadHistory()).toHaveLength(1);
+  await act(() => user.click(getByRole(document.body, 'link', { name: '塔罗' })));
+  await act(async () => {
+    await user.clear(field());
+    await user.type(field(), '第二问');
+  });
+  await click('洗牌选牌');
+  await click('跳过演出');
+  const saved = loadHistory();
+  expect(saved.map((item) => item.question)).toEqual(['第二问', '第一问']);
+  await click('再问一事');
+  await act(() => user.type(field(), '中止这一局'));
+  await click('洗牌选牌');
+  await click('本机记录');
+  await click(/^周易.*第一问/);
+  expect(window.location.pathname).toBe('/zhouyi');
+  expect(queryByRole(document.body, 'textbox')).toBeNull();
+  const random = vi.spyOn(crypto, 'getRandomValues');
+  await click('重温仪式');
+  await click('本机记录');
+  await click(/^塔罗.*第二问/);
+  expect(window.location.pathname).toBe('/tarot');
+  await click('重温仪式');
+  await click('跳过演出');
+  finishTimers();
+  expect(loadHistory()).toEqual(saved);
+  expect(random).not.toHaveBeenCalled();
+});
+
+it('keeps numbers editable after cancel and completes another question from the keyboard', async () => {
+  const { events, records } = mountStage(zhouyiSystem);
+  await click('两数');
+  await click('以这两数成卦');
+  expect(events).toEqual([]);
+  const upper = () => getByRole(document.body, 'textbox', { name: /上卦/ }) as HTMLInputElement;
+  const lower = () => getByRole(document.body, 'textbox', { name: /下卦/ }) as HTMLInputElement;
+  await act(async () => {
+    await user.type(upper(), '3');
+    await user.type(lower(), '8');
+  });
+  await click('以这两数成卦');
+  await act(() => user.keyboard('{Escape}'));
+  expect(events).toEqual(['A start', 'A release']);
+  expect(upper().value).toBe('3');
+  expect(lower().value).toBe('8');
+  expect(document.activeElement).toBe(getByRole(document.body, 'textbox', { name: /所问/ }));
+  await act(() => user.keyboard('{Control>}{Enter}{/Control}'));
+  finishTimers();
+  expect(events).toEqual(['A start', 'A release', 'A start', 'A complete', 'A release']);
+  expect(records[0].detail).toMatchObject({ numbers: { a: 3, b: 8 } });
+});
+
+it('supports keyboard selection and manual, sequential reveals without focus falling off the table', async () => {
+  const { events, records } = mountStage(tarotSystem);
+  await click('洗牌选牌');
+  tick();
+  for (const index of [1, 2, 3]) {
+    if (index === 1) await act(() => user.tab());
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('选第 ' + index + ' 张');
+    await act(() => user.keyboard('{Enter}'));
+  }
+  tick();
+  tick();
+  for (const label of ['过去', '现在', '未来']) {
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('翻开 · ' + label);
+    await act(() => user.keyboard('{Enter}'));
+  }
+  finishTimers();
+  expect(events).toEqual(['A start', 'A complete', 'A release']);
+  expect(records).toHaveLength(1);
+});
+
+it('guides first pairing in English and lets the user cancel or retry a timed out prompt', async () => {
+  window.history.replaceState(null, '', '/tarot');
+  const fetch = vi.fn((_url: string, _init: RequestInit) => new Promise<Response>(() => {}));
+  vi.stubGlobal('fetch', fetch);
+  render(createElement(App));
+  await click('English');
+  await click('Connect a local agent');
+  const field = getByLabelText(document.body, 'Pairing code') as HTMLInputElement;
+  expect(document.body.textContent).toContain('address bar');
+  expect(document.body.textContent).toContain('cloud model');
+  expect(fetch).not.toHaveBeenCalled();
+  const submit = async () => {
+    const code = 'AE1.54044.' + 'x'.repeat(43);
+    await act(() => user.type(field, code));
+    expect(field.value).toBe(code);
+    await click('Pair for one reading');
+    expect(field.value).toBe('');
+  };
+  await submit();
+  await elapse(11000);
+  await click('Cancel pairing');
+  expect(fetch.mock.calls[0][1].signal?.aborted).toBe(true);
+  await submit();
+  await elapse(90000);
+  expect(document.body.textContent).toContain('timed out after 90 seconds');
+  expect(field.disabled).toBe(false);
+  await submit();
+  await click('Close');
+  expect(fetch.mock.calls[2][1].signal?.aborted).toBe(true);
+});
+
+it('pairs mid-cast for the next fresh reading only, never the open cast, export, import or replay', async () => {
+  const service = pairedDesk(tarotSystem);
+  const field = () => getByRole(document.body, 'textbox', { name: /所问/ });
+  await act(() => user.type(field(), '第一问'));
+  await click('洗牌选牌');
+  await pair(true);
+  await click('跳过演出');
+  expect(service.paths).toEqual(['/pair']);
+  const clipboard = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+  await click('复制给 AI 解读');
+  expect(clipboard.mock.calls[0][0]).not.toContain('第一问');
+  const blob = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:fixture');
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  await click('导出 JSON');
+  const text = await (blob.mock.calls[0][0] as Blob).text();
+  expect(JSON.parse(text).question).toBe('');
+  await click('本机记录');
+  const input = getByLabelText(document.body, '记录文件');
+  await act(() =>
+    user.upload(input, new File([text], 'anonymous.json', { type: 'application/json' })),
+  );
+  expect(loadHistory().map((r) => r.question)).toEqual(['', '第一问']);
+  expect(document.querySelector('.question-quote')).toBeNull();
+  await click('重温仪式');
+  await click('跳过演出');
+  expect(service.paths).toEqual(['/pair']);
+  await click('再问一事');
+  await act(() => user.type(field(), '第二问'));
+  await click('洗牌选牌');
+  await click('跳过演出');
+  expect(service.readings.map((r) => r.question)).toEqual(['第二问']);
+});
+
+it('leaves no paused cue or pending pairing after navigating back to an unsupported URL', async () => {
+  window.history.replaceState(null, '', '/tarot');
+  let respond!: (r: Response) => void;
+  const fetch = vi.fn(
+    (_url: string, _init: RequestInit) =>
+      new Promise<Response>((resolve) => {
+        respond = resolve;
+      }),
+  );
+  vi.stubGlobal('fetch', fetch);
+  render(createElement(App));
+  await click('连接本地 Agent');
+  const field = getByLabelText(document.body, '配对码');
+  await act(() => user.type(field, 'AE1.54044.' + 'x'.repeat(43)));
+  await click('配对一次');
+  act(() => {
+    window.history.pushState(null, '', '/unavailable');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  expect(queryByRole(document.body, 'dialog')).toBeNull();
+  await act(() => user.click(getByRole(document.body, 'link', { name: '塔罗' })));
+  await act(async () => {
+    respond(Response.json({ token: 'y'.repeat(43), expires: Date.now() + 60000 }));
+  });
+  expect(button('连接本地 Agent')).toBeTruthy();
+  await act(() => user.type(getByRole(document.body, 'textbox', { name: /所问/ }), '继续'));
+  await click('洗牌选牌');
+  tick();
+  expect(button('自动发牌')).toBeTruthy();
+  expect(fetch.mock.calls[0][1].signal?.aborted).toBe(true);
+});
+
+it.each(['zh-Hans', 'en'])(
+  'keeps the pairing instructions compact and selects the full text on copy failure (%s)',
+  async (locale) => {
+    const en = locale === 'en';
+    const service = pairedDesk(zhouyiSystem);
+    if (en) await click('English');
+    await click(en ? 'Connect a local agent' : '连接本地 Agent');
+    const toggle = en ? 'View instructions' : '查看指令';
+    const copy = en ? 'Copy instructions' : '复制启动指令';
+    const instructions = en ? 'Agent instructions' : '启动指令';
+    const clipboard = vi
+      .spyOn(navigator.clipboard, 'writeText')
+      .mockResolvedValueOnce()
+      .mockRejectedValueOnce(new Error('denied'));
+    expect(button(toggle).getAttribute('aria-expanded')).toBe('false');
+    expect(queryByRole(document.body, 'textbox', { name: instructions })).toBeNull();
+    await click(copy);
+    const command = clipboard.mock.calls[0][0];
+    expect(command).toContain('--dev-port 43268');
+    expect(button(toggle).getAttribute('aria-expanded')).toBe('false');
+    await click(toggle);
+    expect(getByRole(document.body, 'textbox', { name: instructions })).toBeTruthy();
+    await click(en ? 'Hide instructions' : '收起指令');
+    await click(en ? 'Copied' : '已复制');
+    const text = getByRole(document.body, 'textbox', { name: instructions }) as HTMLTextAreaElement;
+    expect(document.activeElement === text).toBe(true);
+    expect(text.value.slice(text.selectionStart, text.selectionEnd)).toBe(command);
+    expect(
+      getByRole(document.body, 'checkbox', {
+        name: en ? 'Also send my question' : '同时发送我的问题',
+      }),
+    ).toBeTruthy();
+    expect(button(en ? 'Pair for one reading' : '配对一次')).toBeTruthy();
+    expect(service.paths).toEqual([]);
+  },
+);
+
+it('does not cancel a cast when Escape belongs to an open dialog', async () => {
+  const service = pairedDesk(tarotSystem);
+  await pair(false);
+  await act(() => user.type(getByRole(document.body, 'textbox', { name: /所问/ }), '保留本局'));
+  await click('洗牌选牌');
+  await click('Agent 已连接');
+  await act(() => user.keyboard('{Escape}'));
+  const modal = document.querySelector('dialog[open]') as HTMLDialogElement | null;
+  if (modal) act(() => modal.close());
+  await elapse(1480);
+  expect(button('自动发牌')).toBeTruthy();
+  expect(service.paths).toEqual(['/pair']);
+  await click('中止');
+  expect(service.paths).toEqual(['/pair', '/disconnect']);
+});

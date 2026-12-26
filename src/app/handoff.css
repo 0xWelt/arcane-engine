@@ -1,106 +1,354 @@
-.reading-actions {
-  margin-block: 0.8rem 1.2rem;
-  padding-block: 0.9rem;
-  border-block: 1px solid var(--line);
-  font-size: 0.95rem;
+.connection .agent-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  line-height: 1.3;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  transition:
+    border-color 0.2s,
+    background 0.2s;
 }
-
-.reading-actions p {
-  margin: 0.6rem 0 0.2rem;
+.agent-trigger svg {
+  width: 20px;
+  height: 20px;
 }
-.reading-actions label {
-  cursor: pointer;
-  display: inline-block;
-  padding-block: 0.5rem;
+.agent-trigger:is(:hover, :focus-visible) {
+  border-color: currentColor;
 }
-.reading-actions input {
-  margin-inline-end: 0.5rem;
-  accent-color: var(--accent);
+.topbar .agent-trigger:is([data-phase='ready'], [data-phase='answered']) {
+  color: var(--contrast);
+  background: var(--metal);
 }
+.agent-trigger:is([data-phase='failed'], [data-phase='uncertain'], [data-phase='invalid']) {
+  color: var(--danger);
+}
+.unavailable {
+  font-size: 12px;
+  max-width: 19em;
+  color: var(--muted);
+}
+.agent-panel {
+  width: min(560px, 93vw);
+  max-height: min(94dvh, calc(100svh - 20px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--ink);
+  font: 14px/1.5 var(--ui);
+  overflow-wrap: anywhere;
+  background: url('./paper.svg'), var(--paper);
+  border: 1px solid var(--line);
+}
+.agent-body {
+  padding: 0 clamp(15px, 4vw, 30px) clamp(16px, 3vw, 24px);
+}
+.agent-body header,
+.actions,
+.linked-note {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.agent-body header {
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-block: 10px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+.agent-body h2 {
+  font-size: clamp(19px, 4vw, 26px);
+  color: var(--metal);
+}
+.agent-body .close {
+  font-size: 24px;
+  width: 44px;
+  height: 44px;
+}
+.agent-body strong {
+  display: block;
+  margin-top: 16px;
+  color: var(--metal);
+}
+.pair-guide p,
+.pair-state p {
+  margin: 12px 0 8px;
+}
+.guide-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.guide-actions .btn,
+.guide-actions .show-guide {
+  font-size: 14px;
+  min-height: 44px;
+}
+.guide-actions .show-guide {
+  color: var(--metal);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.pair-guide label[for='pair-code'] {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 5px;
+}
+.pair-guide #pair-help,
+.pair-guide .pair-notice {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 6px 0 0;
+}
+.pair-guide .pair-notice {
+  margin-top: 12px;
+}
+.pair-guide form strong {
+  margin: 4px 0 8px;
+}
+.pair-guide textarea,
+.pair-guide input[type='password'],
 .reading-actions textarea {
   display: block;
   width: 100%;
-  margin-top: 0.5rem;
+  background: var(--tint);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  border-radius: 2px;
+  padding: 10px 14px;
+  font: 16px/1.5 var(--ui);
   resize: vertical;
-  color: var(--slip-ink);
-  background: var(--slip);
-  font: inherit;
-  padding: 0.6rem;
 }
-.reading-actions [role='status'] {
-  margin-inline-start: 0.7rem;
+.pair-guide textarea {
+  margin-bottom: 10px;
+  font-size: 14px;
 }
-.import-reading {
-  margin-block: 0.75rem;
+.pair-guide .share-choice,
+.reading-actions label:has(input) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  cursor: pointer;
 }
-.foyer > .import-reading {
+.pair-guide input[type='checkbox'],
+.reading-actions input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--metal);
+}
+.pair-guide form > .btn {
+  display: flex;
+  width: 100%;
+  margin-top: 3px;
+}
+.pair-state .btn {
+  flex: 1;
+}
+.session-note,
+.linked-note {
+  width: min(92%, 900px);
+  margin: 16px auto 0;
+  justify-content: center;
+  font-size: 14px;
+  color: var(--muted);
   text-align: center;
 }
-.question-quote,
-.history-open {
-  overflow-wrap: anywhere;
+.linked-note button {
+  color: var(--metal);
+  min-height: 40px;
+  text-decoration: underline;
+  text-underline-offset: 5px;
 }
-[data-stage='tarot'] .reading-actions {
-  --accent: var(--felt-accent);
-  --accent-ink: var(--felt-accent-ink);
-  --ink: var(--on-felt);
-  --line: var(--gold-line);
+.import-reading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 14px;
+  border-bottom: 1px solid var(--line);
 }
-.session-note {
-  max-width: 54rem;
-  margin: 1rem auto;
-  padding-inline: 1rem;
+.import-reading .btn {
+  flex-shrink: 0;
 }
-
+.outcome > .result-bar {
+  align-items: start;
+}
+.reading-actions {
+  display: grid;
+  gap: 5px 16px;
+  grid-template-columns: auto auto;
+  align-items: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+.reading-actions .actions {
+  grid-column: 2;
+  grid-row: 1;
+  justify-content: end;
+}
+.reading-actions p {
+  grid-column: 1/-1;
+  grid-row: 2;
+  text-align: right;
+}
+.reading-actions label:has(input) {
+  grid-column: 1;
+  grid-row: 1;
+}
 .reading-actions label:has(textarea) {
   display: block;
+  grid-column: 1/-1;
 }
 .reading-actions [role='status']:empty {
   display: none;
 }
-.reading-actions label:has(input) {
-  min-height: 2.75rem;
+.reading-actions [role='status'] {
+  grid-column: 1/-1;
+  text-align: right;
+  color: var(--metal);
 }
-
-.agent-panel {
-  margin-block: 1rem;
-  font-size: 0.95rem;
-  overflow-wrap: anywhere;
+.reading-actions textarea {
+  margin-top: 8px;
 }
-.agent-panel p {
-  margin: 0.6rem 0;
-}
-.pair-guide,
 .agent-reading {
-  width: min(100%, 42rem);
-  color: var(--slip-ink);
-  background: var(--slip);
-  border: 1px solid var(--slip-line);
-  padding: 1rem;
-  margin-block: 0.9rem;
-  border-radius: var(--radius);
+  margin: 24px auto 0;
+  padding: clamp(22px, 4vw, 52px);
+  background: url('./paper.svg'), var(--paper);
+  border-block: 1px solid var(--line);
+  box-shadow: 0 15px 30px -24px #0309164d;
 }
-.pair-guide textarea,
-.pair-guide input[type='password'] {
-  display: block;
-  width: 100%;
-  background: var(--slip-surface);
-  color: var(--slip-ink);
-  border: 1px solid var(--slip-line);
-  border-radius: var(--radius);
-  padding: 0.6rem;
-  font: inherit;
-  margin-bottom: 0.5rem;
-}
-.pair-guide label {
-  display: inline-flex;
+.agent-reading h2 {
+  display: flex;
   align-items: center;
-  gap: 0.4rem;
-  min-height: 2.8rem;
-  margin-right: 1rem;
+  gap: 14px;
+  font-size: clamp(22px, 3vw, 30px);
+  margin-bottom: 14px;
+  letter-spacing: 0.045em;
+  color: var(--metal);
 }
-.agent-reading {
-  width: 100%;
-  overflow-wrap: anywhere;
+.agent-reading h2::before {
+  content: '';
+  display: block;
+  width: 14px;
+  height: 14px;
+  border: 1px solid currentColor;
+  transform: rotate(45deg);
+  box-shadow:
+    inset 0 0 0 3px var(--paper),
+    inset 0 0 0 6px currentColor;
+}
+.agent-reading > * {
+  max-width: 760px;
+  margin-inline: auto;
+}
+.agent-reading p {
+  font: 500 clamp(17px, 2vw, 20px)/1.9 var(--book);
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.agent-reading small {
+  display: block;
+  font-size: 13px;
+  margin-top: 22px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
+.agent-reading .btn {
+  display: flex;
+  margin-top: 12px;
+}
+.agent-reading[data-pending] {
+  padding-block: 20px;
+}
+.agent-reading[data-pending] h2 {
+  font-size: 21px;
+  margin-bottom: 6px;
+}
+.agent-reading[data-pending] p {
+  font: 14px/1.6 var(--ui);
+  color: var(--muted);
+}
+.agent-reading[data-pending] h2::before {
+  animation: agent-wait 3s ease-in-out infinite;
+}
+@keyframes agent-wait {
+  50% {
+    transform: rotate(135deg);
+    opacity: 0.45;
+  }
+}
+@media (max-width: 1080px) {
+  .reading-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .reading-actions .actions {
+    grid-column: 1;
+  }
+  .reading-actions label:has(input) {
+    grid-row: 3;
+    justify-self: end;
+  }
+}
+@media (max-width: 700px) {
+  .agent-trigger svg {
+    display: none;
+  }
+  .connection .agent-trigger {
+    font-size: 13px;
+    letter-spacing: 0;
+  }
+  .outcome .reading-actions {
+    width: 100%;
+    gap: 6px;
+  }
+  .reading-actions .actions {
+    gap: 6px;
+    justify-content: space-between;
+  }
+  .reading-actions .actions .btn-primary {
+    flex: 1;
+  }
+  .reading-actions p {
+    text-align: left;
+    font-size: 12px;
+  }
+  .reading-actions label:has(input) {
+    justify-self: start;
+    min-height: 34px;
+  }
+  .import-reading {
+    flex-wrap: wrap;
+  }
+  .agent-reading {
+    margin-top: 14px;
+  }
+  .agent-body header {
+    gap: 4px;
+    padding-block: 6px;
+  }
+  .guide-actions {
+    gap: 10px;
+  }
+  .guide-actions .btn {
+    padding-inline: 10px;
+  }
+  .pair-guide p {
+    margin-top: 10px;
+  }
+  .pair-guide textarea {
+    font-size: 16px;
+  }
+}
+@media (max-width: 360px) {
+  .connection .agent-trigger {
+    font-size: 12px;
+    padding-inline: 4px;
+  }
 }

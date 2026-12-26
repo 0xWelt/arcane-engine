@@ -116,6 +116,10 @@ async function serve(origin: string, seconds: number) {
         headers?.some((key) => !['authorization', 'content-type'].includes(key))
       )
         return respond(res, 403);
+      // Reuse a successful preflight for repeated polls, never beyond this session.
+      // Every POST still checks Host, exact Origin and the current capability.
+      const maxAge = Math.max(0, Math.min(300, Math.floor((expires - Date.now()) / 1000)));
+      res.setHeader('Access-Control-Max-Age', String(maxAge));
       res.setHeader('Access-Control-Allow-Methods', 'POST');
       res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
       if (h['access-control-request-private-network'] === 'true')

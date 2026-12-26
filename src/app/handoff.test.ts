@@ -275,3 +275,149 @@ it('does not transfer permission on interruption, disconnection, expiry or re-pa
   expect(link.snapshot().phase).toBe('expired');
   expect(fetch.mock.calls.some(([path]) => path.endsWith('/reading'))).toBe(false);
 });
+
+function delayedPair() {
+  vi.useFakeTimers();
+  vi.stubGlobal('location', page);
+  let respond!: (response: Response) => void;
+  const delayed = new Promise<Response>((resolve) => {
+    respond = resolve;
+  });
+  const fetch = vi
+    .fn<(url: string, init: RequestInit) => Promise<Response>>()
+    .mockReturnValueOnce(delayed)
+    .mockImplementation(async (url) =>
+      url.endsWith('/pair')
+        ? Response.json({ token: 'z'.repeat(43), expires: Date.now() + 60000 })
+        : Response.json({ id: null }),
+    );
+  vi.stubGlobal('fetch', fetch);
+  const link = new AgentLink();
+  const pending = link.pair(code, true);
+  return {
+    fetch,
+    link,
+    pending,
+    signal: fetch.mock.calls[0][1].signal,
+    respond: () => respond(Response.json({ token: 'q'.repeat(43), expires: Date.now() + 8000 })),
+  };
+}
+
+it('gives initial permission more than 10s without extending server expiry', async () => {
+  const { link, respond, pending, signal } = delayedPair();
+  const timeout = vi.spyOn(AbortSignal, 'timeout');
+  try {
+    await vi.advanceTimersByTimeAsync(11000);
+    expect(signal?.aborted).toBe(false);
+    expect(link.snapshot().phase).toBe('pairing');
+    respond();
+    await pending;
+    expect(link.snapshot().phase).toBe('ready');
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(timeout).toHaveBeenCalledWith(90000);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(link.snapshot().phase).toBe('expired');
+  } finally {
+    timeout.mockRestore();
+  }
+});
+
+it.each(['cancel', 'timeout'])(
+  'ignores a late pair response after %s even if a new session is ready',
+  async (reason) => {
+    const { link, fetch, pending, signal, respond } = delayedPair();
+    const stale = link.snapshot();
+    if (reason === 'cancel') link.cancelPair();
+    else {
+      await vi.advanceTimersByTimeAsync(89999);
+      expect(signal?.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+    }
+    expect(signal?.aborted).toBe(true);
+    expect(link.snapshot()).toEqual({
+      phase: reason === 'cancel' ? 'off' : 'timeout',
+      include: false,
+    });
+    await link.pair(code, false);
+    const next = link.snapshot();
+    expect(next).toMatchObject({ phase: 'ready', include: false });
+    respond();
+    await pending;
+    link.submit({ ...castZhouyi({ question: 'cancelled' }), id: 'discarded' }, stale);
+    expect(link.snapshot()).toBe(next);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(8500);
+    expect(link.snapshot()).toBe(next);
+    expect(fetch.mock.calls.filter(([url]) => url.endsWith('/reading'))).toHaveLength(0);
+  },
+);
+
+it('queues exactly one cast behind a slow permission prompt and restores the 10s polling bound', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('location', page);
+  const timeout = vi.spyOn(AbortSignal, 'timeout');
+  const waiting: (() => void)[] = [];
+  const paths: string[] = [];
+  const fetch = vi.fn(async (url: string, init: RequestInit) => {
+    const path = new URL(url).pathname;
+    paths.push(path);
+    if (path === '/pair')
+      return Response.json({ token: 'y'.repeat(43), expires: Date.now() + 150000 });
+    await new Promise<void>((done) => waiting.push(done));
+    if (path === '/reading') {
+      const body = JSON.parse(init.body as string);
+      expect(body.reading.question).toBe('first');
+      return Response.json({ accepted: body.id });
+    }
+    return Response.json({ id: null });
+  });
+  vi.stubGlobal('fetch', fetch);
+  try {
+    const link = new AgentLink();
+    await link.pair(code, true);
+    const ticket = link.snapshot();
+    await vi.advanceTimersByTimeAsync(50000);
+    link.submit({ ...castTarot({ question: 'first' }), id: 'a' }, ticket);
+    link.submit({ ...castTarot({ question: 'next' }), id: 'b' }, ticket);
+    expect(paths).toEqual(['/pair', '/status']);
+    expect(link.snapshot()).toMatchObject({ phase: 'sending', recordId: 'a' });
+    waiting.shift()!();
+    await vi.advanceTimersByTimeAsync(50000);
+    expect(paths).toEqual(['/pair', '/status', '/reading']);
+    waiting.shift()!();
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(link.snapshot().phase).toBe('waiting');
+    expect(timeout.mock.calls.map(([n]) => n)).toEqual([90000, 90000, 10000]);
+    await vi.advanceTimersByTimeAsync(50000);
+    expect(link.snapshot().phase).toBe('expired');
+    expect(fetch.mock.calls[3][1].signal?.aborted).toBe(true);
+  } finally {
+    timeout.mockRestore();
+  }
+});
+
+it('aborts a slow status check on disconnect and ignores its late reply', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('location', page);
+  let release!: () => void;
+  const fetch = vi.fn(async (url: string, _init: RequestInit) => {
+    if (url.endsWith('/pair'))
+      return Response.json({ token: 'y'.repeat(43), expires: Date.now() + 60000 });
+    if (url.endsWith('/disconnect')) return Response.json({ closed: true });
+    await new Promise<void>((done) => {
+      release = done;
+    });
+    return Response.json({ id: null });
+  });
+  vi.stubGlobal('fetch', fetch);
+  const link = new AgentLink();
+  await link.pair(code, true);
+  await vi.advanceTimersByTimeAsync(4000);
+  link.submit({ ...castTarot({ question: 'do not send' }), id: 'a' }, link.snapshot());
+  await link.disconnect();
+  expect(fetch.mock.calls[1][1].signal?.aborted).toBe(true);
+  release();
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(link.snapshot().phase).toBe('off');
+  expect(fetch).toHaveBeenCalledTimes(3);
+});

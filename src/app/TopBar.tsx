@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { productName, REPOSITORY_URL } from '../branding.ts';
 import { deskCopy, systemName } from '../i18n/copy.ts';
 import { useLocale, useSetLocale } from '../i18n/context.tsx';
@@ -67,10 +68,16 @@ export function TopBar({
   currentId,
   foyerCurrent,
   choice,
+  onHistory,
+  count,
+  connection,
   href,
   onNavigate,
   onScheme,
 }: {
+  onHistory: () => void;
+  count: number;
+  connection?: ReactNode;
   currentId: string | null;
   foyerCurrent: boolean;
   choice: ColorSchemeChoice;
@@ -87,12 +94,14 @@ export function TopBar({
     { id: 'dark', label: copy.schemeDark },
   ];
   const languageLabel = (id: Locale) => (id === 'zh-Hans' ? copy.languageZh : copy.languageEn);
-  const languageShort = (id: Locale) => (id === 'zh-Hans' ? '中文' : 'EN');
+  const nextScheme =
+    schemes[(schemes.findIndex((item) => item.id === choice) + 1) % schemes.length];
 
   return (
     <header className="topbar">
       <a
         className="brand"
+        aria-label={locale === 'en' ? 'Arcane Engine · Home' : '奥术引擎 · 返回首页'}
         href={href('/')}
         aria-current={foyerCurrent ? 'page' : undefined}
         onClick={(event) => {
@@ -104,13 +113,13 @@ export function TopBar({
         <img
           src={`${import.meta.env.BASE_URL}logo.png`}
           alt=""
-          width={28}
-          height={28}
+          width={42}
+          height={42}
           onError={(event) => {
             event.currentTarget.hidden = true;
           }}
         />
-        <span>{productName(locale)}</span>
+        <span>{productName(foyerCurrent && locale === 'zh-Hans' ? 'en' : locale)}</span>
       </a>
       <nav className="rooms" aria-label={copy.switchSystem}>
         {systems.map((system) => (
@@ -128,41 +137,48 @@ export function TopBar({
           </a>
         ))}
       </nav>
+      {connection && <div className="connection">{connection}</div>}
       <div className="top-tools">
-        <div className="lang" role="radiogroup" aria-label={copy.language}>
+        <button
+          className="ledger-toggle"
+          onClick={onHistory}
+          aria-label={copy.history}
+          aria-haspopup="dialog"
+          title={copy.history}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            fill="none"
+          >
+            <path d="M19 18V3H6Q3 3 3 6V19Q3 21 6 21H20M19 17H6Q3 17 3 19M17 17V21M8 8H15M8 11H13" />
+          </svg>
+          <span>{copy.history}</span>
+          {count > 0 && <small>{count}</small>}
+        </button>
+        <div className="lang" role="group" aria-label={copy.language}>
           {LOCALES.map((id) => (
             <button
               key={id}
-              type="button"
-              role="radio"
-              aria-checked={locale === id}
-              aria-label={languageLabel(id)}
-              title={languageLabel(id)}
-              className={locale === id ? 'is-selected' : ''}
               onClick={() => setLocale(id)}
+              title={languageLabel(id)}
+              aria-label={languageLabel(id)}
+              aria-pressed={id === locale}
             >
-              {languageShort(id)}
+              {id === 'en' ? 'EN' : '中文'}
             </button>
           ))}
         </div>
-        <div className="scheme" role="radiogroup" aria-label={copy.scheme} data-choice={choice}>
-          <span className="scheme-thumb" aria-hidden="true" />
-          {schemes.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="radio"
-              aria-checked={choice === item.id}
-              aria-label={item.label}
-              title={item.label}
-              className={choice === item.id ? 'is-selected' : ''}
-              onClick={() => onScheme(item.id)}
-            >
-              <SchemeIcon id={item.id} />
-              <span className="sr-only">{item.label}</span>
-            </button>
-          ))}
-        </div>
+        <button
+          className="scheme"
+          onClick={() => onScheme(nextScheme.id)}
+          title={schemes.find((item) => item.id === choice)?.label + ' → ' + nextScheme.label}
+          aria-label={schemes.find((item) => item.id === choice)?.label + ' → ' + nextScheme.label}
+        >
+          <SchemeIcon id={choice} />
+        </button>
         <a
           className="github"
           href={REPOSITORY_URL}

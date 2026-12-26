@@ -102,6 +102,8 @@ try {
     },
   });
   assert.equal(preflight.status, 204);
+  const maxAge = Number(preflight.headers.get('access-control-max-age'));
+  assert(maxAge > 0 && maxAge <= 20);
   assert.equal(preflight.headers.get('access-control-allow-origin'), origin);
   for (const bad of ['null', 'https://example.invalid', local, origin + '.invalid']) {
     const res = await post('/pair', { include: false }, undefined, { Origin: bad });
