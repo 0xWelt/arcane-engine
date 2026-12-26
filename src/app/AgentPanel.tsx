@@ -1,15 +1,41 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useLocale } from '../i18n/context.tsx';
-import { currentPage, pairingInstruction, type AgentLink, type AgentState } from './agent.ts';
+import {
+  currentPage,
+  pairingInstruction,
+  target,
+  type AgentLink,
+  type AgentState,
+} from './agent.ts';
+import { createInvitation } from './bridge.ts';
+import type { Invitation, AgentKind } from '../lib/channel.ts';
 import './handoff.css';
+
+function agentName(kind: AgentKind | undefined, en: boolean) {
+  return kind === 'codex'
+    ? 'Codex'
+    : kind === 'claude-code'
+      ? 'Claude Code'
+      : en
+        ? 'Local agent'
+        : '本地 Agent';
+}
+
+function interruptedWait(en: boolean) {
+  return en
+    ? 'Delivery is unconfirmed. This session resumes automatically when your agent starts listening again.'
+    : '尚未确认 Agent 收到本局记录。原会话已保留，恢复接收后会自动继续。';
+}
 
 export function AgentPanel({
   link,
   state,
   onExpanded,
   busy,
+  sharingNow,
 }: {
   link: AgentLink;
+  sharingNow?: boolean;
   state: AgentState;
   onExpanded?: (open: boolean) => void;
   busy?: boolean;
@@ -17,21 +43,31 @@ export function AgentPanel({
   const en = useLocale() === 'en';
   const modal = useRef<HTMLDialogElement>(null);
   const [expanded, setExpanded] = useState(false);
-  const instruction = pairingInstruction(currentPage(), en);
+  const page = currentPage();
+  const supported = page && target(page);
+  const name = agentName(state.agent, en);
   const { phase, include } = state;
   const messages = {
     off: '',
     pairing: en
-      ? 'Waiting for access to the local agent. Check the address bar for a prompt.'
-      : '正在等待连接本机 Agent，请留意地址栏的授权提示。',
+      ? 'Copied. Paste once into your agent and keep this window open. The page will try to connect automatically for up to five minutes.'
+      : '已复制。粘贴给 Agent 后保持窗口打开，网页会自动连接，最多等待五分钟。',
     timeout: en
-      ? 'Pairing timed out after 90 seconds. Paste an unused code to retry, or ask your agent for a new connection.'
-      : '配对等待已超过 90 秒。请重新粘贴未使用的配对码重试，或让 Agent 新开一次连接。',
-    ready: en ? 'Connected · Next reading only' : '已连接 · 仅下一局',
+      ? 'No connection after five minutes. Ask your agent to cancel the old session and copy fresh instructions.'
+      : '五分钟内未连接。请让 Agent 取消旧会话，再复制新指令。',
+    checking: en ? 'Checking whether your agent is ready…' : '正在确认 Agent 是否就绪…',
+    ready: sharingNow
+      ? en
+        ? 'Connected · This reading only'
+        : '已连接 · 仅本局'
+      : en
+        ? 'Connected · Next reading only'
+        : '已连接 · 仅下一局',
     sending: en
       ? 'Sending this reading… Check the address bar if prompted again.'
-      : '正在送达本局记录，请留意地址栏是否再次请求授权。',
+      : '正在发送本局记录，请留意地址栏是否再次请求授权。',
     waiting: en ? 'Waiting for the agent to receive this reading…' : '等待 Agent 接收本局记录…',
+    unclaimed: interruptedWait(en),
     received: en ? 'Record delivered. Waiting for interpretation…' : '记录已送达，等待解读…',
     answered: en ? 'Interpretation ready in this reading.' : '解读已显示在本局结果中。',
     closing: en ? 'Disconnecting…' : '正在断开…',
@@ -40,43 +76,39 @@ export function AgentPanel({
       : '断开未确认。请重试，或让 Agent 运行 cancel。',
     failed: state.recordId
       ? en
-        ? 'Check the address bar for an access prompt. Retry sends only this reading. You can also copy it manually.'
-        : '请留意地址栏的访问提示。重试只会发送本局记录，也可手动复制。'
+        ? 'Check the address bar for an access prompt. Retry stays with this reading. You can also copy it manually.'
+        : '请留意地址栏的访问提示。重试仅针对本局记录，也可手动复制。'
       : en
         ? 'Check the address bar for an access prompt. Retry or copy your result manually.'
         : '尚未确认连接，请留意地址栏的访问提示。可重试或手动复制结果。',
     expired: en
-      ? 'Session expired. Reconnect for a new reading or copy this result.'
-      : '会话已过期。新一局可重新连接，本局请复制结果。',
-    malformed: en
-      ? 'Invalid pairing code format. Copy the complete code from your local agent again.'
-      : '配对码格式不正确。请从本机 Agent 重新复制完整配对码。',
+      ? 'Session expired. Copy fresh instructions to reconnect. Use manual copy for an existing result.'
+      : '会话已过期。请重新复制启动指令。已有结果可手动复制。',
     invalid: en
-      ? 'Unable to connect. Check the code and local access permission, or copy the result.'
-      : '连接失败。请核对配对码与浏览器本机访问权限，也可直接复制结果。',
+      ? 'Session mismatch or port in use. No reading sent. Stop the old session or use manual copy.'
+      : '会话不匹配或端口被占用，未发送记录。请先关闭原会话，或用手动复制。',
   };
-
-  const connected = !['off', 'malformed', 'invalid', 'expired', 'pairing', 'timeout'].includes(
-    phase,
-  );
+  const connected = !['off', 'invalid', 'expired', 'pairing', 'timeout'].includes(phase);
   const title = en ? 'Connect a local agent' : '连接本地 Agent';
-  const label = {
+  const action = {
     off: title,
-    timeout: en ? 'Pair again' : '重新配对',
-    malformed: title,
+    timeout: en ? 'Reconnect' : '重新连接',
     invalid: title,
-    expired: en ? 'Pair again' : '重新配对',
+    expired: en ? 'Reconnect' : '重新连接',
     pairing: en ? 'Connecting…' : '连接中…',
-    ready: en ? 'Agent connected' : 'Agent 已连接',
+    checking: en ? 'Checking…' : '正在检查',
+    ready: en ? 'Connected' : '已连接',
     sending: en ? 'Sending…' : '发送中…',
     waiting: en ? 'Awaiting agent' : '等待接收',
+    unclaimed: en ? 'Delivery paused' : '接收暂停',
     received: en ? 'Interpreting…' : '等待解读',
     answered: en ? 'Reading ready' : '解读已送达',
     closing: en ? 'Disconnecting…' : '正在断开',
     uncertain: en ? 'Check agent' : '请检查连接',
     failed: en ? 'Check access' : '检查连接',
   }[phase];
-  const available = !!instruction || connected;
+  const label = connected && state.agent ? action + ' · ' + name : action;
+  const available = !!supported || connected;
   // A route change may remove a modal without dispatching its native close event.
   useLayoutEffect(() => {
     if (!expanded || !available) return;
@@ -91,8 +123,8 @@ export function AgentPanel({
     return (
       <p role="status" className="unavailable">
         {en
-          ? 'Pairing is unavailable at this address. Use Copy for AI interpretation.'
-          : '当前地址不支持配对，请用「复制给 AI 解读」。'}
+          ? 'Local connection unavailable here. Use Copy for AI interpretation.'
+          : '当前地址不支持连接，请用「复制给 AI 解读」。'}
       </p>
     );
   function closePanel() {
@@ -131,6 +163,7 @@ export function AgentPanel({
       </button>
       {!expanded && messages[phase] && (
         <span role="status" className="sr-only">
+          {connected ? name + ' · ' : ''}
           {messages[phase]}
         </span>
       )}
@@ -146,7 +179,7 @@ export function AgentPanel({
       >
         <div className="agent-body">
           <header>
-            <h2 id="pair-heading">{connected ? (en ? 'Local agent' : '本地 Agent') : title}</h2>
+            <h2 id="pair-heading">{connected ? name : title}</h2>
             <button
               type="button"
               className="close"
@@ -207,10 +240,11 @@ export function AgentPanel({
                 </div>
               </div>
             ) : (
-              instruction && (
+              supported && (
                 <PairGuide
+                  key={phase}
                   link={link}
-                  instruction={instruction}
+                  isOpen={() => !!modal.current?.open}
                   busy={busy}
                   message={messages[phase]}
                   pairing={phase === 'pairing'}
@@ -226,150 +260,179 @@ export function AgentPanel({
 
 function PairGuide({
   link,
-  instruction,
   busy,
   message,
   pairing,
   onPaired,
+  isOpen,
 }: {
+  isOpen: () => boolean;
   link: AgentLink;
-  instruction: string;
   busy?: boolean;
   message: string;
   pairing: boolean;
   onPaired: () => void;
 }) {
   const en = useLocale() === 'en';
-  const field = useRef<HTMLInputElement>(null);
   const text = useRef<HTMLTextAreaElement>(null);
   const [shown, setShown] = useState(false);
-  const [copy, setCopy] = useState<'idle' | 'copied' | 'manual'>('idle');
-
+  const [manual, setManual] = useState(false);
+  const [copying, setCopying] = useState(false);
+  const [include, setInclude] = useState(link.snapshot().include);
+  const [invite, setInvite] = useState<Invitation | null>();
+  const [slow, setSlow] = useState(false);
+  const live = useRef(false);
   useLayoutEffect(() => {
-    if (shown && copy === 'manual') {
+    live.current = true;
+    let active = true;
+    const timer = pairing ? setTimeout(() => setSlow(true), 20000) : undefined;
+    if (!pairing) {
+      void createInvitation().then(
+        (value) => {
+          if (active) setInvite(value);
+        },
+        () => {
+          if (active) setInvite(null);
+        },
+      );
+    }
+    return () => {
+      clearTimeout(timer);
+      live.current = false;
+      active = false;
+    };
+  }, [pairing]);
+  useLayoutEffect(() => {
+    if (shown && manual) {
       text.current?.focus();
       text.current?.select();
     }
-  }, [shown, copy]);
-
-  async function copyInstruction() {
-    setCopy('idle');
+  }, [shown, manual]);
+  const instruction = invite && pairingInstruction(currentPage(), en, invite.publicKey);
+  function start() {
+    if (!live.current || !isOpen() || !invite || !instruction || pairing) return;
+    void link.connect(invite, include).then((ready) => {
+      if (ready) onPaired();
+    });
+  }
+  async function copy() {
+    if (!instruction || copying) return;
+    setCopying(true);
     try {
       await navigator.clipboard.writeText(instruction);
-      setCopy('copied');
+      start();
     } catch {
       setShown(true);
-      setCopy('manual');
+      setManual(true);
+    } finally {
+      setCopying(false);
     }
   }
-
   return (
     <div className="pair-guide">
+      {!pairing && (
+        <p>
+          {en
+            ? 'Paste the instructions into your agent on this Mac or Linux computer. Stay on this page while it connects.'
+            : '把指令粘贴给这台 Mac 或 Linux 电脑上的 Agent。留在本页，连接会自动完成。'}
+        </p>
+      )}
       <p>
+        {busy
+          ? en
+            ? 'This reading is already in progress. Only the next one will be shared. '
+            : '本局已开始，只会发送下一局。'
+          : en
+            ? 'Only the next reading after connection is shared. '
+            : '连接成功后只发送下一局。'}
         {en
-          ? 'Send these instructions to your own command-line agent on this Mac or Linux computer.'
-          : '把启动指令发给这台 Mac 或 Linux 电脑上能运行命令的 Agent。'}
+          ? 'No history. Your agent may use a cloud model.'
+          : '不发送历史。Agent 可能使用云端模型。'}
       </p>
-      <div className="guide-actions">
-        <button type="button" className="btn" onClick={copyInstruction}>
-          {copy === 'copied'
-            ? en
-              ? 'Copied'
-              : '已复制'
-            : en
-              ? 'Copy instructions'
-              : '复制启动指令'}
+      <label className="share-choice">
+        <input
+          type="checkbox"
+          checked={include}
+          disabled={pairing || copying}
+          onChange={(e) => setInclude(e.target.checked)}
+        />
+        {en ? 'Also send my question' : '同时发送我的问题'}
+      </label>
+      {message && <strong role="status">{message}</strong>}
+      {slow && (
+        <p role="status">
+          {en
+            ? 'Still waiting for your agent. If access is blocked or the port is busy, you can cancel and copy your result instead.'
+            : '仍在等待 Agent 就绪。若无法授权或端口被占用，可中止连接并手动复制结果。'}
+        </p>
+      )}
+      {pairing ? (
+        <button type="button" className="btn" onClick={() => link.cancelPair()}>
+          {en ? 'Cancel connection' : '中止连接'}
         </button>
-        <button
-          type="button"
-          className="show-guide"
-          aria-expanded={shown}
-          aria-controls="agent-instructions"
-          onClick={() => setShown((value) => !value)}
-        >
-          {shown ? (en ? 'Hide instructions' : '收起指令') : en ? 'View instructions' : '查看指令'}
-        </button>
-      </div>
+      ) : invite === null || instruction === null ? (
+        <p role="alert">
+          {en
+            ? 'Secure connection unavailable. Use Copy for AI interpretation.'
+            : '安全连接不可用，请用「复制给 AI 解读」。'}
+        </p>
+      ) : (
+        <div className="guide-actions">
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={!instruction || copying}
+            onClick={copy}
+          >
+            {en ? 'Copy instructions' : '复制启动指令'}
+          </button>
+          <button
+            type="button"
+            className="show-guide"
+            aria-expanded={shown}
+            aria-controls="agent-instructions"
+            onClick={() => setShown(!shown)}
+          >
+            {shown
+              ? en
+                ? 'Hide instructions'
+                : '收起指令'
+              : en
+                ? 'View instructions'
+                : '查看指令'}
+          </button>
+        </div>
+      )}
       <div hidden={!shown} id="agent-instructions">
-        {copy === 'manual' && (
+        {manual && (
           <p role="status">{en ? 'Copy the selected text manually.' : '请手动复制选中的指令。'}</p>
         )}
         <textarea
           ref={text}
           readOnly
-          rows={3}
-          value={instruction}
+          rows={4}
+          value={instruction ?? ''}
           aria-label={en ? 'Agent instructions' : '启动指令'}
-          onFocus={(event) => event.currentTarget.select()}
+          onFocus={(e) => e.currentTarget.select()}
+          onCopy={(event) => {
+            if (
+              instruction &&
+              !copying &&
+              event.currentTarget.selectionStart === 0 &&
+              event.currentTarget.selectionEnd === instruction.length
+            ) {
+              event.preventDefault();
+              event.clipboardData.setData('text/plain', instruction);
+              start();
+            }
+          }}
         />
       </div>
-      <form
-        autoComplete="off"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!field.current || pairing) return;
-          const code = field.current.value;
-          const include = new FormData(event.currentTarget).has('include');
-          event.currentTarget.reset();
-          field.current.value = '';
-          void link.pair(code, include).then((paired) => {
-            if (paired) onPaired();
-          });
-        }}
-      >
-        <label htmlFor="pair-code">{en ? 'Pairing code' : '配对码'}</label>
-        <input
-          id="pair-code"
-          ref={field}
-          type="password"
-          spellCheck={false}
-          autoCapitalize="none"
-          autoComplete="one-time-code"
-          data-1p-ignore="true"
-          data-lpignore="true"
-          required
-          disabled={pairing}
-          maxLength={64}
-          placeholder="AE1.…"
-          aria-describedby="pair-help"
-        />
-        <p id="pair-help">
-          {en
-            ? 'Use the one-time code from your own agent. Do not save it.'
-            : '仅粘贴自己 Agent 的一次性配对码，请勿保存。'}
-        </p>
-        <p>
-          {busy
-            ? en
-              ? 'This reading has started. Only the next one will be shared. '
-              : '本局已开始，只会发送下一局。'
-            : en
-              ? 'Only your next reading is shared. '
-              : '只发送下一局。'}
-          {en
-            ? 'History stays here. Your agent may use a cloud model.'
-            : '不发送历史。Agent 可能使用云端模型。'}
-        </p>
-        <label className="share-choice">
-          <input type="checkbox" name="include" disabled={pairing} />
-          {en ? 'Also send my question' : '同时发送我的问题'}
-        </label>
-        {message && <strong role="status">{message}</strong>}
-        {pairing ? (
-          <button key="cancel" className="btn" type="button" onClick={() => link.cancelPair()}>
-            {en ? 'Cancel pairing' : '中止配对'}
-          </button>
-        ) : (
-          <button key="submit" type="submit" className="btn btn-primary">
-            {en ? 'Pair for one reading' : '配对一次'}
-          </button>
-        )}
-        <p className="pair-notice">
-          {en
-            ? 'Allow local app access in the address bar to connect. You may be asked again. On Windows, across devices or if you decline, use Copy for AI interpretation.'
-            : '连接时需在地址栏允许访问本机应用，可能多次询问。若不授权、使用 Windows 或跨设备，可选「复制给 AI 解读」。'}
-        </p>
-      </form>
+      <p className="pair-notice">
+        {en
+          ? 'Check the address bar for local access prompts. On Windows, on another device or if access is blocked, use Copy for AI interpretation.'
+          : '请留意地址栏的本机访问提示。Windows、跨设备或无法授权时，请用「复制给 AI 解读」。'}
+      </p>
     </div>
   );
 }
@@ -385,30 +448,40 @@ export function Interpretation({
 }) {
   const en = useLocale() === 'en';
   if (state.recordId !== id) return null;
-  const { answer, phase } = state;
+  const { answer, phase, agent } = state;
+  const name = agent && agent !== 'local' ? agentName(agent, en) : null;
+  const heading = name
+    ? en
+      ? 'Reading by ' + name
+      : name + ' 解读'
+    : en
+      ? 'Agent interpretation'
+      : 'Agent 解读';
   const interrupted = ['failed', 'uncertain', 'closing'].includes(phase);
   const message = interrupted
     ? en
       ? 'The reply is unconfirmed. Check the connection or copy this reading.'
       : '尚未确认收到解读。可检查连接或手动复制本局记录。'
-    : phase === 'received'
-      ? en
-        ? 'Delivered. Your agent is interpreting this reading.'
-        : '记录已送达，正在等待解读。'
-      : phase === 'sending'
+    : phase === 'unclaimed'
+      ? interruptedWait(en)
+      : phase === 'received'
         ? en
-          ? 'Sending this reading…'
-          : '正在发送本局记录…'
-        : en
-          ? 'Waiting for your agent to receive this reading…'
-          : '正在等待你的 Agent 接收本局记录…';
+          ? 'Delivered. Your agent is interpreting this reading.'
+          : '记录已送达，正在等待解读。'
+        : phase === 'sending'
+          ? en
+            ? 'Sending this reading…'
+            : '正在发送本局记录…'
+          : en
+            ? 'Waiting for your agent to receive this reading…'
+            : '正在等待你的 Agent 接收本局记录…';
   return (
     <section
       className="agent-reading"
       aria-live="polite"
       data-pending={(!answer && !interrupted) || undefined}
     >
-      <h2>{en ? 'Agent interpretation' : 'Agent 解读'}</h2>
+      <h2>{heading}</h2>
       <p>{answer ?? message}</p>
       {answer && (
         <small>

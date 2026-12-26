@@ -26,8 +26,8 @@ plainText opens by asking an agent to interpret from the texts in the record.
 
 Usage:
   arcane-engine cast (--question "<text>" | --question-stdin) [options]
-  arcane-engine connect [--timeout seconds] [--dev-port port]
-  arcane-engine pair <session>
+  arcane-engine connect --invite PUBLIC_KEY [--agent codex|claude-code|local]
+                        [--timeout seconds] [--dev-port port]
   arcane-engine wait <session>
   arcane-engine status <session> <request-id>
   arcane-engine reply <session> <request-id> < interpretation.txt
@@ -55,7 +55,7 @@ Tarot (--system tarot):
   --no-reversals            Same as --reversals off
 
 connect opens a local communication channel (macOS/Linux, 900s by default, 1–3600s).
-Keep pair output private. wait returns one reading. reply reads plain text from stdin.
+Use the current tab’s public invitation. wait returns one reading. reply reads plain text from stdin.
 Use --dev-port only with a separate loopback test page. See docs/usage.md.
 From a checkout run vp run build, then vp exec node bin/arcane-engine.js <command>.
 --format text prints plainText, matching Copy for AI interpretation with the question included.
@@ -68,8 +68,8 @@ plainText 开头请 agent 按记录里的原文帮助解释。
 
 Usage:
   arcane-engine cast (--question "<text>" | --question-stdin) [options]
-  arcane-engine connect [--timeout seconds] [--dev-port port]
-  arcane-engine pair <session>
+  arcane-engine connect --invite PUBLIC_KEY [--agent codex|claude-code|local]
+                        [--timeout seconds] [--dev-port port]
   arcane-engine wait <session>
   arcane-engine status <session> <request-id>
   arcane-engine reply <session> <request-id> < interpretation.txt
@@ -97,7 +97,7 @@ Options:
   --no-reversals            与 --reversals off 相同
 
 connect 启动本机通信（macOS/Linux，默认 900 秒，可设 1–3600 秒）。
-pair 输出私密配对码，wait 接收一份记录，reply 从标准输入读取解读。
+使用原标签页的公开邀请，wait 接收一份记录，reply 从标准输入读取解读。
 --dev-port 仅供独立回环页面测试。详见 docs/usage.md。
 在仓库运行 vp run build 后用 vp exec node bin/arcane-engine.js <命令>。
 --format text 打印 plainText，与界面勾选问题后「复制给 AI 解读」相同。
@@ -473,14 +473,14 @@ export async function main(
 ): Promise<number> {
   const args = normalizeArgv(argv);
   if (
-    ['connect', 'pair', 'wait', 'reply', 'status', 'cancel'].includes(args[0]) &&
+    ['connect', 'wait', 'reply', 'status', 'cancel'].includes(args[0]) &&
     !args.includes('--help') &&
     !args.includes('-h')
   ) {
     try {
       if (!['darwin', 'linux'].includes(process.platform)) {
         io.stderr(
-          '本机配对仅支持 macOS 与 Linux。请使用网页复制或 cast。 Pairing requires macOS or Linux. Use Copy or cast instead.\n',
+          '本机连接仅支持 macOS 与 Linux。请使用网页复制或 cast。 Connection requires macOS or Linux. Use Copy or cast instead.\n',
         );
         return 1;
       }
@@ -489,6 +489,8 @@ export async function main(
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code;
       const diagnostics: Record<string, string> = {
+        EADDRINUSE:
+          '43124 已占用。请先关闭原会话。 Port busy. Close your existing session or use manual copy.',
         EACCES: '本机通信权限被拒绝。 Local communication denied.',
         EPERM: '当前环境不允许本机通信。 Local communication blocked.',
         ENOENT: '未找到会话。 Check the session ID, account and temporary directory.',

@@ -1,0 +1,128 @@
+import { afterEach, expect, it, vi } from 'vite-plus/test';
+import { PORT, createInvitation, openBox, seal, sharedKey } from '../lib/channel.ts';
+import { AgentLink } from './agent.ts';
+import { send, welcome } from './bridge.ts';
+
+const origin = 'https://0xwelt.github.io';
+const signal = () => AbortSignal.timeout(3000);
+function json(body: object) {
+  const text = JSON.stringify(body);
+  return new Response(text, {
+    headers: { 'Content-Type': 'application/json', 'Content-Length': String(text.length) },
+  });
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+it.each(['codex', 'claude-code', 'local', 'arbitrary name', null])(
+  'binds a real waiting tool to this tab (%s)',
+  async (agent) => {
+    vi.stubGlobal('location', { origin });
+    const tab = await createInvitation();
+    const peer = await createInvitation();
+    const key = await sharedKey(peer, tab.publicKey, origin);
+    expect(tab.privateKey.extractable).toBe(false);
+    expect(key.extractable).toBe(false);
+    let waiting = false;
+    let stale = false;
+    let changes = 0;
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      expect(init).toMatchObject({
+        credentials: 'omit',
+        redirect: 'error',
+        referrerPolicy: 'no-referrer',
+      });
+      expect(JSON.stringify(init)).not.toContain(tab.publicKey);
+      const packet = JSON.parse(init.body as string);
+      if (url === 'http://127.0.0.1:' + PORT + '/hello') {
+        expect(Object.keys(packet)).toEqual(['nonce']);
+        const proof = await seal(key, 'hello ' + (stale ? 'old' : packet.nonce), {
+          agent,
+          waiting,
+          expires: Date.now() + 10000,
+        });
+        return json({ proof, publicKey: peer.publicKey });
+      }
+      expect(url).toBe('http://127.0.0.1:' + PORT + '/activate');
+      expect(await openBox(key, 'request /activate', packet)).toEqual({ include: false });
+      changes++;
+      return json(
+        await seal(key, 'response /activate ' + packet.iv, { ready: true, include: false }),
+      );
+    });
+    if (!agent || agent === 'arbitrary name') {
+      await expect(welcome(tab, false, signal())).rejects.toThrow();
+      expect(changes).toBe(0);
+      return;
+    }
+    expect(await welcome(tab, false, signal())).toBeNull();
+    waiting = true;
+    await expect(welcome(await createInvitation(), true, signal())).rejects.toThrow();
+    stale = true;
+    await expect(welcome(tab, true, signal())).rejects.toThrow();
+    expect(changes).toBe(0);
+    stale = false;
+    const active = await welcome(tab, false, signal());
+    expect(active && active !== 'expired' && active.agent).toBe(agent);
+    expect(changes).toBe(1);
+  },
+);
+
+it('does not reveal a record to a replacement listener or accept a replayed status', async () => {
+  const tab = await createInvitation();
+  const peer = await createInvitation();
+  const key = await sharedKey(tab, peer.publicKey, origin);
+  const stale = await seal(key, 'response /reading old', { accepted: 'id' });
+  let inspected = false;
+  vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+    expect(init.body as string).not.toMatch(/private question|reading|answer/);
+    const packet = JSON.parse(init.body as string);
+    const replacement = await sharedKey(await createInvitation(), tab.publicKey, origin);
+    await expect(openBox(replacement, 'request /reading', packet)).rejects.toThrow();
+    await expect(openBox(key, 'request /status', packet)).rejects.toThrow();
+    inspected = true;
+    return json(stale);
+  });
+  await expect(send(key, '/reading', { reading: 'private question' }, signal())).rejects.toThrow();
+  expect(inspected).toBe(true);
+});
+
+it('never announces a connection if the authenticated activation arrives at expiry', async () => {
+  vi.stubGlobal('location', new URL(origin + '/arcane-engine/tarot'));
+  const tab = await createInvitation();
+  const peer = await createInvitation();
+  const key = await sharedKey(peer, tab.publicKey, origin);
+  const now = Date.now();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+  const paths: string[] = [];
+  const phases: string[] = [];
+  const link = new AgentLink();
+  link.subscribe(() => phases.push(link.snapshot().phase));
+  try {
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      const path = new URL(url).pathname;
+      paths.push(path);
+      const packet = JSON.parse(init.body as string);
+      if (path === '/hello') {
+        const proof = await seal(key, 'hello ' + packet.nonce, {
+          agent: 'codex',
+          waiting: true,
+          expires: now + 5000,
+        });
+        return json({ proof, publicKey: peer.publicKey });
+      }
+      const reply = await seal(key, 'response /activate ' + packet.iv, {
+        ready: true,
+        include: true,
+      });
+      clock.mockReturnValue(now + 5000);
+      return json(reply);
+    });
+    expect(await link.connect(tab, true)).toBe(false);
+    expect(paths).toEqual(['/hello', '/activate']);
+    expect(phases).toEqual(['pairing', 'expired']);
+    expect(link.snapshot()).toEqual({ phase: 'expired', include: false });
+  } finally {
+    clock.mockRestore();
+  }
+});

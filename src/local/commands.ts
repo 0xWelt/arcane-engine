@@ -1,23 +1,34 @@
 import { fork } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { request, type IncomingMessage } from 'node:http';
+import { isAgent, validPublicKey, type AgentKind } from '../lib/channel.ts';
 import { MAX_BYTES } from '../lib/record.ts';
 import { socketPath, officialOrigin, requestId, readLimited } from './protocol.ts';
 
-function start(origin: string, seconds: number): Promise<{ session: string; expires: number }> {
-  const entry = new URL('./server.js', import.meta.url);
+function start(
+  origin: string,
+  seconds: number,
+  invite: string,
+  agent: AgentKind,
+): Promise<{ session: string; expires: number }> {
+  const entry = new URL(
+    import.meta.url.endsWith('.ts') ? './server.ts' : './server.js',
+    import.meta.url,
+  );
   if (process.platform === 'win32' || !existsSync(entry))
     throw new Error('Build on macOS or Linux first');
   return new Promise((resolve, reject) => {
     const child = fork(entry, [], { detached: true, stdio: 'ignore', execArgv: [] });
     child.once('error', reject);
     child.once('exit', () => reject(new Error('Could not start')));
-    child.once('message', (session: { session: string; expires: number }) => {
+    child.once('message', (session: { session: string; expires: number; error?: string }) => {
       child.disconnect();
       child.unref();
-      resolve(session);
+      if (session.error)
+        reject(Object.assign(new Error('Connection failed'), { code: session.error }));
+      else resolve(session);
     });
-    child.send({ origin, seconds });
+    child.send({ origin, seconds, invite, agent });
   });
 }
 
@@ -93,15 +104,32 @@ export async function agentCommand(args: string[], write: (text: string) => unkn
   if (command === 'connect') {
     let seconds = 900;
     let origin = officialOrigin;
+    let invite: string | undefined;
+    let agent: AgentKind = 'local';
+    const seen = new Set<string>();
     for (let i = 1; i < args.length; i += 2) {
-      const value = Number(args[i + 1]);
+      const flag = args[i];
+      if (seen.has(flag)) throw new Error();
+      seen.add(flag);
+      const raw = args[i + 1];
+      if (flag === '--invite' && validPublicKey(raw)) {
+        invite = raw;
+        continue;
+      }
+      if (flag === '--agent' && isAgent(raw)) {
+        agent = raw;
+        continue;
+      }
+      if (!/^[1-9]\d{0,4}$/.test(raw)) throw new Error();
+      const value = Number(raw);
       if (!Number.isInteger(value)) throw new Error();
       if (args[i] === '--timeout' && value >= 1 && value <= 3600) seconds = value;
       else if (args[i] === '--dev-port' && value >= 1024 && value <= 65535)
         origin = 'http://127.0.0.1:' + value;
       else throw new Error();
     }
-    const info = await start(origin, seconds);
+    if (!invite) throw new Error('Invitation required');
+    const info = await start(origin, seconds, invite, agent);
     try {
       await write(JSON.stringify(info) + '\n');
     } catch (error) {
@@ -111,10 +139,7 @@ export async function agentCommand(args: string[], write: (text: string) => unkn
     return;
   }
   if (args.length !== (command === 'reply' || command === 'status' ? 3 : 2)) throw new Error();
-  if (command === 'pair') {
-    const { code } = await call(id, '/pair');
-    await write(code + '\n');
-  } else if (command === 'wait') {
+  if (command === 'wait') {
     await waitForReading(id, write);
   } else if (command === 'status') {
     if (!requestId.test(request)) throw new Error();

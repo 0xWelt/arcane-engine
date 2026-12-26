@@ -17,7 +17,7 @@
 .agent-trigger:is(:hover, :focus-visible) {
   border-color: currentColor;
 }
-.topbar .agent-trigger:is([data-phase='ready'], [data-phase='answered']) {
+.topbar .agent-trigger[data-phase='ready'] {
   color: var(--contrast);
   background: var(--metal);
 }
@@ -95,25 +95,15 @@
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-.pair-guide label[for='pair-code'] {
-  display: block;
-  font-weight: 600;
-  margin-bottom: 5px;
-}
-.pair-guide #pair-help,
 .pair-guide .pair-notice {
   color: var(--muted);
   font-size: 13px;
-  margin: 6px 0 0;
+  margin: 12px 0 0;
 }
-.pair-guide .pair-notice {
-  margin-top: 12px;
-}
-.pair-guide form strong {
+.pair-guide strong {
   margin: 4px 0 8px;
 }
 .pair-guide textarea,
-.pair-guide input[type='password'],
 .reading-actions textarea {
   display: block;
   width: 100%;
@@ -143,7 +133,7 @@
   height: 16px;
   accent-color: var(--metal);
 }
-.pair-guide form > .btn {
+.pair-guide > .btn {
   display: flex;
   width: 100%;
   margin-top: 3px;
@@ -347,8 +337,26 @@
   }
 }
 @media (max-width: 360px) {
+  .agent-reading h2 {
+    font-size: 18px;
+    letter-spacing: normal;
+    gap: 8px;
+    text-wrap: balance;
+  }
   .connection .agent-trigger {
     font-size: 12px;
     padding-inline: 4px;
+  }
+}
+
+.connection .agent-trigger span {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+@media (max-width: 700px) {
+  .connection .agent-trigger {
+    max-width: 100%;
+    padding-block: 4px;
+    text-align: center;
   }
 }

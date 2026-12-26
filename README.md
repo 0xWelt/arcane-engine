@@ -19,9 +19,11 @@ Choose **Copy for AI interpretation** and paste into your own AI. No skill or ac
 
 ## Read the interpretation on the same page
 
-Choose **Connect a local agent** on the [official desk](https://0xwelt.github.io/arcane-engine/). Copy the setup message to a CLI agent on your Mac or Linux computer. It can help install the [project skills](.agents/skills/arcane-engine/SKILL.md). Paste its private pairing code into the desk, decide whether to include your question, and complete one cast. The agent reads that result and sends its interpretation back to the same page. It may use a cloud model. Your history stays in the browser.
+On the [official desk](https://0xwelt.github.io/arcane-engine/), choose **Connect a local agent**. Decide whether to share your question (off by default). Copy the instructions once into your agent on this Mac or Linux computer. It reads the [official skill](.agents/skills/arcane-engine/SKILL.md) at the deployed revision and can run its source with Node.js. No global skills, Git, build or code entry required.
 
-Pairing requires an agent that can run local commands and wait for a result. For Windows, remote agents or browsers that block loopback, use **Copy for AI interpretation**. The desk has no built-in model or account.
+Keep the dialog open, allow local access if you choose and wait for **Connected · Codex** or your agent’s own label. Complete one reading. Your agent receives just that result and sends its interpretation back to this tab. It may use a cloud model. Your history stays in the browser.
+
+The agent needs permission to run commands locally and stay active. If Node.js is missing, your agent can ask about a verified temporary runtime. For Windows, remote agents or blocked access, use **Copy for AI interpretation**. The desk has no built-in model or account.
 
 ## CLI and development
 
@@ -34,7 +36,7 @@ vp exec node bin/arcane-engine.js --help --locale en
 vp exec node bin/arcane-engine.js cast -q "How can I prepare?" --locale en
 ```
 
-The [usage guide](docs/usage.md) covers pairing, waiting, replies, recovery and local development. Run `vp check`, `vp test` and, after building, `vp run verify:agent`. Pages uses only `vp build` with the `/arcane-engine/` base.
+The [usage guide](docs/usage.md) covers connecting, waiting, replies, recovery and local development. Run `vp check`, `vp test` and, after building, `vp run verify:agent`. Pages uses only `vp build` with the `/arcane-engine/` base.
 
 ## Repo Status
 
