@@ -10,7 +10,7 @@ export async function send(_key: CryptoKey, path: string, body: unknown, signal:
   });
   return response.json();
 }
-export async function welcome(_invite: unknown, _include: boolean, signal: AbortSignal) {
+export async function welcome(_invite: unknown, signal: AbortSignal) {
   const response = await send(invite.privateKey, '/hello', null, signal);
   return response && { key: invite.privateKey, agent: 'codex', ...response };
 }

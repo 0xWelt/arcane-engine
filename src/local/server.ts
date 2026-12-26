@@ -4,6 +4,7 @@ import { mkdirSync, rmSync } from 'node:fs';
 import { createServer, type ServerResponse, type IncomingMessage } from 'node:http';
 import {
   PORT,
+  READING_SCOPE,
   createInvitation,
   sharedKey,
   openBox,
@@ -51,7 +52,7 @@ async function serve(origin: string, seconds: number, invite: string, kind: Agen
   const clean = () => rmSync(dir, { recursive: true, force: true });
   process.once('exit', clean);
   const expires = Date.now() + seconds * 1000;
-  let include: boolean | undefined;
+  let active = false;
   let request: { id: string; reading: Reading } | undefined;
   let waiter: ServerResponse | undefined;
   let receipt: string | undefined;
@@ -141,7 +142,7 @@ async function serve(origin: string, seconds: number, invite: string, kind: Agen
     if (req.method !== 'POST') return respond(res, 405);
     if (req.url === '/hello') {
       const { nonce } = await jsonBody(req, 128);
-      if (include !== undefined || typeof nonce !== 'string' || !/^[a-f0-9-]{36}$/.test(nonce))
+      if (active || typeof nonce !== 'string' || !/^[a-f0-9-]{36}$/.test(nonce))
         return respond(res, 409);
       const proof = await seal(key, 'hello ' + nonce, { expires, agent: kind, waiting: !!waiter });
       return respond(res, 200, { publicKey: identity.publicKey, proof });
@@ -154,12 +155,13 @@ async function serve(origin: string, seconds: number, invite: string, kind: Agen
       respond(res, 200, box);
     };
     if (req.url === '/activate') {
-      if (include !== undefined || !waiter || typeof body?.include !== 'boolean')
+      // Never reinterpret an older tab's { include: false } as consent to send a question.
+      if (active || !waiter || body?.scope !== READING_SCOPE || Object.keys(body).length !== 1)
         return respond(res, 409);
-      include = body.include;
-      return success({ ready: true, include });
+      active = true;
+      return success({ ready: true, scope: READING_SCOPE });
     }
-    if (include === undefined) return respond(res, 403);
+    if (!active) return respond(res, 403);
     if (req.url === '/disconnect' && body === null) {
       closed = true;
       res.once('finish', close);
@@ -181,7 +183,7 @@ async function serve(origin: string, seconds: number, invite: string, kind: Agen
     )
       return respond(res, 400);
     const reading = importReading(body.reading);
-    if (!include && reading.question !== '') return respond(res, 422);
+    if (!reading.question.trim()) return respond(res, 422);
     if (request) {
       if (request.id !== body.id || JSON.stringify(request.reading) !== JSON.stringify(reading))
         return respond(res, 409);

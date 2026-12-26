@@ -44,7 +44,7 @@ export function App() {
   const askingAgain = useRef(false);
   const [link] = useState(() => new AgentLink());
   const agent = useSyncExternalStore(link.subscribe, link.snapshot);
-  const linkedRecord = useRef<StoredReading | null>(null);
+  const [linked, setLinked] = useState<StoredReading | null>(null);
   const [settings, setSettings] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [deletion, setDeletion] = useState<'cleared' | 'failed' | null>(null);
@@ -136,7 +136,7 @@ export function App() {
     const next: StoredReading = { ...draft, id: crypto.randomUUID() };
     setDeletion(null);
     link.submit(next, ticket);
-    if (link.snapshot().recordId === next.id) linkedRecord.current = next;
+    if (link.snapshot().recordId === next.id) setLinked(next);
     setRecord(next);
     replaceHistory([next, ...currentHistory.current]);
   }
@@ -157,8 +157,8 @@ export function App() {
       return;
     }
     setDeletion(null);
-    if (linkedRecord.current?.id === id) {
-      linkedRecord.current = null;
+    if (linked?.id === id) {
+      setLinked(null);
       if (link.snapshot().recordId === id) link.removeRecord();
     }
     setAnswers((current) => {
@@ -176,7 +176,7 @@ export function App() {
       setDeletion('failed');
       return;
     }
-    linkedRecord.current = null;
+    setLinked(null);
     link.removeRecord();
     setAnswers(new Map());
     setDeletion('cleared');
@@ -188,7 +188,7 @@ export function App() {
   const answer = record && answers.get(record.id);
   const readingState: AgentState =
     record && answer && record.id !== agent.recordId
-      ? { phase: 'answered', include: false, recordId: record.id, ...answer }
+      ? { phase: 'answered', recordId: record.id, ...answer }
       : agent;
   return (
     <div className="desk">
@@ -215,25 +215,17 @@ export function App() {
         onNavigate={navigate}
         onScheme={setChoice}
       />
-      {agent.recordId && agent.recordId !== record?.id && (
+      {linked && linked.id === agent.recordId && linked.id !== record?.id && (
         <div className="linked-note">
-          <span role="status">
-            {agent.answer
-              ? en
-                ? 'Your interpretation is ready'
-                : '解读已送达'
-              : en
-                ? 'A reading is linked'
-                : '有一局正在连接'}
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              const target = linkedRecord.current;
-              if (target && target.id === agent.recordId) openRecord(target);
-            }}
-          >
-            {en ? 'Return to the linked reading' : '回到本次解读'}
+          {agent.generation && (
+            <span>
+              {en
+                ? 'This connection is for a previous reading. Reconnect before starting another.'
+                : '当前连接仅用于之前的一局。新局开始前请断开重连。'}
+            </span>
+          )}
+          <button type="button" onClick={() => openRecord(linked)}>
+            {en ? 'Return to linked reading' : '返回关联局'} · {systemName(linked.systemId, locale)}
           </button>
         </div>
       )}
