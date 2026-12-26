@@ -54,6 +54,12 @@
   overflow: auto;
   white-space: pre-wrap;
 }
+.question-quote q:lang(zh-Hans) {
+  quotes: '「' '」';
+}
+.question-quote q:lang(en) {
+  quotes: '“' '”';
+}
 .result-meta dl {
   font-size: 13px;
   text-align: left;
@@ -211,7 +217,6 @@
 }
 .rule,
 .fine,
-.tarot-gloss,
 .support > div {
   font-size: 14px;
   line-height: 1.85;
@@ -238,8 +243,23 @@
   margin-top: 8px;
   white-space: pre-line;
 }
-.stage-tarot .cite-text {
+.stage-tarot .cite-text:lang(en) {
   font: 400 21px/1.52 var(--book);
+}
+.original {
+  margin-top: 12px;
+}
+.original summary {
+  color: var(--metal);
+  font-size: 14px;
+  padding-block: 8px;
+}
+.original blockquote {
+  margin-top: 5px;
+  padding-left: 14px;
+  border-left: 1px solid var(--line);
+  font: 400 18px/1.6 var(--book);
+  white-space: pre-line;
 }
 .tiyong,
 .support {
@@ -349,6 +369,7 @@ html:has(dialog[open]) {
 }
 .history-open span:last-child {
   font-size: 12px;
+  white-space: normal;
 }
 @media (max-width: 880px) {
   .result {

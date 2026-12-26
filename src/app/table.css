@@ -315,6 +315,13 @@
   .room-title .inscription::after {
     display: none;
   }
+  .room-title .inscription:lang(en) {
+    gap: 0.6em;
+    letter-spacing: 0.15em;
+  }
+  .room-title .inscription:lang(en)::before {
+    width: 1.8em;
+  }
   .question-label {
     font-size: 16px;
   }

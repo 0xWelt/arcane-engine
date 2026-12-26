@@ -145,27 +145,25 @@ export function TarotCast(props: CastProps) {
   const delay = dealDelay(run, count, still);
   useCue(run, delay, next);
 
-  const status = !run
-    ? labels.join('　·　')
-    : shuffling
-      ? en
-        ? 'Shuffling the deck'
-        : '洗牌 · 切牌'
-      : choosing
-        ? en
-          ? 'Choose a card for ' + labels[picks.length]
-          : '选一张牌 · ' + labels[picks.length]
-        : dealing
-          ? en
-            ? 'Laying the spread'
-            : '布阵'
-          : run.open === count
-            ? en
-              ? 'The spread is open'
-              : '牌阵已开'
-            : en
-              ? 'Turn the card for ' + labels[run.open]
-              : '翻开牌面 · ' + labels[run.open];
+  function cue() {
+    if (!run) return labels.join('　·　');
+    if (shuffling) return en ? 'Shuffling and cutting the deck' : '洗牌 · 切牌';
+    if (dealing) {
+      if (count === 1) return en ? 'Placing the card' : '落牌';
+      return en ? 'Laying the spread' : '布阵';
+    }
+    if (run.open === count) {
+      if (count === 1) return en ? 'Card revealed' : '牌面已揭晓';
+      return en ? 'The spread is open' : '牌阵已开';
+    }
+    const position = count === 1 ? '' : ' · ' + labels[choosing ? picks.length : run.open];
+    if (choosing) {
+      if (run.auto) return (en ? 'Dealing' : '正在发牌') + position;
+      return (en ? 'Choose a card' : '选一张牌') + position;
+    }
+    if (run.auto) return (en ? 'Revealing' : '正在翻牌') + position;
+    return (en ? 'Turn the card' : count === 1 ? '翻开牌面' : '翻开') + position;
+  }
 
   const objects = (
     <div ref={pack} tabIndex={-1} className={`pack ${run?.phase ?? 'idle'}`}>
@@ -198,7 +196,7 @@ export function TarotCast(props: CastProps) {
                 type="button"
                 key={i}
                 disabled={!canTurn}
-                aria-label={canTurn ? (en ? 'Turn · ' : '翻开 · ') + label : undefined}
+                aria-label={canTurn ? cue() : undefined}
                 onClick={(event) => {
                   follow.current = event.detail === 0 ? fanSize + i + 1 : null;
                   progress(advanceDeal(run, count, false));
@@ -232,7 +230,7 @@ export function TarotCast(props: CastProps) {
       }}
       live={!!run}
       finishIn={run?.open === count ? delay : null}
-      status={status}
+      status={cue()}
       objects={objects}
       onSkip={finish}
       error={error ? copy[error] : undefined}

@@ -88,6 +88,7 @@ export function TopBar({
   const locale = useLocale();
   const setLocale = useSetLocale();
   const copy = deskCopy(locale);
+  const brand = productName(locale);
   const schemes: readonly { id: ColorSchemeChoice; label: string }[] = [
     { id: 'system', label: copy.schemeSystem },
     { id: 'light', label: copy.schemeLight },
@@ -101,7 +102,7 @@ export function TopBar({
     <header className="topbar">
       <a
         className="brand"
-        aria-label={locale === 'en' ? 'Arcane Engine · Home' : '奥术引擎 · 返回首页'}
+        aria-label={`${brand} · ${locale === 'en' ? 'Home' : '返回首页'}`}
         href={href('/')}
         aria-current={foyerCurrent ? 'page' : undefined}
         onClick={(event) => {
@@ -119,7 +120,7 @@ export function TopBar({
             event.currentTarget.hidden = true;
           }}
         />
-        <span>{productName(foyerCurrent && locale === 'zh-Hans' ? 'en' : locale)}</span>
+        <span>{brand}</span>
       </a>
       <nav className="rooms" aria-label={copy.switchSystem}>
         {systems.map((system) => (
@@ -162,6 +163,7 @@ export function TopBar({
           {LOCALES.map((id) => (
             <button
               key={id}
+              lang={id}
               onClick={() => setLocale(id)}
               title={languageLabel(id)}
               aria-label={languageLabel(id)}

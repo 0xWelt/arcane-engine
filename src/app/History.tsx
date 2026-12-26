@@ -91,8 +91,9 @@ export function History({
           <p className="empty">{copy.historyEmpty}</p>
         ) : (
           <ul>
-            {records.map((item) => {
+            {records.map((item, index) => {
               const active = item.id === activeId;
+              const title = replayTitle(item, locale);
               return (
                 <li key={item.id} className={active ? 'is-active' : ''}>
                   <button
@@ -105,14 +106,16 @@ export function History({
                     }}
                   >
                     <span>{systemName(item.systemId, locale)}</span>
-                    <strong>{replayTitle(item, locale)}</strong>
+                    <strong>{title}</strong>
                     <span>{item.question}</span>
                     <span>{replayTime(item, locale)}</span>
                   </button>
                   <button
                     type="button"
                     className="btn btn-ghost"
-                    aria-label={copy.remove + ' · ' + item.question}
+                    aria-label={[copy.remove, index + 1, title, item.question]
+                      .filter(Boolean)
+                      .join(' · ')}
                     onClick={() => {
                       setConfirmClear(false);
                       onRemove(item.id);

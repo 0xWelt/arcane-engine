@@ -31,7 +31,7 @@ export interface BodyRef {
   yong: { place: '上卦' | '下卦'; name: string; nature: string; element: string };
 }
 
-/** Shared record used by the CLI and the visual app's copyable text. */
+/** Shared v1 record used by the CLI, exported files and agent handoff. */
 export interface ZhouyiRecord {
   schemaVersion: 1;
   engine: string;
@@ -179,8 +179,8 @@ export function coinThrowFromFaces(
 }
 
 /**
- * Headless Zhouyi cast. Returns the same record the CLI prints as JSON
- * and the same plain text the visual app copies.
+ * Headless Zhouyi cast. Returns the same record the CLI prints as JSON.
+ * The desk formats its localized clipboard separately from the v1 plainText.
  * Coin faces, when supplied, are scored here; the app does not score them itself.
  */
 export function castZhouyi(input: CastInput): ZhouyiRecord {

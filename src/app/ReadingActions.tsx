@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { deskCopy } from '../i18n/copy.ts';
 import { useLocale } from '../i18n/context.tsx';
 import { importReading, MAX_BYTES, replayRecord } from '../lib/record.ts';
-import { textFormat } from '../lib/text-format.ts';
+import { readingCopy } from '../i18n/replay.ts';
 import type { StoredReading } from '../systems/types.ts';
 import './handoff.css';
 
@@ -12,7 +12,7 @@ export function ReadingActions({ record }: { record: StoredReading }) {
   const copy = deskCopy(locale);
   const [include, setInclude] = useState(false);
   const [status, setStatus] = useState<'idle' | 'copying' | 'copied' | 'manual'>('idle');
-  const text = textFormat(replayRecord(record, locale, include).plainText);
+  const text = readingCopy(record, locale, include);
 
   async function copyText() {
     setStatus('copying');
@@ -50,7 +50,9 @@ export function ReadingActions({ record }: { record: StoredReading }) {
         </button>
       </div>
       <p>
-        {en ? 'Paste into your own AI. No skill needed.' : '粘贴到自己的 AI 即可，无需安装 Skill。'}
+        {en
+          ? 'Paste into your AI chat. No installation needed.'
+          : '复制后粘贴给你的 AI 即可，无需安装。'}
       </p>
       {record.question ? (
         <label>

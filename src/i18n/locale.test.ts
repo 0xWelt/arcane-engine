@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vite-plus/test';
 import { Foyer } from '../app/Foyer.tsx';
 import { TopBar } from '../app/TopBar.tsx';
 import { GITHUB_DESCRIPTION, PRODUCT, REPOSITORY_URL } from '../branding.ts';
+import { PAGES_BASE } from '../siteBase.ts';
 import { CARDS } from '../systems/tarot/catalog.ts';
 import { HEXAGRAMS } from '../systems/zhouyi/catalog.ts';
 import { LocaleProvider } from './context.tsx';
@@ -52,6 +54,32 @@ describe('locale choice', () => {
     expect(html).toContain(PRODUCT.en.name);
     expect(html).toContain(PRODUCT['zh-Hans'].page);
     expect(html).toContain(PRODUCT.en.page);
+  });
+
+  it.each(['/', PAGES_BASE])('sets the localized tab before React starts at %s', (base) => {
+    const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+    const boot = html.match(/<script>([\s\S]*?)<\/script>/)![1].replace('%BASE_URL%', base);
+    for (const locale of ['en', 'zh-Hans'] as const) {
+      const en = locale === 'en';
+      const paths = [
+        ['', ''],
+        ['zhouyi/', en ? 'Zhouyi' : '周易'],
+        ['tarot', en ? 'Tarot' : '塔罗'],
+        ['tarot/missing', deskCopy(locale).missingTitle],
+      ];
+      for (const [page, prefix] of paths) {
+        const root = { lang: '', setAttribute() {} };
+        const document = { documentElement: root, title: '', querySelector: () => null };
+        runInNewContext(boot, {
+          document,
+          location: { pathname: base + page },
+          navigator: { language: en ? 'zh-CN' : 'en-US' },
+          localStorage: { getItem: (key: string) => (key === LOCALE_KEY ? locale : null) },
+        });
+        expect(root.lang).toBe(locale);
+        expect(document.title).toBe([prefix, PRODUCT[locale].name].filter(Boolean).join(' · '));
+      }
+    }
   });
 });
 

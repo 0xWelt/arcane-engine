@@ -73,22 +73,29 @@ function tarot(raw: TarotDetail): TarotDetail {
 }
 
 /** Rebuild all prose from the bundled edition. Never pass a missing draw to a cast function. */
-export function replayRecord(
-  record: ReadingDraft,
-  locale: Locale,
-  includeQuestion = true,
-): Reading {
+export function replayView(record: ReadingDraft, locale: Locale, includeQuestion: boolean) {
   const castAt = new Date(record.castAt);
   const question = includeQuestion ? record.question : '';
   const input = { question, castAt, locale };
   check((record.detail as { version?: unknown })?.version === 1);
   if (record.systemId === 'zhouyi') {
     const detail = zhouyi(record.detail as ZhouyiDetail);
-    return zhouyiRecord(presentZhouyi({ ...input, detail }), detail, castAt, locale);
+    return { system: 'zhouyi' as const, view: presentZhouyi({ ...input, detail }), detail, castAt };
   }
   check(record.systemId === 'tarot');
   const detail = tarot(record.detail as TarotDetail);
-  return tarotRecord(presentTarot({ ...input, detail }), detail, castAt, locale);
+  return { system: 'tarot' as const, view: presentTarot({ ...input, detail }), detail, castAt };
+}
+
+export function replayRecord(
+  record: ReadingDraft,
+  locale: Locale,
+  includeQuestion = true,
+): Reading {
+  const result = replayView(record, locale, includeQuestion);
+  return result.system === 'zhouyi'
+    ? zhouyiRecord(result.view, result.detail, result.castAt, locale)
+    : tarotRecord(result.view, result.detail, result.castAt, locale);
 }
 
 export function importReading(value: unknown): Reading {

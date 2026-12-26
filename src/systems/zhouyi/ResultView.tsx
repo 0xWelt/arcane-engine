@@ -1,14 +1,29 @@
 import { deskCopy, systemName } from '../../i18n/copy.ts';
 import { useLocale } from '../../i18n/context.tsx';
 import { hexagramPinyin, trigramReading } from '../../i18n/glossary.ts';
+import { displayTime } from '../../i18n/replay.ts';
 import type { ResultProps } from '../types.ts';
+import type { HexagramText } from './catalog.ts';
 import { HexFigure } from './Figures.tsx';
-import { moneyFaceNote, presentZhouyi, type ZhouyiDetail } from './present.ts';
+import { coinLabel, coinLegend, presentZhouyi, type ZhouyiDetail } from './present.ts';
 
 function isDetail(value: unknown): value is ZhouyiDetail {
   if (!value || typeof value !== 'object') return false;
   const detail = value as Partial<ZhouyiDetail>;
   return detail.version === 1 && Array.isArray(detail.values) && detail.values.length === 6;
+}
+
+function TrigramImages({ hex, line }: { hex: HexagramText; line?: number }) {
+  const upper = trigramReading(hex.upper);
+  const lower = trigramReading(hex.lower);
+  if (!upper || !lower) return null;
+  return (
+    <p className="cite-text">
+      {upper.imageEn[0].toUpperCase() + upper.imageEn.slice(1)} ({upper.pinyin}) above{' '}
+      {lower.imageEn} ({lower.pinyin}).
+      {line !== undefined && ` Line ${line + 1} is in the ${line < 3 ? 'lower' : 'upper'} trigram.`}
+    </p>
+  );
 }
 
 export function ZhouyiResult({ record }: ResultProps) {
@@ -39,16 +54,20 @@ export function ZhouyiResult({ record }: ResultProps) {
             {systemName('zhouyi', locale)} · {view.methodLabel}
           </p>
           <h2>{view.title}</h2>
-          {view.question && <p className="question-quote">「{view.question}」</p>}
+          {view.question && (
+            <p className="question-quote">
+              <q>{view.question}</q>
+            </p>
+          )}
           <dl>
             <div>
               <dt>{copy.time}</dt>
-              <dd>{view.timeLabel}</dd>
+              <dd>{displayTime(view.timeLabel, locale)}</dd>
             </div>
             {record.detail.coinFaces && (
               <div>
                 <dt>{copy.coinFaces}</dt>
-                <dd>{moneyFaceNote('coins', view.convention, locale)}</dd>
+                <dd>{coinLegend(view.convention.id, locale)}</dd>
               </div>
             )}
             {view.numbers ? (
@@ -72,7 +91,7 @@ export function ZhouyiResult({ record }: ResultProps) {
               {view.original.number} {nameOf(view.original.name)}
             </h3>
             <p>
-              {view.originalAlias}
+              <bdi lang="zh-Hans">{view.originalAlias}</bdi>
               <span>{copy.lowerUpper(side(view.original.lower), side(view.original.upper))}</span>
             </p>
           </section>
@@ -92,7 +111,11 @@ export function ZhouyiResult({ record }: ResultProps) {
                 : copy.noChange}
             </h3>
             <p>
-              {view.changedDiffers ? view.changedAlias : copy.changedSame}
+              {view.changedDiffers ? (
+                <bdi lang="zh-Hans">{view.changedAlias}</bdi>
+              ) : (
+                copy.changedSame
+              )}
               {view.changedDiffers ? (
                 <span>{copy.lowerUpper(side(view.changed.lower), side(view.changed.upper))}</span>
               ) : null}
@@ -114,9 +137,7 @@ export function ZhouyiResult({ record }: ResultProps) {
                 <span>{row.heading}</span>
                 <span>
                   {row.faces
-                    ? row.faces
-                        .map((face) => (face === 'back' ? copy.back : copy.character))
-                        .join(' ')
+                    ? row.faces.map((face) => coinLabel(face, view.convention.id, locale)).join(' ')
                     : '—'}
                 </span>
                 <span>
@@ -145,19 +166,37 @@ export function ZhouyiResult({ record }: ResultProps) {
           </p>
         </details>
       </div>
-      <div className="result-text">
+      <div className="result-text" key={locale}>
         <section className="reading">
           <h3 className="section-label">{copy.toRead}</h3>
           <p className="rule">{view.readingNote}</p>
           {view.citations.map((cite) => (
-            <blockquote
+            <section
               key={`${cite.role}-${cite.heading}`}
               className={cite.role === 'primary' ? 'cite cite-primary' : 'cite cite-secondary'}
             >
-              <p className="cite-role">{cite.role === 'primary' ? copy.primary : copy.secondary}</p>
-              <p className="cite-heading">{cite.heading}</p>
-              <p className="cite-text">{cite.text}</p>
-            </blockquote>
+              <p className="cite-role">
+                {cite.role === 'primary' ? copy.primary : copy.secondary}
+                {locale === 'en' &&
+                  ` · ${view[cite.source].number} ${nameOf(view[cite.source].name)}`}
+              </p>
+              <h4 className="cite-heading">{cite.heading}</h4>
+              {locale === 'en' ? (
+                <>
+                  <TrigramImages hex={view[cite.source]} line={cite.lineIndex} />
+                  <details className="original">
+                    <summary>
+                      Original Chinese text<span className="sr-only"> · {cite.heading}</span>
+                    </summary>
+                    <blockquote lang="zh-Hans">{cite.text}</blockquote>
+                  </details>
+                </>
+              ) : (
+                <blockquote className="cite-text" lang="zh-Hans">
+                  {cite.text}
+                </blockquote>
+              )}
+            </section>
           ))}
           {view.body ? (
             <div className="tiyong">
@@ -168,8 +207,8 @@ export function ZhouyiResult({ record }: ResultProps) {
                   : view.body.tiPlace === '下卦' && locale === 'en'
                     ? 'lower trigram'
                     : view.body.tiPlace}
-                {locale === 'en' ? ` ${trigramReading(view.body.ti.name)?.pinyin ?? ''}` : ''}
-                {view.body.ti.name} ·{' '}
+                {locale === 'en' ? ' ' : ''}
+                {side(view.body.ti.name)} ·{' '}
                 {locale === 'en'
                   ? (trigramReading(view.body.ti.name)?.imageEn ?? view.body.ti.nature)
                   : view.body.ti.nature}{' '}
@@ -185,8 +224,8 @@ export function ZhouyiResult({ record }: ResultProps) {
                   : view.body.yongPlace === '下卦' && locale === 'en'
                     ? 'lower trigram'
                     : view.body.yongPlace}
-                {locale === 'en' ? ` ${trigramReading(view.body.yong.name)?.pinyin ?? ''}` : ''}
-                {view.body.yong.name} ·{' '}
+                {locale === 'en' ? ' ' : ''}
+                {side(view.body.yong.name)} ·{' '}
                 {locale === 'en'
                   ? (trigramReading(view.body.yong.name)?.imageEn ?? view.body.yong.nature)
                   : view.body.yong.nature}{' '}
@@ -201,12 +240,14 @@ export function ZhouyiResult({ record }: ResultProps) {
         </section>
 
         <details className="support">
-          <summary className="section-label">{copy.forComparison}</summary>
+          <summary className="section-label">
+            {locale === 'en' ? 'For comparison · Chinese texts' : copy.forComparison}
+          </summary>
           <p className="fine">{copy.supportNote}</p>
           {view.support.map((block) => (
             <div key={block.label}>
               <h4>{block.label}</h4>
-              <p>{block.text}</p>
+              <p lang="zh-Hans">{block.text}</p>
             </div>
           ))}
         </details>

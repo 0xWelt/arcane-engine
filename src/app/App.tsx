@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { productName } from '../branding.ts';
-import { systemName } from '../i18n/copy.ts';
+import { deskCopy, systemName } from '../i18n/copy.ts';
 import { applyLocaleToDocument, useLocale } from '../i18n/context.tsx';
 import {
   deleteStored,
@@ -78,9 +78,14 @@ export function App() {
     return () => window.removeEventListener('popstate', onPop);
   }, [base, link]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     applyStage(route);
-    const stage = route.kind === 'system' ? systemName(route.id, locale) : undefined;
+    const stage =
+      route.kind === 'system'
+        ? systemName(route.id, locale)
+        : route.kind === 'missing'
+          ? deskCopy(locale).missingTitle
+          : undefined;
     const title = stage ? `${stage} · ${productName(locale)}` : productName(locale);
     applyLocaleToDocument(locale, title);
   }, [route, locale]);
