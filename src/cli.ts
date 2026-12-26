@@ -1,3 +1,6 @@
+import { agentCommand } from './local/commands.ts';
+import { readLimited } from './local/protocol.ts';
+import { MAX_QUESTION } from './lib/record.ts';
 import { productName } from './branding.ts';
 import type { Locale } from './i18n/locale.ts';
 import { pick } from './i18n/locale.ts';
@@ -22,11 +25,16 @@ export function usage(locale: Locale = 'zh-Hans'): string {
 plainText opens by asking an agent to interpret from the texts in the record.
 
 Usage:
-  npx arcane-engine cast --question "<text>" [options]
-  vp run cast -- --question "<text>" [options]
+  arcane-engine cast (--question "<text>" | --question-stdin) [options]
+  arcane-engine connect [--timeout seconds] [--dev-port port]
+  arcane-engine pair <session>
+  arcane-engine wait <session>
+  arcane-engine status <session> <request-id>
+  arcane-engine reply <session> <request-id> < interpretation.txt
+  arcane-engine cancel <session>
 
 Options:
-  --question, -q <text>     Required. The matter asked about.
+  --question, -q <text>     Question (required for cast).
   --system <id>             zhouyi (default) or tarot
   --locale <zh-Hans|en>     Language of labels and plainText. Default: zh-Hans
   --format <json|text>      json (default) or text
@@ -46,8 +54,11 @@ Tarot (--system tarot):
   --reversals <on|off>      Whether reversed cards are allowed (default on)
   --no-reversals            Same as --reversals off
 
-The default is JSON, in the same shape the desk stores.
---format text prints plainText, the same text as Copy the result.
+connect opens a local communication channel (macOS/Linux, 900s by default, 1–3600s).
+Keep pair output private. wait returns one reading. reply reads plain text from stdin.
+Use --dev-port only with a separate loopback test page. See docs/usage.md.
+From a checkout run vp run build, then vp exec node bin/arcane-engine.js <command>.
+--format text prints plainText, matching Copy for AI interpretation with the question included.
 See AGENTS.md, .agents/skills/arcane-engine/SKILL.md,
 and the skill for each system.
 `;
@@ -56,11 +67,16 @@ and the skill for each system.
 plainText 开头请 agent 按记录里的原文帮助解释。
 
 Usage:
-  npx arcane-engine cast --question "<text>" [options]
-  vp run cast -- --question "<text>" [options]
+  arcane-engine cast (--question "<text>" | --question-stdin) [options]
+  arcane-engine connect [--timeout seconds] [--dev-port port]
+  arcane-engine pair <session>
+  arcane-engine wait <session>
+  arcane-engine status <session> <request-id>
+  arcane-engine reply <session> <request-id> < interpretation.txt
+  arcane-engine cancel <session>
 
 Options:
-  --question, -q <text>     必填。所问的事。
+  --question, -q <text>     所问的事（cast 必填）。
   --system <id>             zhouyi（默认）或 tarot
   --locale <zh-Hans|en>     记录用词的语言。默认 zh-Hans
   --format <json|text>      json（默认）或 text
@@ -80,8 +96,11 @@ Options:
   --reversals <on|off>      是否允许逆位（默认 on）
   --no-reversals            与 --reversals off 相同
 
-默认输出 JSON，形状与可视化界面保存的记录相同。
---format text 打印 plainText，与界面上的「复制结果」相同。
+connect 启动本机通信（macOS/Linux，默认 900 秒，可设 1–3600 秒）。
+pair 输出私密配对码，wait 接收一份记录，reply 从标准输入读取解读。
+--dev-port 仅供独立回环页面测试。详见 docs/usage.md。
+在仓库运行 vp run build 后用 vp exec node bin/arcane-engine.js <命令>。
+--format text 打印 plainText，与界面勾选问题后「复制给 AI 解读」相同。
 详见 AGENTS.md、.agents/skills/arcane-engine/SKILL.md，
 以及各体系 skill。
 `;
@@ -90,14 +109,21 @@ Options:
 export const USAGE = usage('zh-Hans');
 
 export interface CliIo {
-  stdout: (text: string) => void;
+  stdout: (text: string) => unknown;
   stderr: (text: string) => void;
 }
 
 const defaultIo: CliIo = {
-  stdout: (text) => {
-    process.stdout.write(text);
-  },
+  stdout: (text) =>
+    new Promise<void>((resolve, reject) => {
+      // A failed write invokes its callback and then emits an error (e.g. EPIPE).
+      process.stdout.once('error', reject);
+      process.stdout.write(text, (error) => {
+        if (error) return reject(error);
+        process.stdout.off('error', reject);
+        resolve();
+      });
+    }),
   stderr: (text) => {
     process.stderr.write(text);
   },
@@ -108,6 +134,7 @@ export type ParsedCli =
   | { kind: 'error'; message: string }
   | {
       kind: 'cast';
+      stdin?: boolean;
       question?: string;
       method?: ZhouyiMethod;
       numbers?: string;
@@ -178,6 +205,7 @@ function parseReversals(raw: string): boolean {
 export function parseArgv(argv: string[]): ParsedCli {
   const args = normalizeArgv(argv);
   let command: string | undefined;
+  let stdin = false;
   let question: string | undefined;
   let method: ZhouyiMethod | undefined;
   let numbers: string | undefined;
@@ -197,6 +225,11 @@ export function parseArgv(argv: string[]): ParsedCli {
     if (!arg.startsWith('-') && command === undefined && i === 0) {
       command = arg;
       i += 1;
+      continue;
+    }
+    if (arg === '--question-stdin') {
+      stdin = true;
+      i++;
       continue;
     }
     try {
@@ -297,12 +330,15 @@ export function parseArgv(argv: string[]): ParsedCli {
     return { kind: 'error', message: `未知参数：${arg}` };
   }
 
+  if (stdin && question !== undefined)
+    return { kind: 'error', message: '--question / --question-stdin' };
   if (command !== undefined && command !== 'cast') {
     return { kind: 'error', message: `未知命令：${command}` };
   }
 
   if (
     command === undefined &&
+    !stdin &&
     question === undefined &&
     numbers === undefined &&
     method === undefined &&
@@ -315,6 +351,7 @@ export function parseArgv(argv: string[]): ParsedCli {
 
   return {
     kind: 'cast',
+    ...(stdin ? { stdin } : {}),
     question,
     method,
     numbers,
@@ -329,6 +366,7 @@ export function parseArgv(argv: string[]): ParsedCli {
 
 function validateCast(parsed: Extract<ParsedCli, { kind: 'cast' }>): string | undefined {
   const locale = parsed.locale;
+  if (parsed.question && parsed.question.length > MAX_QUESTION) return '--question max 4096';
   if (!parsed.question?.trim()) {
     return pick(locale, '需要问题（--question）。', 'A question is required (--question).');
   }
@@ -433,16 +471,60 @@ export async function main(
   argv: string[] = process.argv.slice(2),
   io: CliIo = defaultIo,
 ): Promise<number> {
+  const args = normalizeArgv(argv);
+  if (
+    ['connect', 'pair', 'wait', 'reply', 'status', 'cancel'].includes(args[0]) &&
+    !args.includes('--help') &&
+    !args.includes('-h')
+  ) {
+    try {
+      if (!['darwin', 'linux'].includes(process.platform)) {
+        io.stderr(
+          '本机配对仅支持 macOS 与 Linux。请使用网页复制或 cast。 Pairing requires macOS or Linux. Use Copy or cast instead.\n',
+        );
+        return 1;
+      }
+      await agentCommand(args, io.stdout);
+      return 0;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      const diagnostics: Record<string, string> = {
+        EACCES: '本机通信权限被拒绝。 Local communication denied.',
+        EPERM: '当前环境不允许本机通信。 Local communication blocked.',
+        ENOENT: '未找到会话。 Check the session ID, account and temporary directory.',
+        ECONNREFUSED: '会话已停止。 Session unavailable.',
+        ECONNRESET: '会话已断开或到期。 Disconnected or expired.',
+        ACK_UNKNOWN:
+          '已输出记录但回执未确认。 Check status SESSION ID before retrying wait or reply.',
+        EPIPE: '输出管道已关闭。 Retry wait on the same session after checking stdout.',
+      };
+      io.stderr(
+        (code && Object.hasOwn(diagnostics, code)
+          ? code + ' ' + diagnostics[code]
+          : '本机会话失败。请检查构建、参数和会话状态，勿重抽。 Check build, command and session. Do not redraw.') +
+          '\n',
+      );
+      return 1;
+    }
+  }
   const parsed = parseArgv(argv);
   if (parsed.kind === 'help') {
     const helpLocale = localeOfArgv(argv);
     const text = usage(helpLocale);
-    io.stdout(text.endsWith('\n') ? text : `${text}\n`);
+    await io.stdout(text.endsWith('\n') ? text : `${text}\n`);
     return 0;
   }
   if (parsed.kind === 'error') {
     io.stderr(`${parsed.message}\n\n${usage(localeOfArgv(argv))}`);
     return 1;
+  }
+  if (parsed.stdin) {
+    try {
+      parsed.question = (await readLimited(process.stdin)).trim();
+    } catch {
+      io.stderr('Invalid question input.\n');
+      return 1;
+    }
   }
   const problem = validateCast(parsed);
   if (problem) {
@@ -451,7 +533,7 @@ export async function main(
   }
   try {
     const record = executeCast(parsed);
-    io.stdout(formatRecord(record, parsed.format));
+    await io.stdout(formatRecord(record, parsed.format));
     return 0;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

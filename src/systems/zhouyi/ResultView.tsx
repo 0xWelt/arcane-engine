@@ -38,7 +38,7 @@ export function ZhouyiResult({ record }: ResultProps) {
           {systemName('zhouyi', locale)} · {view.methodLabel}
         </p>
         <h2>{view.title}</h2>
-        <p className="question-quote">「{view.question}」</p>
+        {view.question && <p className="question-quote">「{view.question}」</p>}
         <dl>
           <div>
             <dt>{copy.time}</dt>

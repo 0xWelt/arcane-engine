@@ -12,14 +12,14 @@ Arcane Engine 为一问起卦或抽牌，然后交出结构化记录：方法、
 
 时间按 Asia/Shanghai 标记。随机起卦与抽牌使用 `crypto.getRandomValues`。
 
-安装依赖后，agent 用命令行：
+已有结果先复用。在仓库运行 `vp install --frozen-lockfile` 和 `vp run build` 后，Agent 用命令行。
 
 ```bash
-vp run cast -- --question "这件事可做吗"
-vp run cast -- --system tarot --question "这件事可做吗"
+vp exec node bin/arcane-engine.js cast --question "这件事可做吗"
+vp exec node bin/arcane-engine.js cast --system tarot --question "这件事可做吗"
 ```
 
-默认输出 JSON。构建后可用 `npx arcane-engine cast …`。标志齐全时不进入交互；缺项或冲突则以非零状态退出。完整例子与记录字段不写在本文件，由自动载入的 skill 说明。
+直接读 stdout 的单份 JSON。已有记录可在官网导入。本机配对用 `connect`、`pair`、`wait`、`reply`、`cancel`，详见[使用指引](docs/usage.md)。
 
 `vp dev`（端口 **43123**）是给人用的桌面，不是 agent 的默认路径。
 
@@ -42,7 +42,7 @@ vp test
 vp run build
 vp dev
 vp run preview
-vp run cast -- --question "这件事可做吗"
+vp exec node bin/arcane-engine.js cast --question "这件事可做吗"
 ```
 
 `vp check` 做格式、lint 与类型检查。格式化用 Oxfmt，lint 用 Oxlint。`vp test` 与 `vp dev` 是内建命令。`vp run build` 跑构建脚本：`vp build` 写出静态站点，`vp exec node scripts/build-cli.mjs` 打包命令行。`vp run <script>` 跑 `package.json` 里的其它脚本。
@@ -61,4 +61,4 @@ vp run cast -- --question "这件事可做吗"
 2. 界面只复用这套核心，不要在 UI 里另写一套规则。
 3. 导出 `DivinationSystem`（见 `src/systems/types.ts`），并接好 `--system <id>`。
 4. 解释规则写入 `.agents/skills/<id>/SKILL.md`，给 agent 在拿到记录之后使用。原文和步骤放进同目录的 `reference/`。不要把 skill 写成给人上课的课程，也不要把细则写进 README。用法 skill 只写如何调用引擎。`.claude/skills` 是指向 `../.agents/skills` 的符号链接，不要改成普通目录。
-5. 不要在引擎里生成解释。只交记录和应当阅读的文本。运行时不要加后端、账户或网络请求。署名用 0xWelt，不要用本名。
+5. 不要在引擎里生成解释。只交记录和应当阅读的文本。官网是唯一前端，未配对不探测本机。用户显式提交配对码后，只联系对应的限时回环服务。本机通信不提供网页，不加公共后端、账户或内置模型。署名用 0xWelt，不要用本名。

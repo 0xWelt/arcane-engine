@@ -1,3 +1,4 @@
+import type { Locale } from '../i18n/locale.ts';
 import type { ComponentType } from 'react';
 
 /**
@@ -6,6 +7,7 @@ import type { ComponentType } from 'react';
  * The shell adds `id` when it stores the record.
  */
 export interface ReadingDraft {
+  locale?: Locale;
   systemId: string;
   question: string;
   /** ISO-8601. The same instant rendered in `timeLabel` and `plainText`. */
@@ -22,6 +24,9 @@ export interface StoredReading extends ReadingDraft {
 }
 
 export interface CastProps {
+  /** Animated casts start with true. Complete once before false, or send false alone to abort.
+   * Replays must not start or complete a cast. */
+  onBusy?: (busy: boolean) => void;
   question: string;
   record: StoredReading | null;
   onComplete: (draft: ReadingDraft) => void;

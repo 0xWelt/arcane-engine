@@ -1,5 +1,5 @@
 import { productName } from '../../branding.ts';
-import { AGENT_PROMPT, agentPrompt, caveatSentence } from '../../lib/agent-prompt.ts';
+import { agentPrompt, caveatSentence } from '../../lib/agent-prompt.ts';
 import { formatShanghai } from '../../lib/time.ts';
 import { deskCopy } from '../../i18n/copy.ts';
 import {
@@ -48,7 +48,12 @@ const KNOWN_CONVENTIONS = new Set<ConventionId>(['back-three', 'emblem-back', 'c
 
 export function conventionById(id: string): Convention {
   const known = KNOWN_CONVENTIONS.has(id as ConventionId) ? (id as ConventionId) : 'back-three';
-  return { id: known, detail: COIN_FACE_RULE };
+  // Legacy records can use the opposite physical face for the side scored three.
+  return {
+    id: known,
+    detail:
+      known === 'character-back' ? '有字一面为背（3），国徽或光背为字（2）。' : COIN_FACE_RULE,
+  };
 }
 
 export type ZhouyiMethod = 'coins' | 'numbers' | 'manual';
@@ -66,7 +71,12 @@ export function moneyFaceNote(
   locale: Locale = 'zh-Hans',
 ): string {
   const copy = deskCopy(locale);
-  if (method === 'coins') return locale === 'en' ? copy.coinRule : convention.detail;
+  if (method === 'coins') {
+    if (locale !== 'en') return convention.detail;
+    return convention.id === 'character-back'
+      ? 'The character side counts as the back (3), the emblem or plain side as 2.'
+      : copy.coinRule;
+  }
   if (method === 'numbers') return copy.numbersFace;
   return copy.manualFace;
 }
@@ -201,11 +211,11 @@ function renderPlainText(view: ZhouyiView): string {
       ]
     : [];
   return [
-    AGENT_PROMPT,
+    agentPrompt('zh-Hans', view.question),
     '',
     `${productName('zh-Hans')} · 周易`,
     '',
-    `问题：${view.question}`,
+    ...(view.question.trim() ? [`问题：${view.question}`] : []),
     `时间：${view.timeLabel}`,
     `方法：${view.methodLabel}`,
     `钱面：${moneyFaceNote(view.method, view.convention)}`,
@@ -263,7 +273,6 @@ function named(name: string): string {
 }
 
 function englishZhouyi(view: ZhouyiView): ZhouyiView {
-  const copy = deskCopy('en');
   const rows = view.rows.map((row) => {
     const place = linePlaceEn(row.position) ?? row.position;
     const line = lineNameEn(row.heading);
@@ -281,7 +290,9 @@ function englishZhouyi(view: ZhouyiView): ZhouyiView {
     ...view,
     methodLabel: methodLabelOf(view.method, 'en'),
     convention:
-      view.method === 'coins' ? { ...view.convention, detail: copy.coinRule } : view.convention,
+      view.method === 'coins'
+        ? { ...view.convention, detail: moneyFaceNote(view.method, view.convention, 'en') }
+        : view.convention,
     rows,
     title,
     readingNote: englishRule(view),
@@ -331,11 +342,11 @@ function renderEnglishPlainText(view: ZhouyiView): string {
     return `${hex.number} ${named(hex.name)} (${alias}; ${trigramBits(hex.lower)} lower, ${trigramBits(hex.upper)} upper)`;
   };
   return [
-    agentPrompt('en'),
+    agentPrompt('en', view.question),
     '',
     `${productName('en')} · Zhouyi`,
     '',
-    `Question: ${view.question}`,
+    ...(view.question.trim() ? [`Question: ${view.question}`] : []),
     `Time: ${view.timeLabel}`,
     `Method: ${view.methodLabel}`,
     `Coin faces: ${moneyFaceNote(view.method, view.convention, 'en')}`,

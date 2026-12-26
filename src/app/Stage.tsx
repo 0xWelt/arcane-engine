@@ -1,6 +1,10 @@
+import { useEffect, useState, useRef } from 'react';
 import { deskCopy, systemName } from '../i18n/copy.ts';
 import { useLocale } from '../i18n/context.tsx';
 import type { DivinationSystem, ReadingDraft, StoredReading } from '../systems/types.ts';
+import { ReadingActions } from './ReadingActions.tsx';
+import type { AgentState, AgentLink } from './agent.ts';
+import { Interpretation } from './AgentPanel.tsx';
 import { History } from './History.tsx';
 
 export function Stage({
@@ -9,10 +13,10 @@ export function Stage({
   onQuestion,
   record,
   history,
-  copied,
-  copyError,
+  agent,
+  link,
+  onImport,
   onComplete,
-  onCopy,
   onOpen,
   onRemove,
   onClear,
@@ -21,17 +25,39 @@ export function Stage({
   question: string;
   onQuestion: (value: string) => void;
   record: StoredReading | null;
-  history: readonly StoredReading[];
-  copied: boolean;
-  copyError: string;
-  onComplete: (draft: ReadingDraft) => void;
-  onCopy: () => void;
-  onOpen: (record: StoredReading) => void;
-  onRemove: (id: string) => void;
-  onClear: () => void;
+  history?: readonly StoredReading[];
+  agent: AgentState;
+  link: AgentLink;
+  onImport?: (record: StoredReading) => void;
+  onComplete: (draft: ReadingDraft, ticket: AgentState) => void;
+  onOpen?: (record: StoredReading) => void;
+  onRemove?: (id: string) => void;
+  onClear?: () => void;
 }) {
   const locale = useLocale();
   const copy = deskCopy(locale);
+  const [busy, setBusy] = useState(false);
+  const attempt = useRef<AgentState | null>(null);
+  useEffect(
+    () => () => {
+      if (attempt.current) link.abortCast(attempt.current);
+    },
+    [link],
+  );
+  function onBusy(next: boolean) {
+    if (next) attempt.current ??= agent;
+    else if (attempt.current) {
+      link.abortCast(attempt.current);
+      attempt.current = null;
+    }
+    setBusy(next);
+  }
+  function complete(draft: ReadingDraft) {
+    // Instant number casts need no busy interval. Animated casts use their start-time ticket.
+    const ticket = attempt.current ?? agent;
+    attempt.current = null;
+    onComplete(draft, ticket);
+  }
   const Result = system.Result;
   const name = systemName(system.id, locale);
   return (
@@ -61,41 +87,43 @@ export function Stage({
             <textarea
               id="question"
               value={question}
+              readOnly={busy}
               maxLength={800}
               rows={3}
               placeholder={copy.questionPlaceholder}
               onChange={(event) => onQuestion(event.target.value)}
             />
           </section>
-
           <section className="ritual" aria-label={name}>
-            <system.Cast question={question} record={record} onComplete={onComplete} />
+            <system.Cast
+              onBusy={onBusy}
+              question={question}
+              record={record}
+              onComplete={complete}
+            />
           </section>
-
           <section className="outcome" id="result" aria-labelledby="result-heading">
             <div className="result-bar">
-              <h2 id="result-heading">{copy.result}</h2>
-              {record ? (
-                <button type="button" className="btn btn-primary" onClick={onCopy}>
-                  {copied ? copy.copied : copy.copyResult}
-                </button>
-              ) : null}
+              <h2 id="result-heading" tabIndex={-1}>
+                {copy.result}
+              </h2>
             </div>
-            {copyError ? (
-              <p className="form-error" role="alert">
-                {copyError}
-              </p>
-            ) : null}
+            {record && <ReadingActions key={record.id + locale} record={record} />}
+            {record && <Interpretation state={agent} id={record.id} />}
             {record ? <Result record={record} /> : <p className="empty">{copy.emptyResult}</p>}
           </section>
         </div>
-        <History
-          records={history}
-          activeId={record?.id ?? null}
-          onOpen={onOpen}
-          onRemove={onRemove}
-          onClear={onClear}
-        />
+        {history && onOpen && onRemove && onClear && (
+          <History
+            busy={busy}
+            onImport={onImport}
+            records={history}
+            activeId={record?.id ?? null}
+            onOpen={onOpen}
+            onRemove={onRemove}
+            onClear={onClear}
+          />
+        )}
       </div>
     </main>
   );

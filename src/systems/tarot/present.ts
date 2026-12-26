@@ -1,5 +1,5 @@
 import { productName } from '../../branding.ts';
-import { AGENT_PROMPT, agentPrompt, caveatSentence } from '../../lib/agent-prompt.ts';
+import { agentPrompt, caveatSentence } from '../../lib/agent-prompt.ts';
 import { formatShanghai } from '../../lib/time.ts';
 import { deskCopy } from '../../i18n/copy.ts';
 import { term } from '../../i18n/glossary.ts';
@@ -206,11 +206,11 @@ function renderPlainText(view: TarotView): string {
         ]
       : [];
   return [
-    AGENT_PROMPT,
+    agentPrompt('zh-Hans', view.question),
     '',
     `${productName('zh-Hans')} · 塔罗`,
     '',
-    `问题：${view.question}`,
+    ...(view.question.trim() ? [`问题：${view.question}`] : []),
     `时间：${view.timeLabel}`,
     `方法：${view.methodLabel}`,
     `牌阵：${view.spreadLabel}`,
@@ -320,11 +320,11 @@ function renderEnglishPlainText(view: TarotView): string {
         ]
       : [];
   return [
-    agentPrompt('en'),
+    agentPrompt('en', view.question),
     '',
     `${productName('en')} · Tarot`,
     '',
-    `Question: ${view.question}`,
+    ...(view.question.trim() ? [`Question: ${view.question}`] : []),
     `Time: ${view.timeLabel}`,
     `Method: ${view.methodLabel}`,
     `Spread: ${view.spreadLabel}`,

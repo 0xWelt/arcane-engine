@@ -17,7 +17,7 @@ function reducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-export function ZhouyiCast({ question, onComplete }: CastProps) {
+export function ZhouyiCast({ question, onComplete, onBusy }: CastProps) {
   const locale = useLocale();
   const copy = deskCopy(locale);
   const [mode, setMode] = useState<'auto' | 'numbers'>('auto');
@@ -43,6 +43,7 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
     run.current += 1;
     for (const timer of timers.current) window.clearTimeout(timer);
     timers.current = [];
+    onBusy?.(false);
     setSpinning(false);
     setActive(null);
     setFacesNow(null);
@@ -77,7 +78,8 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
 
   function castCoins() {
     const text = requireQuestion();
-    if (!text || spinning) return;
+    if (!text || active !== null) return;
+    onBusy?.(true);
     const token = run.current + 1;
     run.current = token;
     const calm = reducedMotion();
@@ -94,6 +96,7 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
         setSpinning(false);
         setActive(null);
         finishCoins(coinFaces, text);
+        onBusy?.(false);
         return;
       }
       const thrown = throwThreeCoins();
@@ -121,7 +124,7 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
     if (!text) return;
     const a = Number(numberA);
     const b = Number(numberB);
-    if (!Number.isInteger(a) || !Number.isInteger(b) || a < 1 || b < 1) {
+    if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b) || a < 1 || b < 1) {
       setError(copy.needIntegers);
       return;
     }
@@ -144,7 +147,7 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
   const parsedA = Number(numberA);
   const parsedB = Number(numberB);
   const numbersReady =
-    Number.isInteger(parsedA) && Number.isInteger(parsedB) && parsedA >= 1 && parsedB >= 1;
+    Number.isSafeInteger(parsedA) && Number.isSafeInteger(parsedB) && parsedA >= 1 && parsedB >= 1;
   const preview = numbersReady ? castFromNumbers(parsedA, parsedB) : null;
 
   return (
@@ -165,6 +168,7 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
             key={id}
             type="button"
             role="tab"
+
             aria-selected={mode === id}
             className={mode === id ? 'is-selected' : ''}
             onClick={() => {
@@ -217,11 +221,11 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
               type="button"
               className="btn btn-primary"
               onClick={castCoins}
-              disabled={spinning}
+              disabled={active !== null}
             >
               {copy.throwSix}
             </button>
-            {spinning ? (
+            {active !== null ? (
               <button type="button" className="btn btn-ghost" onClick={stop}>
                 {copy.stop}
               </button>
@@ -240,6 +244,7 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
               {copy.firstNumber}
               <input
                 inputMode="numeric"
+
                 value={numberA}
                 onChange={(event) => setNumberA(event.target.value.trim())}
               />
@@ -248,6 +253,7 @@ export function ZhouyiCast({ question, onComplete }: CastProps) {
               {copy.secondNumber}
               <input
                 inputMode="numeric"
+
                 value={numberB}
                 onChange={(event) => setNumberB(event.target.value.trim())}
               />
