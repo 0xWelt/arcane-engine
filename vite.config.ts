@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { copyFileSync, createReadStream, existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
@@ -72,24 +71,9 @@ function rootRedirect(base: string): Plugin {
   };
 }
 
-// Pages provides the deployed commit. Source archives may not have Git metadata.
-function revision() {
-  const sha = process.env.GITHUB_SHA;
-  if (sha && /^[a-f0-9]{40}$/.test(sha)) return sha;
-  try {
-    return execFileSync('git', ['rev-parse', 'HEAD'], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-  } catch {
-    return '';
-  }
-}
-
 export default defineConfig(({ command, isPreview }) => {
   const base = command === 'build' || isPreview ? pagesBase : '/';
   return {
-    define: { __ARCANE_REVISION__: JSON.stringify(revision()) },
     fmt: {
       ignorePatterns: [
         'dist/**',

@@ -44,25 +44,30 @@ it.each(['codex', 'claude-code', 'local', 'arbitrary name', null])(
         return json({ proof, publicKey: peer.publicKey });
       }
       expect(url).toBe('http://127.0.0.1:' + PORT + '/activate');
-      expect(await openBox(key, 'request /activate', packet)).toEqual({ include: false });
+      expect(await openBox(key, 'request /activate', packet)).toEqual({
+        scope: 'next-with-question',
+      });
       changes++;
       return json(
-        await seal(key, 'response /activate ' + packet.iv, { ready: true, include: false }),
+        await seal(key, 'response /activate ' + packet.iv, {
+          ready: true,
+          scope: 'next-with-question',
+        }),
       );
     });
     if (!agent || agent === 'arbitrary name') {
-      await expect(welcome(tab, false, signal())).rejects.toThrow();
+      await expect(welcome(tab, signal())).rejects.toThrow();
       expect(changes).toBe(0);
       return;
     }
-    expect(await welcome(tab, false, signal())).toBeNull();
+    expect(await welcome(tab, signal())).toBeNull();
     waiting = true;
-    await expect(welcome(await createInvitation(), true, signal())).rejects.toThrow();
+    await expect(welcome(await createInvitation(), signal())).rejects.toThrow();
     stale = true;
-    await expect(welcome(tab, true, signal())).rejects.toThrow();
+    await expect(welcome(tab, signal())).rejects.toThrow();
     expect(changes).toBe(0);
     stale = false;
-    const active = await welcome(tab, false, signal());
+    const active = await welcome(tab, signal());
     expect(active && active !== 'expired' && active.agent).toBe(agent);
     expect(changes).toBe(1);
   },
@@ -113,16 +118,44 @@ it('never announces a connection if the authenticated activation arrives at expi
       }
       const reply = await seal(key, 'response /activate ' + packet.iv, {
         ready: true,
-        include: true,
+        scope: 'next-with-question',
       });
       clock.mockReturnValue(now + 5000);
       return json(reply);
     });
-    expect(await link.connect(tab, true)).toBe(false);
+    expect(await link.connect(tab)).toBe(false);
     expect(paths).toEqual(['/hello', '/activate']);
     expect(phases).toEqual(['pairing', 'expired']);
-    expect(link.snapshot()).toEqual({ phase: 'expired', include: false });
+    expect(link.snapshot()).toEqual({ phase: 'expired' });
   } finally {
     clock.mockRestore();
   }
+});
+
+it('rejects a legacy activation receipt before sending any reading', async () => {
+  vi.stubGlobal('location', new URL(origin + '/arcane-engine/'));
+  const tab = await createInvitation();
+  const peer = await createInvitation();
+  const key = await sharedKey(peer, tab.publicKey, origin);
+  const paths: string[] = [];
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    const path = new URL(url).pathname;
+    paths.push(path);
+    const packet = JSON.parse(init.body as string);
+    if (path === '/hello') {
+      const proof = await seal(key, 'hello ' + packet.nonce, {
+        agent: 'local',
+        waiting: true,
+        expires: Date.now() + 10000,
+      });
+      return json({ proof, publicKey: peer.publicKey });
+    }
+    return json(
+      await seal(key, 'response /activate ' + packet.iv, { ready: true, include: false }),
+    );
+  });
+  const link = new AgentLink();
+  expect(await link.connect(tab)).toBe(false);
+  expect(link.snapshot()).toEqual({ phase: 'invalid' });
+  expect(paths).toEqual(['/hello', '/activate']);
 });

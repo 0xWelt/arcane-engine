@@ -19,7 +19,7 @@ export function ReadingActions({ record, linked, onNew, onReplay }: Props) {
   const en = locale === 'en';
   const copy = deskCopy(locale);
   const [feedback, setFeedback] = useState('');
-  const [manual, setManual] = useState<{ text: string; include: boolean } | null>(null);
+  const [manual, setManual] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // Keep the share targets under the user's pointer and keyboard focus until dismissal.
   const [linkedAtOpen, setLinkedAtOpen] = useState<boolean | null>(null);
@@ -41,24 +41,15 @@ export function ReadingActions({ record, linked, onNew, onReplay }: Props) {
     timer.current = window.setTimeout(() => setFeedback(''), 2800);
   }
 
-  async function copyText(include: boolean) {
-    const text = readingCopy(record, locale, include);
+  async function copyText() {
+    const text = readingCopy(record, locale);
     setBusy(true);
     setFeedback('');
     try {
       await navigator.clipboard.writeText(text);
-      if (alive.current)
-        notify(
-          include
-            ? en
-              ? 'Copied with your question'
-              : '已复制 · 含问题'
-            : en
-              ? 'Copied without your question'
-              : '已复制 · 不含问题',
-        );
+      if (alive.current) notify(en ? 'Copied' : '已复制');
     } catch {
-      if (alive.current) setManual({ text, include });
+      if (alive.current) setManual(text);
     } finally {
       if (alive.current) setBusy(false);
     }
@@ -74,6 +65,7 @@ export function ReadingActions({ record, linked, onNew, onReplay }: Props) {
     window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
 
+  const description = record.question ? (en ? 'Includes your question' : '包含原问题') : undefined;
   const anonymous = en ? 'Without question' : '不含问题';
   const included = en ? 'With question' : '含问题';
   return (
@@ -86,10 +78,9 @@ export function ReadingActions({ record, linked, onNew, onReplay }: Props) {
         <button
           type="button"
           className="quick-copy"
-          title={anonymous}
-          aria-description={anonymous}
+          aria-description={description}
           disabled={busy}
-          onClick={() => void copyText(false)}
+          onClick={() => void copyText()}
         >
           <Icon name="copy" />
           {copy.copyResult}
@@ -119,28 +110,15 @@ export function ReadingActions({ record, linked, onNew, onReplay }: Props) {
               <button
                 className="action-item"
                 type="button"
+                aria-description={description}
                 disabled={busy}
                 onClick={() => {
                   close();
-                  void copyText(false);
+                  void copyText();
                 }}
               >
                 <Icon name="copy" />
-                {copy.copyResult} · {anonymous}
-              </button>
-            )}
-            {record.question && (
-              <button
-                className="action-item"
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  close();
-                  void copyText(true);
-                }}
-              >
-                <Icon name="copy" />
-                {en ? 'Copy with my question' : '复制给 AI · 含问题'}
+                {copy.copyResult}
               </button>
             )}
             <hr />
@@ -179,26 +157,12 @@ export function ReadingActions({ record, linked, onNew, onReplay }: Props) {
           </>
         )}
       </span>
-      {manual && (
-        <ManualCopy
-          text={manual.text}
-          label={manual.include ? included : anonymous}
-          onClose={() => setManual(null)}
-        />
-      )}
+      {manual && <ManualCopy text={manual} onClose={() => setManual(null)} />}
     </div>
   );
 }
 
-function ManualCopy({
-  text,
-  label,
-  onClose,
-}: {
-  text: string;
-  label: string;
-  onClose: () => void;
-}) {
+function ManualCopy({ text, onClose }: { text: string; onClose: () => void }) {
   const locale = useLocale();
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
@@ -230,9 +194,7 @@ function ManualCopy({
     >
       <div className="tool-content">
         <header>
-          <h2 id="manual-title">
-            {locale === 'en' ? 'Manual copy' : '手动复制'} · {label}
-          </h2>
+          <h2 id="manual-title">{locale === 'en' ? 'Manual copy' : '手动复制'}</h2>
           <button
             type="button"
             className="dismiss"
