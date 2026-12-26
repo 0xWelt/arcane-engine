@@ -8,7 +8,7 @@ import { AgentPanel, Interpretation } from './AgentPanel.tsx';
 import { AgentLink, pairingInstruction } from './agent.ts';
 import { ReadingActions } from './ReadingActions.tsx';
 
-it('offers bilingual opt-in sharing without leaking the question into controls', () => {
+it('offers one bilingual copy action without leaking the question into controls', () => {
   const record = { ...castTarot({ question: 'private' }), id: 'local' };
   for (const initial of ['en', 'zh-Hans'] as const) {
     const html = renderToStaticMarkup(
@@ -19,7 +19,7 @@ it('offers bilingual opt-in sharing without leaking the question into controls',
       ),
     );
     expect(html).toContain(initial === 'en' ? 'Copy for AI' : '复制给 AI');
-    expect(html).toContain(initial === 'en' ? 'Copy with my question' : '复制给 AI · 含问题');
+    expect(html).not.toContain(initial === 'en' ? 'Copy with my question' : '复制给 AI · 含问题');
     expect(html).not.toContain('type="checkbox"');
     expect(html).not.toMatch(/checked|private/);
   }
@@ -27,7 +27,6 @@ it('offers bilingual opt-in sharing without leaking the question into controls',
 
 import { invite } from './bridge.fixture.ts';
 vi.mock('./bridge.ts', () => import('./bridge.fixture.ts'));
-const sha = '1'.repeat(40);
 const page = { origin: 'https://0xwelt.github.io', pathname: '/arcane-engine/tarot' };
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -40,16 +39,15 @@ it('offers pairing without connecting until explicitly requested', async () => {
   vi.stubGlobal('fetch', fetch);
   vi.stubGlobal('location', page);
   const html = renderToStaticMarkup(createElement(AgentPanel, { link, state: link.snapshot() }));
-  expect(html).toContain('连接 Agent');
+  expect(html).toContain('未连接');
   const record = { ...castTarot({ question: 'private' }), id: 'a' };
   link.submit(record, link.snapshot());
-  await link.connect({ ...invite, publicKey: 'https://example.org' }, false);
+  await link.connect({ ...invite, publicKey: 'https://example.org' });
   expect(fetch).not.toHaveBeenCalled();
-  expect(pairingInstruction(page, false, invite.publicKey, 'main')).toBeNull();
-  expect(pairingInstruction(page, false, invite.publicKey + '; echo bad', sha)).toBeNull();
+  expect(pairingInstruction(page, false, invite.publicKey + '; echo bad')).toBeNull();
 });
 
-it('binds the next completed cast, retries the same sanitized payload, and checks disconnect receipts', async () => {
+it('binds the next completed cast, retries the same original payload, and checks disconnect receipts', async () => {
   vi.useFakeTimers();
   vi.stubGlobal('location', page);
   const fetch = vi
@@ -62,7 +60,7 @@ it('binds the next completed cast, retries the same sanitized payload, and check
   vi.stubGlobal('fetch', fetch);
   const link = new AgentLink();
   const stale = link.snapshot();
-  await link.connect(invite, false);
+  await link.connect(invite);
   const ready = link.snapshot();
   const record = { ...castTarot({ question: 'private', locale: 'en' }), id: 'a' };
   link.submit(record, stale);
@@ -76,7 +74,7 @@ it('binds the next completed cast, retries the same sanitized payload, and check
   expect(link.snapshot()).toMatchObject({ phase: 'waiting', recordId: 'a' });
   const payload = fetch.mock.calls[1][1].body;
   expect(payload).toBe(fetch.mock.calls[2][1].body);
-  expect(payload).not.toContain('private');
+  expect(JSON.parse(payload).reading.question).toBe('private');
   expect(JSON.parse(payload).reading.locale).toBe('en');
   await link.disconnect();
   expect(link.snapshot().phase).toBe('uncertain');
@@ -89,7 +87,6 @@ it('binds the next completed cast, retries the same sanitized payload, and check
 it('renders only the matching answer as inert text', () => {
   const state = {
     phase: 'answered',
-    include: false,
     recordId: 'first',
     answer: '<img src=x> [link](https://example.com)',
   } as const;
@@ -109,7 +106,7 @@ it('expires locally and ignores stale status responses for another request', asy
     .mockResolvedValueOnce(Response.json({ id: 'wrong', received: true, answer: 'wrong reading' }));
   vi.stubGlobal('fetch', fetch);
   const link = new AgentLink();
-  await link.connect(invite, true);
+  await link.connect(invite);
   link.submit({ ...castTarot({ question: 'test' }), id: 'a' }, link.snapshot());
   await vi.advanceTimersByTimeAsync(1300);
   expect(link.snapshot().phase).toBe('failed');
@@ -123,9 +120,14 @@ it('expires locally and ignores stale status responses for another request', asy
 it('gives the exact developer command only on valid loopback desk routes', () => {
   for (const en of [true, false]) {
     for (const path of ['/arcane-engine/', '/arcane-engine/zhouyi', '/arcane-engine/tarot/']) {
-      const official = pairingInstruction({ ...page, pathname: path }, en, invite.publicKey, sha);
-      expect(official).toContain(
-        `https://raw.githubusercontent.com/0xWelt/arcane-engine/${sha}/.agents/skills/arcane-engine/SKILL.md`,
+      const official = pairingInstruction({ ...page, pathname: path }, en, invite.publicKey);
+      expect(official?.match(/https?:\/\/\S+/g)).toEqual([
+        'https://github.com/0xWelt/arcane-engine',
+      ]);
+      expect(official).toContain('.agents/skills/arcane-engine/SKILL.md');
+      expect(official).toContain(en ? 'default branch' : '默认分支');
+      expect(official?.replace(invite.publicKey, '')).not.toMatch(
+        /raw\.|codeload|\bmain\b|\bmaster\b|revision|commit|[a-f0-9]{40}|Mac|Linux|Windows/,
       );
       expect(official).not.toContain('--dev-port');
     }
@@ -136,11 +138,11 @@ it('gives the exact developer command only on valid loopback desk routes', () =>
       [65535, '/arcane-engine/'],
     ] as const) {
       const testPage = new URL('http://127.0.0.1:' + port + path + '?test=never-copy#secret');
-      const message = pairingInstruction(testPage, en, invite.publicKey, sha);
+      const message = pairingInstruction(testPage, en, invite.publicKey);
       expect(message).toContain(
         'node src/run-cli.ts connect --invite ' + invite.publicKey + ' --dev-port ' + port,
       );
-      expect(message).not.toMatch(/官网|github|never-copy|secret/);
+      expect(message).not.toMatch(/官网|github|never-copy|secret|https?:|默认分支|default branch/);
     }
   }
 });
@@ -169,17 +171,17 @@ it('neither prompts nor fetches for unrelated sites, invalid ports, paths and fr
   ];
   for (const address of unsupported) {
     vi.stubGlobal('location', address);
-    expect(pairingInstruction(address, false, invite.publicKey, sha)).toBeNull();
+    expect(pairingInstruction(address, false, invite.publicKey)).toBeNull();
     const markup = renderToStaticMarkup(
       createElement(AgentPanel, { link, state: link.snapshot() }),
     );
     expect(markup).toContain('当前地址不支持连接');
     expect(markup).not.toContain('<button');
-    await link.connect(invite, false);
+    await link.connect(invite);
   }
   vi.stubGlobal('location', page);
   vi.stubGlobal('window', { top: {}, self: {} });
-  await link.connect(invite, false);
+  await link.connect(invite);
   expect(fetch).not.toHaveBeenCalled();
 });
 
@@ -192,53 +194,48 @@ it('retries only the greeting while the agent starts and rejects an unrelated li
     .mockRejectedValueOnce(new Error());
   vi.stubGlobal('fetch', fetch);
   const link = new AgentLink();
-  const pending = link.connect(invite, true);
+  const pending = link.connect(invite);
   await vi.advanceTimersByTimeAsync(2999);
   expect(link.snapshot().phase).toBe('pairing');
   await vi.advanceTimersByTimeAsync(1);
   expect(await pending).toBe(false);
-  expect(link.snapshot()).toEqual({ phase: 'invalid', include: false });
+  expect(link.snapshot()).toEqual({ phase: 'invalid' });
   expect(fetch.mock.calls.map(([url]) => url)).toEqual(
     Array(2).fill('http://127.0.0.1:43124/hello'),
   );
 });
 
-it.each([true, false])(
-  'keeps the first coin reading after the four-second status failure (include=%s)',
-  async (include) => {
-    vi.useFakeTimers();
-    vi.stubGlobal('location', page);
-    const fetch = vi
-      .fn()
-      .mockResolvedValueOnce(Response.json({ expires: Date.now() + 60000 }))
-      .mockRejectedValueOnce(new Error('offline'))
-      .mockImplementationOnce((_url, init) =>
-        Response.json({ accepted: JSON.parse(init.body).id }),
-      );
-    vi.stubGlobal('fetch', fetch);
-    const link = new AgentLink();
-    await link.connect(invite, include);
-    const start = link.snapshot();
-    const a = { ...castZhouyi({ question: 'first-private', rng: () => 0 }), id: 'a' };
-    const b = { ...castZhouyi({ question: 'second-private', rng: () => 1 }), id: 'b' };
-    await vi.advanceTimersByTimeAsync(4000);
-    expect(link.snapshot().phase).toBe('failed');
-    await vi.advanceTimersByTimeAsync(1640);
-    link.submit(a, start);
-    expect(link.snapshot()).toMatchObject({ phase: 'failed', recordId: 'a' });
-    link.retry();
-    link.submit(b, link.snapshot());
-    await vi.advanceTimersByTimeAsync(0);
-    expect(link.snapshot()).toMatchObject({ phase: 'waiting', recordId: 'a' });
-    expect(fetch).toHaveBeenCalledTimes(3);
-    const payload = fetch.mock.calls[2][1].body;
-    expect(JSON.parse(payload).reading).toMatchObject({
-      question: include ? 'first-private' : '',
-      detail: a.detail,
-    });
-    expect(payload).not.toContain('second-private');
-  },
-);
+it('keeps the first coin reading after the four-second status failure', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('location', page);
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ expires: Date.now() + 60000 }))
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockImplementationOnce((_url, init) => Response.json({ accepted: JSON.parse(init.body).id }));
+  vi.stubGlobal('fetch', fetch);
+  const link = new AgentLink();
+  await link.connect(invite);
+  const start = link.snapshot();
+  const a = { ...castZhouyi({ question: 'first-private', rng: () => 0 }), id: 'a' };
+  const b = { ...castZhouyi({ question: 'second-private', rng: () => 1 }), id: 'b' };
+  await vi.advanceTimersByTimeAsync(4000);
+  expect(link.snapshot().phase).toBe('failed');
+  await vi.advanceTimersByTimeAsync(1640);
+  link.submit(a, start);
+  expect(link.snapshot()).toMatchObject({ phase: 'failed', recordId: 'a' });
+  link.retry();
+  link.submit(b, link.snapshot());
+  await vi.advanceTimersByTimeAsync(0);
+  expect(link.snapshot()).toMatchObject({ phase: 'waiting', recordId: 'a' });
+  expect(fetch).toHaveBeenCalledTimes(3);
+  const payload = fetch.mock.calls[2][1].body;
+  expect(JSON.parse(payload).reading).toMatchObject({
+    question: 'first-private',
+    detail: a.detail,
+  });
+  expect(payload).not.toContain('second-private');
+});
 
 it('does not transfer permission on interruption, disconnection, expiry or re-pairing', async () => {
   vi.useFakeTimers();
@@ -251,16 +248,16 @@ it('does not transfer permission on interruption, disconnection, expiry or re-pa
   vi.stubGlobal('fetch', fetch);
   const link = new AgentLink();
   const record = { ...castZhouyi({ question: 'private' }), id: 'aborted' };
-  await link.connect(invite, true);
+  await link.connect(invite);
   const interrupted = link.snapshot();
   link.abortCast(interrupted);
   link.submit(record, interrupted);
   await vi.advanceTimersByTimeAsync(0);
   expect(link.snapshot().phase).toBe('off');
-  await link.connect(invite, true);
+  await link.connect(invite);
   const old = link.snapshot();
   await link.disconnect();
-  await link.connect(invite, false);
+  await link.connect(invite);
   const current = link.snapshot();
   link.submit(record, old);
   link.abortCast(old);
@@ -288,7 +285,7 @@ function delayedPair() {
     );
   vi.stubGlobal('fetch', fetch);
   const link = new AgentLink();
-  const pending = link.connect(invite, true);
+  const pending = link.connect(invite);
   return {
     fetch,
     link,
@@ -331,11 +328,10 @@ it.each(['cancel', 'timeout'])(
     expect(signal?.aborted).toBe(true);
     expect(link.snapshot()).toEqual({
       phase: reason === 'cancel' ? 'off' : 'timeout',
-      include: false,
     });
-    await link.connect(invite, false);
+    await link.connect(invite);
     const next = link.snapshot();
-    expect(next).toMatchObject({ phase: 'ready', include: false });
+    expect(next).toMatchObject({ phase: 'ready' });
     respond();
     await pending;
     link.submit({ ...castZhouyi({ question: 'cancelled' }), id: 'discarded' }, stale);
@@ -368,7 +364,7 @@ it('queues exactly one cast behind a slow permission prompt and restores the 10s
   vi.stubGlobal('fetch', fetch);
   try {
     const link = new AgentLink();
-    await link.connect(invite, true);
+    await link.connect(invite);
     const ticket = link.snapshot();
     await vi.advanceTimersByTimeAsync(50000);
     link.submit({ ...castTarot({ question: 'first' }), id: 'a' }, ticket);
@@ -404,7 +400,7 @@ it('aborts a slow status check on disconnect and ignores its late reply', async 
   });
   vi.stubGlobal('fetch', fetch);
   const link = new AgentLink();
-  await link.connect(invite, true);
+  await link.connect(invite);
   await vi.advanceTimersByTimeAsync(4000);
   link.submit({ ...castTarot({ question: 'do not send' }), id: 'a' }, link.snapshot());
   await link.disconnect();
@@ -418,28 +414,25 @@ it('aborts a slow status check on disconnect and ignores its late reply', async 
 it('localizes all connection statuses, tool labels and accessible button names', () => {
   vi.stubGlobal('location', page);
   const link = new AgentLink();
-  const labels = {
-    off: ['连接 Agent', 'Connect agent'],
-    pairing: ['连接中…', 'Connecting…'],
-    invalid: ['连接 Agent', 'Connect agent'],
-    timeout: ['重新连接', 'Reconnect'],
-    ready: ['已连接', 'Connected'],
-    checking: ['正在检查', 'Checking…'],
-    sending: ['发送中…', 'Sending…'],
-    waiting: ['等待接收', 'Awaiting agent'],
-    unclaimed: ['接收暂停', 'Delivery paused'],
-    received: ['等待解读', 'Interpreting…'],
-    answered: ['解读已送达', 'Reading ready'],
-    failed: ['检查连接', 'Check access'],
-    closing: ['正在断开', 'Disconnecting…'],
-    uncertain: ['请检查连接', 'Check agent'],
-    expired: ['重新连接', 'Reconnect'],
-  };
-  for (const phase of Object.keys(labels) as (keyof typeof labels)[]) {
-    const connected = !['off', 'invalid', 'pairing', 'timeout', 'expired'].includes(phase);
+  const inactive = ['off', 'pairing', 'invalid', 'timeout', 'expired'] as const;
+  const phases = [
+    ...inactive,
+    'ready',
+    'checking',
+    'sending',
+    'waiting',
+    'unclaimed',
+    'received',
+    'answered',
+    'failed',
+    'closing',
+    'uncertain',
+  ] as const;
+  for (const phase of phases) {
+    const connected = !inactive.some((item) => item === phase);
     for (const agent of ['codex', 'claude-code', 'local'] as const) {
       for (const initial of ['zh-Hans', 'en'] as const) {
-        const state = { phase, include: false, agent };
+        const state = { phase, agent, generation: connected ? Symbol() : undefined };
         const html = renderToStaticMarkup(
           createElement(LocaleProvider, { initial }, createElement(AgentPanel, { link, state })),
         );
@@ -449,7 +442,11 @@ it('localizes all connection statuses, tool labels and accessible button names',
           'claude-code': 'Claude Code',
           local: en ? 'Local agent' : '本地 Agent',
         }[agent];
-        const label = labels[phase][en ? 1 : 0] + (connected ? ' · ' + name : '');
+        const label = connected
+          ? (en ? 'Connected · ' : '已连接 · ') + name
+          : en
+            ? 'Not connected'
+            : '未连接';
         expect(html).toContain('aria-label="' + label + '"');
         expect(html).toContain('<span>' + label + '</span>');
         if (en) expect(html).not.toMatch(/[\u4e00-\u9fff]/);
@@ -469,7 +466,6 @@ it('localizes short source headings without editing reply text or inventing a to
         agent,
         answer,
         recordId: 'first',
-        include: false,
       } as const;
       const html = renderToStaticMarkup(
         createElement(
@@ -511,7 +507,7 @@ it('detects a dropped wait and resumes only the accepted reading without resubmi
     return Response.json({ id, waiting, received, answer });
   });
   const link = new AgentLink();
-  await link.connect(invite, true);
+  await link.connect(invite);
   const ticket = link.snapshot();
   const first = { ...castTarot({ question: 'first' }), id: 'first' };
   link.submit(first, ticket);
@@ -559,7 +555,7 @@ it('only checks status on retry after the local service accepted a record', asyn
     .mockImplementation(() => Response.json({ id: accepted, received: false, waiting: false }));
   vi.stubGlobal('fetch', fetch);
   const link = new AgentLink();
-  await link.connect(invite, false);
+  await link.connect(invite);
   link.submit({ ...castTarot({ question: 'private' }), id: 'original' }, link.snapshot());
   await vi.advanceTimersByTimeAsync(1200);
   expect(link.snapshot().phase).toBe('failed');

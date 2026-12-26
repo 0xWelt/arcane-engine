@@ -47,27 +47,10 @@
 .pair-state p {
   margin: 12px 0 8px;
 }
-.guide-actions {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-}
-.guide-actions .btn,
-.guide-actions .show-guide {
-  font-size: 14px;
-  min-height: 44px;
-}
-.guide-actions .show-guide {
-  color: var(--metal);
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
 .pair-guide .pair-notice {
   color: var(--muted);
   font-size: 13px;
-  margin: 12px 0 0;
+  margin: 8px 0 14px;
 }
 .pair-guide strong {
   margin: 4px 0 8px;
@@ -85,24 +68,16 @@
   resize: vertical;
 }
 .pair-guide textarea {
-  margin-bottom: 10px;
+  margin-bottom: 14px;
+  max-height: 36dvh;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   font-size: 14px;
-}
-.pair-guide .share-choice {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 42px;
-  cursor: pointer;
-}
-.pair-guide input[type='checkbox'] {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--metal);
 }
 .pair-guide > .btn {
   display: flex;
   width: 100%;
+  min-height: 44px;
   margin-top: 3px;
 }
 .pair-state .btn {
@@ -206,12 +181,6 @@
   .agent-body header {
     gap: 4px;
     padding-block: 6px;
-  }
-  .guide-actions {
-    gap: 10px;
-  }
-  .guide-actions .btn {
-    padding-inline: 10px;
   }
   .pair-guide p {
     margin-top: 10px;

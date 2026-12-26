@@ -15,15 +15,15 @@ An AI-driven modular divination engine. Each divinatory system is a module. It p
 
 Open the [web desk](https://0xwelt.github.io/arcane-engine/) and ask one question. Throw three coins or enter two numbers for Zhouyi. For Tarot, choose one or three cards, positions and reversals. The desk supports English and Simplified Chinese, light and dark themes, and local history.
 
-Choose **Copy for AI** and paste into your own AI. No skill or account is required. The default copy omits your question. Under **More actions**, you can replay the reading, copy it with your question or export JSON with or without the question. Each choice applies once. If clipboard access fails, select the text shown. Open a history entry or use **Import JSON** to see the same cast again.
+Choose **Copy for AI** and paste into your own AI. No skill or account is required. The copy includes the question saved with this reading. Under **More actions**, you can replay the reading or export JSON with or without the question. If clipboard access fails, select the text shown. Open a history entry or use **Import JSON** to see the same cast again.
 
 ## Read the interpretation on the same page
 
-On the [official desk](https://0xwelt.github.io/arcane-engine/), choose **Connect agent**. Decide whether to share your question (off by default). Copy the instructions once into your agent on this Mac or Linux computer. It reads the [official skill](.agents/skills/arcane-engine/SKILL.md) at the deployed revision and can run its source with Node.js. No global skills, Git, build or code entry required.
+On the [official desk](https://0xwelt.github.io/arcane-engine/), choose **Not connected**. Choose **Copy instructions** and paste them into your local agent. It fetches the [repository](https://github.com/0xWelt/arcane-engine) default branch once, reads the [skill](.agents/skills/arcane-engine/SKILL.md) and runs the source with Node.js. No global skills, Git, build or code entry required.
 
-Keep the dialog open, allow local access if you choose and wait for **Connected · Codex** or your agent’s own label. Complete one reading. Your agent receives just that result and sends its interpretation back to this tab. It may use a cloud model. Your history stays in the browser.
+Keep the dialog open, allow local access if you choose and wait for **Connected · Codex** or your agent’s own label. Only the next new reading is sent, with its question, once complete. The instructions contain no question. The agent answers that specific question using the cards or hexagram and returns the interpretation to this tab. Reconnect before starting another reading. It may use a cloud model. Your history stays in the browser.
 
-The agent needs permission to run commands locally and stay active. If Node.js is missing, your agent can ask about a verified temporary runtime. For Windows, remote agents or blocked access, use **Copy for AI**. The desk has no built-in model or account.
+The agent needs permission to run commands locally and stay active. If Node.js is missing, your agent can ask about a verified temporary runtime. For remote agents or blocked access, use **Copy for AI**. The desk has no built-in model or account.
 
 ## CLI and development
 
