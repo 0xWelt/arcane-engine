@@ -1,8 +1,4 @@
-import type { LineValue } from './engine.ts';
-
-function isYangValue(value: LineValue): boolean {
-  return value === 7 || value === 9;
-}
+import { isMoving, isYang, type LineValue } from './engine.ts';
 
 export function HexFigure({
   bits = '',
@@ -20,7 +16,7 @@ export function HexFigure({
   const slots = guides ? 6 : Math.max(bits.length, values?.length ?? 0);
   return (
     <figure className="hex-figure">
-      <svg viewBox="0 0 158 214" role="img" aria-label={label}>
+      <svg preserveAspectRatio="none" viewBox="0 0 158 214" role="img" aria-label={label}>
         <rect className="ink-sheet" x="2" y="2" width="154" height="210" rx="3" />
         {Array.from({ length: slots }, (_, index) => {
           const value = values?.[index] ?? null;
@@ -32,9 +28,10 @@ export function HexFigure({
               <rect key={index} className="ink-guide" x="18" y={y} width="116" height="12" rx="2" />
             );
           }
-          const yang = value != null ? isYangValue(value) : bit === '1';
+          const yang = value != null ? isYang(value) : bit === '1';
           return (
-            <g key={index}>
+            <g key={index} className={value && isMoving(value) ? 'is-moving' : ''}>
+              {value && isMoving(value) && <circle cx="147" cy={y + 7} r="4" fill="currentColor" />}
               {yang ? (
                 <rect className="ink-line" x="18" y={y} width="116" height="14" rx="2" />
               ) : (
@@ -47,10 +44,6 @@ export function HexFigure({
           );
         })}
       </svg>
-      <figcaption>
-        <span>上</span>
-        <span>初</span>
-      </figcaption>
     </figure>
   );
 }

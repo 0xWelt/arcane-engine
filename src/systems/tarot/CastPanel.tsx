@@ -1,264 +1,302 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useLayoutEffect, useState, type CSSProperties } from 'react';
+import { Begin, Table } from '../../app/Table.tsx';
+import { useCastAttempt } from '../../app/useCastAttempt.ts';
+import { useCue, useStill } from '../../app/useCue.ts';
 import { deskCopy } from '../../i18n/copy.ts';
 import { useLocale } from '../../i18n/context.tsx';
 import { term, type TermId } from '../../i18n/glossary.ts';
-import type { CastProps, StoredReading } from '../types.ts';
+import type { CastProps } from '../types.ts';
 import { preloadCardArt } from './art.ts';
-import { draftFieldsFromRecord, castTarot } from './cast.ts';
-import { TarotCardBack, TarotCardFace } from './Figures.tsx';
-import { presentTarot, type TarotDetail } from './present.ts';
-import { cardById } from './catalog.ts';
-import { loadSettings, saveSettings } from './settings.ts';
+import { draftFieldsFromRecord, castTarot, type TarotDetail } from './cast.ts';
 import {
-  resolveScheme,
-  POSITION_SCHEMES,
-  SPREADS,
-  type PositionSchemeId,
-  type SpreadId,
-} from './spreads.ts';
+  advanceDeal,
+  completePicks,
+  deal,
+  dealDelay,
+  dealFan,
+  fanSize,
+  pickCard,
+  type Deal,
+} from './deal.ts';
+import { TarotCardBack, TurningCard } from './Figures.tsx';
+import { loadSettings, saveSettings } from './settings.ts';
+import { resolveScheme, POSITION_SCHEMES, SPREADS, type PositionSchemeId } from './spreads.ts';
 
-function reducedMotion(): boolean {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function fanStyle(index: number) {
+  const offset = index - 4;
+  return { '--slot': offset, '--lift': offset * offset, '--order': index } as CSSProperties;
 }
 
-function isDetail(value: unknown): value is TarotDetail {
-  if (!value || typeof value !== 'object') return false;
-  const detail = value as Partial<TarotDetail>;
-  return detail.version === 1 && Array.isArray(detail.cards) && detail.cards.length > 0;
-}
-
-export function TarotCast({ question, record: completed, onComplete, onBusy }: CastProps) {
+export function TarotCast(props: CastProps) {
+  const { question, record } = props;
+  const attempt = useCastAttempt(props);
   const locale = useLocale();
+  const en = locale === 'en';
   const copy = deskCopy(locale);
-  const initial = loadSettings();
-  const finish = useRef(onComplete);
-  const [pending, setPending] = useState<StoredReading | null>(null);
-  const record = pending ?? completed;
-  const turned = useRef(new Set<number>());
-  const [spread, setSpread] = useState<SpreadId>(initial.spread);
-  const [positions, setPositions] = useState<PositionSchemeId>(
-    initial.positions === 'single' ? 'past-present-future' : initial.positions,
+  const still = useStill();
+  const replay = record?.detail as TarotDetail | undefined;
+  const [settings, setSettings] = useState(() =>
+    replay
+      ? { spread: replay.spread, positions: replay.positions, reversals: replay.reversalsAllowed }
+      : loadSettings(),
   );
-  const [reversals, setReversals] = useState(initial.reversals);
-  const [error, setError] = useState('');
-  const [motion, setMotion] = useState<{ castAt: string; open: number; shuffling: boolean } | null>(
-    null,
+  const [error, setError] = useState<'needQuestion' | null>(null);
+  const [run, setRun] = useState<Deal | null>(() => (replay ? deal(replay.cards, true) : null));
+  const spread = settings.spread;
+  const positions =
+    spread === 'single'
+      ? 'single'
+      : settings.positions === 'single'
+        ? 'past-present-future'
+        : settings.positions;
+  const scheme = resolveScheme(spread, positions);
+  const count = scheme.positions.length;
+  const labels = scheme.positions.map((p) =>
+    p.id === 'card' ? copy.thisCard : en ? term(p.id as TermId, locale) : p.label,
   );
-  const timers = useRef<number[]>([]);
+  const shuffling = run?.phase === 'shuffle';
+  const choosing = run?.phase === 'choose';
+  const dealing = run?.phase === 'deal' || run?.phase === 'placed-all';
+  const turning = run?.phase === 'turn';
+  const interactive = run && !run.auto;
+  const picks = run?.picks ?? [];
 
-  useEffect(() => {
-    const list = timers.current;
-    return () => {
-      for (const timer of list) window.clearTimeout(timer);
-    };
-  }, []);
-
-  function turnedCard(index: number) {
-    if (!pending || !view) return;
-    if (turned.current.has(index)) return;
-    turned.current.add(index);
-    if (turned.current.size === view.cards.length) {
-      setPending(null);
-      finish.current(pending);
-      onBusy?.(false);
+  const pack = useRef<HTMLDivElement>(null);
+  const follow = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const area = pack.current;
+    const start = follow.current;
+    if (start === null || !area) return;
+    // Move focus only for keyboard activation. Never take it back from another control.
+    if (
+      !run ||
+      run.auto ||
+      (document.activeElement !== document.body && !area.contains(document.activeElement))
+    ) {
+      follow.current = null;
+      return;
     }
-  }
+    const buttons = Array.from(area.querySelectorAll('button'));
+    const target =
+      buttons.slice(start).find((button) => !button.disabled) ??
+      buttons.find((button) => !button.disabled);
+    // During the deal, keep Esc available while the first place moves into reach.
+    (target ?? area).focus({ preventScroll: true });
+    if (target || run.open === count) follow.current = null;
+  }, [run, count]);
 
-  const view =
-    record && isDetail(record.detail)
-      ? presentTarot({
-          question: record.question,
-          castAt: new Date(record.castAt),
-          detail: record.detail,
-          locale,
-        })
-      : null;
-  const live = motion && record?.castAt === motion.castAt ? motion : null;
-
-  function persist(next: { spread: SpreadId; positions: PositionSchemeId; reversals: boolean }) {
+  function configure(patch: Partial<typeof settings>) {
+    const next = { ...settings, ...patch };
+    setSettings(next);
     saveSettings({
-      spread: next.spread,
-      positions: next.spread === 'single' ? 'single' : next.positions,
-      reversals: next.reversals,
+      ...next,
+      positions:
+        next.spread === 'single'
+          ? 'single'
+          : next.positions === 'single'
+            ? 'past-present-future'
+            : next.positions,
     });
   }
 
-  function chooseSpread(id: SpreadId) {
-    setSpread(id);
-    persist({ spread: id, positions, reversals });
-  }
-
-  function choosePositions(id: PositionSchemeId) {
-    setPositions(id);
-    persist({ spread, positions: id, reversals });
-  }
-
-  function chooseReversals(allowed: boolean) {
-    setReversals(allowed);
-    persist({ spread, positions, reversals: allowed });
-  }
-
-  function draw() {
-    const text = question.trim();
-    if (!text) {
-      setError(copy.needQuestion);
+  function begin() {
+    if (run) return;
+    if (!question.trim()) {
+      setError('needQuestion');
+      document.getElementById('question')?.focus();
       return;
     }
-    setError('');
-    try {
-      const next = castTarot({
-        question: text,
-        spread,
-        positions: spread === 'three' ? positions : 'single',
-        reversals,
-        locale,
-      });
-      const draft = draftFieldsFromRecord(next);
-      finish.current = onComplete;
-      turned.current.clear();
-      onBusy?.(true);
-      setPending({ ...draft, id: next.castAt });
-      for (const timer of timers.current) window.clearTimeout(timer);
-      timers.current.length = 0;
-      if (reducedMotion()) {
-        setMotion(null);
-        return;
-      }
-      const castAt = next.castAt;
-      const cards = next.detail.cards;
-      setMotion({ castAt, open: 0, shuffling: true });
-      void Promise.all(cards.map((card) => preloadCardArt(card.cardId))).then(() => {
-        setMotion((current) =>
-          current?.castAt === castAt ? { ...current, shuffling: false } : current,
-        );
-        cards.forEach((_, index) => {
-          timers.current.push(
-            window.setTimeout(() => {
-              setMotion((current) =>
-                current?.castAt === castAt ? { ...current, open: index + 1 } : current,
-              );
-            }, index * 420),
-          );
-        });
-      });
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
-    }
+    setError(null);
+    attempt.begin(() => setRun(deal(dealFan(settings.reversals), false)));
   }
 
-  const idleScheme = resolveScheme(spread, spread === 'three' ? positions : 'single');
-  const shownSpread = view?.spread ?? spread;
-  const threeSchemes = POSITION_SCHEMES.filter((item) => item.spread === 'three');
+  function finish() {
+    if (!run) return;
+    attempt.finish((question, locale) => {
+      const drawn = completePicks(picks, count).map((index) => run.fan[index]);
+      const cast = castTarot({
+        question,
+        spread,
+        positions,
+        reversals: settings.reversals,
+        locale,
+        drawn,
+      });
+      return draftFieldsFromRecord(cast);
+    });
+  }
+
+  function progress(following: Deal | null) {
+    if (!run) return;
+    if (!following) {
+      finish();
+      return;
+    }
+    if (following.picks.length > picks.length) {
+      void preloadCardArt(run.fan[following.picks[picks.length]].cardId);
+    }
+    setRun(following);
+  }
+
+  function next() {
+    if (run) progress(advanceDeal(run, count));
+  }
+
+  const delay = dealDelay(run, count, still);
+  useCue(run, delay, next);
+
+  const status = !run
+    ? labels.join('　·　')
+    : shuffling
+      ? en
+        ? 'Shuffling the deck'
+        : '洗牌 · 切牌'
+      : choosing
+        ? en
+          ? 'Choose a card for ' + labels[picks.length]
+          : '选一张牌 · ' + labels[picks.length]
+        : dealing
+          ? en
+            ? 'Laying the spread'
+            : '布阵'
+          : run.open === count
+            ? en
+              ? 'The spread is open'
+              : '牌阵已开'
+            : en
+              ? 'Turn the card for ' + labels[run.open]
+              : '翻开牌面 · ' + labels[run.open];
+
+  const objects = (
+    <div ref={pack} tabIndex={-1} className={`pack ${run?.phase ?? 'idle'}`}>
+      <div className="fan">
+        {Array.from({ length: fanSize }, (_, i) => (
+          <button
+            key={i}
+            type="button"
+            className={picks.includes(i) ? 'leaf is-picked' : 'leaf'}
+            style={fanStyle(i)}
+            onClick={(event) => {
+              follow.current = event.detail === 0 ? i + 1 : null;
+              if (run) progress(pickCard(run, count, i));
+            }}
+            disabled={!choosing || !interactive || picks.includes(i)}
+            aria-hidden={!choosing || !interactive || picks.includes(i)}
+            aria-label={en ? 'Pick card ' + (i + 1) : '选第 ' + (i + 1) + ' 张'}
+          >
+            <TarotCardBack />
+          </button>
+        ))}
+      </div>
+      {run && (
+        <div className={'spread spread-' + spread}>
+          {labels.map((label, i) => {
+            const chosen = picks[i] !== undefined;
+            const canTurn = turning && interactive && i === run.open;
+            return (
+              <button
+                type="button"
+                key={i}
+                disabled={!canTurn}
+                aria-label={canTurn ? (en ? 'Turn · ' : '翻开 · ') + label : undefined}
+                onClick={(event) => {
+                  follow.current = event.detail === 0 ? fanSize + i + 1 : null;
+                  progress(advanceDeal(run, count, false));
+                }}
+                style={chosen ? fanStyle(picks[i]) : undefined}
+                className={chosen ? 'place placed' : 'place'}
+              >
+                {chosen ? (
+                  <TurningCard
+                    face={i < run.open ? run.fan[picks[i]] : undefined}
+                    position={label}
+                  />
+                ) : (
+                  <span>{label}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
 
   return (
-    <div className="tarot-cast">
-      <fieldset className="convention" disabled={!!pending}>
-        <legend>{copy.spreadLegend}</legend>
-        {SPREADS.map((item) => (
-          <label key={item.id} className={item.id === spread ? 'is-selected' : ''}>
-            <input
-              type="radio"
-              name="tarot-spread"
-              checked={item.id === spread}
-              onChange={() => chooseSpread(item.id)}
-            />
-            <span>
-              {item.id === 'single' ? copy.spreadSingle : copy.spreadThree}
-              {item.id === 'three' ? copy.spreadDefault : null}
-            </span>
-          </label>
-        ))}
-      </fieldset>
-
-      {spread === 'three' ? (
-        <fieldset className="convention" disabled={!!pending}>
-          <legend>{copy.positionsLegend}</legend>
-          {threeSchemes.map((item) => (
-            <label key={item.id} className={item.id === positions ? 'is-selected' : ''}>
-              <input
-                type="radio"
-                name="tarot-positions"
-                checked={item.id === positions}
-                onChange={() => choosePositions(item.id)}
-              />
-              <span>
-                {item.id === 'past-present-future' ? copy.schemePast : copy.schemeSituation}
-              </span>
-            </label>
-          ))}
-        </fieldset>
-      ) : null}
-
-      <fieldset className="convention" disabled={!!pending}>
-        <legend>{copy.reversalsLegend}</legend>
-        <label className={reversals ? 'is-selected' : ''}>
-          <input
-            type="radio"
-            name="tarot-reversals"
-            checked={reversals}
-            onChange={() => chooseReversals(true)}
-          />
-          <span>{copy.reversalsAllow}</span>
-        </label>
-        <label className={!reversals ? 'is-selected' : ''}>
-          <input
-            type="radio"
-            name="tarot-reversals"
-            checked={!reversals}
-            onChange={() => chooseReversals(false)}
-          />
-          <span>{copy.reversalsAllUpright}</span>
-        </label>
-      </fieldset>
-      {error ? (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      ) : null}
-
-      <div
-        id="tarot-desk"
-        className={`tarot-spread is-${shownSpread}${live?.shuffling ? ' is-shuffling' : ''}`}
-        aria-live="polite"
-      >
-        {view
-          ? view.cards.map((placed, index) => (
-              <TarotCardFace
-                key={`${record?.castAt ?? 'draw'}-${placed.positionId}`}
-                card={cardById(placed.cardId)}
-                upright={placed.upright}
-                positionLabel={placed.positionLabel}
-                onTurned={pending ? () => turnedCard(index) : undefined}
-                revealed={index < (live ? live.open : view.cards.length)}
-              />
-            ))
-          : idleScheme.positions.map((position) => (
-              <figure key={position.id} className="tarot-card">
-                <div className="tarot-flip">
-                  <div className="tarot-flip-inner">
-                    <div className="tarot-flip-face tarot-flip-back">
-                      <TarotCardBack />
-                    </div>
-                  </div>
-                </div>
-                <p className="tarot-orient">{copy.unopened}</p>
-                <figcaption className="tarot-pos">
-                  {position.id === 'card'
-                    ? copy.thisCard
-                    : locale === 'en'
-                      ? term(position.id as TermId, locale)
-                      : position.label}
-                </figcaption>
-              </figure>
+    <Table
+      {...props}
+      id="tarot"
+      onCancel={() => {
+        attempt.abort();
+        setRun(null);
+      }}
+      live={!!run}
+      finishIn={run?.open === count ? delay : null}
+      status={status}
+      objects={objects}
+      onSkip={finish}
+      error={error ? copy[error] : undefined}
+      onStart={begin}
+      note={
+        !run && (
+          <details>
+            <summary>Rider–Waite–Smith · 78</summary>
+            {copy.deckNote}
+          </details>
+        )
+      }
+    >
+      {run ? (
+        <>
+          {choosing && interactive && (
+            <button className="btn btn-primary" onClick={next}>
+              {en ? 'Auto deal' : '自动发牌'}
+            </button>
+          )}
+          {turning && interactive && run.open < count && (
+            <button className="btn btn-primary" onClick={next}>
+              {en ? 'Reveal all' : '依次翻开'}
+            </button>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="choices" role="group" aria-label={copy.spreadLegend}>
+            {SPREADS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={spread === item.id}
+                onClick={() => configure({ spread: item.id })}
+              >
+                {item.id === 'single' ? copy.spreadSingle : copy.spreadThree}
+              </button>
             ))}
-      </div>
-
-      <div className="actions">
-        <button type="button" className="btn btn-primary" onClick={draw} disabled={!!pending}>
-          {copy.draw}
-        </button>
-      </div>
-      <p className="fine">{copy.deckNote}</p>
-    </div>
+          </div>
+          {spread === 'three' && (
+            <select
+              aria-label={copy.positionsLegend}
+              value={positions}
+              onChange={(e) => configure({ positions: e.target.value as PositionSchemeId })}
+            >
+              {POSITION_SCHEMES.filter((item) => item.spread === 'three').map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.id === 'past-present-future' ? copy.schemePast : copy.schemeSituation}
+                </option>
+              ))}
+            </select>
+          )}
+          <label className="toggle">
+            <input
+              type="checkbox"
+              checked={settings.reversals}
+              onChange={(e) => configure({ reversals: e.target.checked })}
+            />
+            {en ? 'Allow reversed cards' : '允许逆位'}
+          </label>
+          <Begin>{en ? 'Shuffle and choose' : '洗牌选牌'}</Begin>
+        </>
+      )}
+    </Table>
   );
 }

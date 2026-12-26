@@ -91,7 +91,8 @@ export function ImportReading({ onImport }: { onImport: (record: StoredReading) 
       const reading = importReading(
         JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())),
       );
-      onImport({ ...reading, id: crypto.randomUUID() });
+      if (input.current && input.current.closest('dialog')?.open !== false)
+        onImport({ ...reading, id: crypto.randomUUID() });
     } catch {
       setFailed(true);
     } finally {
@@ -111,6 +112,7 @@ export function ImportReading({ onImport }: { onImport: (record: StoredReading) 
       </button>
       <input
         hidden
+        aria-label={en ? 'Reading file' : '记录文件'}
         ref={input}
         type="file"
         accept=".json,application/json"

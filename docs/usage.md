@@ -2,9 +2,9 @@
 
 ## 桌面和对话 / Desk and chat
 
-在静态网页完成一次，点「复制给 AI 解读」，把内容粘贴到你选择的 AI。未勾选问题时，可在对话中另补背景。复制保留当前语言的提示、时间、方法、卦爻或牌位、当读和参照。选择「导出 JSON」保存原始语言的记录。需要无损保存时请勾选问题。导入成功会用新的本机 ID 打开，历史已满 40 条时仅在本页展示。损坏、版本未知或过大的文件不会覆盖记录。历史不可写或另一标签页已修改时，先导出再刷新。
+在静态网页完成一次，点「复制给 AI 解读」，把内容粘贴到你选择的 AI。未勾选问题时，可在对话中另补背景。复制保留当前语言的提示、时间、方法、卦爻或牌位、当读和参照。选择「导出 JSON」保存原始语言的记录。需要无损保存时请勾选问题。从「本机记录」选「导入 JSON」。导入成功会用新的本机 ID 打开，历史已满 40 条时仅在本页展示。损坏、版本未知或过大的文件不会覆盖记录。历史不可写或另一标签页已修改时，先导出再刷新。
 
-Use **Copy for AI interpretation** on the static desk. The question is omitted by default. You can add context yourself when pasting. Copy uses the current language. Export preserves the original language. Include the question for a full round trip. Import opens a fresh local entry. At 40 entries it opens in memory only. If history is unavailable or changed in another tab, export before refreshing. A failed import leaves the current result intact.
+Use **Copy for AI interpretation** on the static desk. The question is omitted by default. You can add context yourself when pasting. Copy uses the current language. Export preserves the original language. Include the question for a full round trip. Open **On this browser** and choose **Import JSON** to open a fresh local entry. At 40 entries it opens in memory only. If history is unavailable or changed in another tab, export before refreshing. A failed import leaves the current result intact.
 
 未连接时，网页不会访问本机服务。手动复制、下载和主动选择的 AI 各有自己的隐私边界。传统解读不能替代医疗、法律或财务意见。历史损坏时可以导出可读的记录。删除单项保留其他条目，确认清空则连同损坏条目一起删除。若无法确认写入，界面会提示核对。
 
@@ -13,11 +13,15 @@ The desk does not contact local services until you submit a pairing code. Check 
 ## 连接本机 Agent / Connect an agent
 
 1. 在[官网](https://0xwelt.github.io/arcane-engine/)点「连接本地 Agent」，把启动指令发给能在同机运行命令的 Agent。没安装时请它按下节准备。它可能会用云端模型。
-2. 在本机私下取得配对码，粘贴回同一页面。默认不附问题。只有明确勾选才会把这次问题也交给 Agent。点「配对一次」，等到显示已连接再开始。
+2. 在本机私下取得配对码，粘贴回同一页面。默认不附问题。只有明确勾选才会把这次问题也交给 Agent。点「配对一次」，若地址栏提示访问本机应用，请确认是自己的 Agent 后再允许。也可拒绝并用「复制给 AI 解读」。等到显示已连接再开始。
 3. 亲手完成一局。网页自动发送此次结果，等待 Agent 解读并在结果旁显示纯文本。切换历史后可点「回到本次解读」。历史和导入不会发给 Agent。解读只保留在本页内存，刷新前自行保存。
 4. 中止演出或在揭晓前离开房间会撤销本局授权。可点「断开连接」或请 Agent 执行 cancel。继续追问请在原对话中进行。新一局需重新配对。
 
 Choose **Connect a local agent** on the official desk. Send the setup message to a command-capable agent on this computer. It may use a cloud model. Paste the private code, choose whether to share your question (off by default) and wait for confirmation. Complete one reading. The page sends that reading alone and shows the agent's reply as text. You can return to the linked reading after browsing history. Save the interpretation before reloading. Stopping an animated cast or leaving its room before completion revokes pairing. Disconnect when done. Continue follow-ups in the original conversation or pair again for a new cast.
+
+浏览器在首次检查状态或送达本局时也可能再次询问。配对、首次状态检查和送达各最多等待 90 秒，不延长会话有效期。可随时中止配对。若超时，重新粘贴尚未使用的配对码，或请 Agent 取消旧连接并新开一次。中途配对只授权下一局。重播、导入和打开历史不会消耗授权。
+
+If the address bar prompts you to allow access to local apps, confirm you are pairing with your own agent before allowing it. You can decline and use **Copy for AI interpretation**. The browser may ask again when checking the connection or delivering the reading. Pairing, the first status check and delivery each wait up to 90 seconds without extending the session. Cancel at any time. After a timeout, retry with an unused code or ask your agent to cancel the previous connection and start a new one. Pairing during a cast applies only to the next new cast. Replays, imports and history do not use it.
 
 ## 安装 / Setup
 

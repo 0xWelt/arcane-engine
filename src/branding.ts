@@ -4,12 +4,12 @@ import type { Locale } from './i18n/locale.ts';
 export const PRODUCT = {
   'zh-Hans': {
     name: '奥术引擎',
-    subtitle: 'AI 驱动的模块化占卜引擎',
+    subtitle: '亲手起卦或抽牌，邀你的 AI 解读。',
     page: '有问，便有一卦，或一牌。过程由代码精确还原，再由 AI 为你解读。',
   },
   en: {
     name: 'Arcane Engine',
-    subtitle: 'An AI-driven modular divination engine',
+    subtitle: 'Cast a hexagram or draw a card. Invite your AI to interpret it.',
     page: 'Where there is a question, there is a hexagram, or a card. The process is precisely reproduced in code, then interpreted for you by AI.',
   },
 } as const;

@@ -1,0 +1,404 @@
+.foyer {
+  --gutter: clamp(32px, 3.5vw, 60px);
+  width: min(92%, 1300px, max(960px, 155svh));
+  margin: auto;
+  padding-bottom: clamp(20px, 4svh, 54px);
+  text-align: center;
+}
+.foyer-intro {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  height: clamp(136px, 19svh, 188px);
+  gap: 10px;
+  animation: emerge 0.65s ease-out;
+}
+.foyer-intro h1 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 2vw, 32px);
+  font-size: clamp(40px, 6.5svh, 76px);
+  letter-spacing: -0.035em;
+}
+:lang(zh-Hans).foyer-intro h1 {
+  font-size: clamp(36px, 5.8svh, 68px);
+  letter-spacing: 0.21em;
+  text-indent: 0.21em;
+}
+.foyer-intro h1::before,
+.foyer-intro h1::after {
+  content: '';
+  height: 16px;
+  width: clamp(58px, 11vw, 190px);
+  background:
+    linear-gradient(90deg, transparent, var(--metal)) left center/calc(100% - 10px) 1px no-repeat,
+    conic-gradient(from 45deg at center, var(--metal) 0 100%) right center/16px 16px no-repeat;
+  clip-path: polygon(
+    0 40%,
+    calc(100% - 13px) 40%,
+    calc(100% - 8px) 0,
+    100% 50%,
+    calc(100% - 8px) 100%,
+    calc(100% - 13px) 60%,
+    0 60%
+  );
+}
+.foyer-intro h1::after {
+  transform: scaleX(-1);
+}
+.tagline {
+  font-size: 14px;
+  color: var(--muted);
+  text-wrap: balance;
+  letter-spacing: 0.035em;
+}
+.tagline:lang(zh-Hans) {
+  letter-spacing: 0.12em;
+}
+.missing {
+  color: var(--danger);
+  margin-bottom: 12px;
+}
+.doors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gutter);
+  position: relative;
+}
+.door,
+.theatre {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: var(--brass);
+  background: #091725;
+}
+.door {
+  display: flex;
+  justify-content: center;
+  align-items: end;
+  aspect-ratio: 1.06;
+  width: 100%;
+  container-type: inline-size;
+  box-shadow:
+    0 20px 42px -16px #080e1c91,
+    0 0 0 1px var(--line),
+    0 0 0 4px var(--paper),
+    0 0 0 5px var(--line);
+  transition: box-shadow 0.5s ease;
+  animation: emerge 0.8s 0.1s both;
+}
+.door-tarot {
+  animation-delay: 0.22s;
+}
+.door::after {
+  content: '';
+  inset: 0;
+  position: absolute;
+  z-index: -1;
+  background: linear-gradient(transparent 49%, #040c1844 60%, #050e1ed4 81%, #050f1bef);
+}
+.door:is(:hover, :focus-visible) {
+  box-shadow:
+    0 22px 50px -10px #090e1fad,
+    0 0 0 1px var(--metal),
+    0 0 0 4px var(--paper),
+    0 0 0 5px var(--metal);
+}
+.door:focus-visible {
+  outline-offset: 8px;
+}
+.frame {
+  position: absolute;
+  inset: 12px;
+  color: #ffe0a0;
+  z-index: 3;
+  pointer-events: none;
+  --edge: linear-gradient(#ffe0a09c, #ffe0a09c);
+  background:
+    var(--edge) top center/calc(100% - 96px) 1px,
+    var(--edge) bottom center/calc(100% - 96px) 1px,
+    var(--edge) left center/1px calc(100% - 96px),
+    var(--edge) right center/1px calc(100% - 96px);
+  background-repeat: no-repeat;
+  opacity: 0.82;
+  transition: opacity 0.4s;
+}
+.frame svg {
+  position: absolute;
+  width: 60px;
+  top: 0;
+  left: 0;
+}
+.frame svg:nth-child(even) {
+  left: auto;
+  right: 0;
+  scale: -1 1;
+}
+.frame svg:nth-child(n + 3) {
+  top: auto;
+  bottom: 0;
+  scale: 1 -1;
+}
+.frame svg:last-child {
+  scale: -1 -1;
+}
+.door:hover .frame {
+  opacity: 1;
+}
+.folio {
+  position: absolute;
+  left: 32px;
+  top: 32px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  font: 500 15px/1 var(--book);
+  background: #071321bd;
+  color: #ffdf98;
+  border: 1px solid #eec98e99;
+  border-radius: 100%;
+  box-shadow: 0 0 0 3px #09152566;
+}
+.door-lettering {
+  display: grid;
+  justify-items: center;
+  gap: 1.8cqw;
+  margin-bottom: 7.2cqw;
+  text-shadow: 0 2px 12px #06101f;
+}
+.door-lettering .inscription {
+  color: #ffdf9b;
+  font-size: clamp(12px, 2.45cqw, 17px);
+}
+.door h2 {
+  color: #fff7e5;
+  font-size: clamp(36px, 9.6cqw, 68px);
+}
+.door h2:lang(zh-Hans) {
+  letter-spacing: 0.27em;
+  text-indent: 0.27em;
+  font-size: clamp(32px, 8.5cqw, 60px);
+}
+.door-go {
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+  letter-spacing: 0.13em;
+  font-size: clamp(13px, 2.6cqw, 16px);
+}
+.door-go .arrow {
+  transition: transform 0.4s;
+}
+.door:is(:hover, :focus-visible) .arrow {
+  transform: translateX(7px);
+}
+.hinge {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: var(--gutter);
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  color: var(--metal);
+}
+.hinge::before,
+.hinge::after {
+  content: '';
+  width: 1px;
+  height: 38%;
+  background: linear-gradient(transparent, currentColor);
+}
+.hinge::after {
+  transform: rotate(180deg);
+}
+.hinge .star {
+  width: 56%;
+  height: auto;
+}
+
+/* Every light has its own layer. The square print underneath stays still. */
+.scene,
+.dust {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  z-index: -2;
+  pointer-events: none;
+}
+.scene img {
+  width: 100%;
+  height: 100%;
+}
+.scene span {
+  position: absolute;
+}
+.halo {
+  inset: 2% 30% auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: 0 0 38px #ffce6655;
+  background: radial-gradient(circle, #ffda73ad 0%, #ffcc611a 67%, transparent 72%);
+  mix-blend-mode: screen;
+  opacity: 0.23;
+  transition: opacity 0.8s;
+}
+.door:is(:hover, :focus-visible) .halo {
+  opacity: 0.8;
+}
+.orbit {
+  left: 31.2%;
+  top: 3.4%;
+  width: 37.1%;
+  aspect-ratio: 1;
+  animation: circuit 28s infinite linear;
+}
+.orbit .star {
+  width: 9%;
+  height: auto;
+  position: absolute;
+  left: 45.5%;
+  top: -4.5%;
+  color: #fff5d2;
+  filter: drop-shadow(0 0 4px #ffda87);
+}
+.door-tarot .orbit,
+.stage-tarot .orbit {
+  animation-direction: reverse;
+}
+.ripple {
+  left: 45%;
+  top: 57%;
+  width: 10%;
+  height: 20%;
+  mix-blend-mode: screen;
+}
+.ripple i {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #ffe7aa, transparent);
+  animation: water 4.5s infinite ease-in-out;
+}
+.ripple i:nth-child(even) {
+  left: -30%;
+}
+.dust {
+  inset: 0;
+  z-index: -1;
+  height: 100%;
+  aspect-ratio: auto;
+}
+.dust i {
+  position: absolute;
+  height: 2px;
+  width: 2px;
+  background: #fff3b9;
+  box-shadow: 0 0 5px 1px #f9c973;
+  border-radius: 50%;
+  animation: float-up 9s infinite both;
+}
+@keyframes circuit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes water {
+  0%,
+  100% {
+    transform: translateX(-36%) scaleX(0.25);
+    opacity: 0.2;
+  }
+  45% {
+    opacity: 0.96;
+  }
+  72% {
+    transform: translateX(32%) scaleX(1.4);
+    opacity: 0;
+  }
+}
+@keyframes float-up {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  40% {
+    opacity: 0.95;
+  }
+  88%,
+  100% {
+    transform: translate(22px, -76px);
+    opacity: 0;
+  }
+}
+@media (max-width: 700px) {
+  .foyer {
+    width: min(89%, 470px);
+    --gutter: 28px;
+  }
+  .foyer-intro {
+    height: clamp(104px, 14svh, 128px);
+    gap: 6px;
+  }
+  .foyer-intro h1,
+  .foyer-intro:lang(zh-Hans) h1 {
+    font-size: clamp(28px, 8vw, 40px);
+    gap: 10px;
+  }
+  .foyer-intro h1::before,
+  .foyer-intro h1::after {
+    width: 10vw;
+  }
+  .tagline {
+    font-size: 13px;
+    letter-spacing: 0.02em;
+  }
+  .doors {
+    grid-template-columns: 100%;
+  }
+  .door {
+    aspect-ratio: 1.12;
+  }
+  .door-lettering {
+    margin-bottom: 6cqw;
+    gap: 1.1cqw;
+  }
+  .hinge {
+    height: 28px;
+    flex-direction: row;
+  }
+  .hinge::before,
+  .hinge::after {
+    display: none;
+  }
+  .frame {
+    inset: 8px;
+  }
+  .folio {
+    top: 24px;
+    left: 24px;
+    width: 28px;
+    height: 28px;
+  }
+}
+@media (max-width: 370px) {
+  .door {
+    aspect-ratio: 1.03;
+  }
+}
+@media (update: slow), (prefers-reduced-motion: reduce) {
+  .dust,
+  .orbit,
+  .ripple {
+    display: none;
+  }
+}

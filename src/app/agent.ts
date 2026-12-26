@@ -4,6 +4,7 @@ import type { StoredReading } from '../systems/types.ts';
 type Phase =
   | 'off'
   | 'pairing'
+  | 'timeout'
   | 'malformed'
   | 'invalid'
   | 'ready'
@@ -28,6 +29,7 @@ type Channel = {
   base: string;
   token: string;
   expires: number;
+  checked?: boolean;
   payload?: { id: string; reading: Reading };
 };
 
@@ -77,6 +79,7 @@ async function post(
   auth: Pick<Channel, 'base' | 'token'>,
   path: '/pair' | '/reading' | '/status' | '/disconnect',
   body: unknown = null,
+  signal: AbortSignal = AbortSignal.timeout(10000),
 ) {
   const response = await fetch(auth.base + path, {
     method: 'POST',
@@ -86,7 +89,7 @@ async function post(
     referrerPolicy: 'no-referrer',
     headers: { Authorization: 'Bearer ' + auth.token, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(10000),
+    signal,
   });
   if (!response.ok) throw new Error();
   return response.json();
@@ -95,6 +98,8 @@ async function post(
 // One instance per page. The capability is never placed in React props, storage or navigation.
 export class AgentLink {
   private channel?: Channel;
+  private pending?: AbortController;
+  private request?: AbortController;
   private state: AgentState = { phase: 'off', include: false };
   private listeners = new Set<() => void>();
   private timer?: ReturnType<typeof setTimeout>;
@@ -110,13 +115,26 @@ export class AgentLink {
     this.state = next;
     this.listeners.forEach((fn) => fn());
   }
+  private stopRequest() {
+    this.request?.abort();
+    this.request = undefined;
+  }
   private clear(phase: 'off' | 'expired') {
     clearTimeout(this.timer);
     clearTimeout(this.expiry);
+    this.stopRequest();
     this.channel = undefined;
     const { recordId, answer } = this.state;
     this.update({ phase, include: false, ...(answer ? { recordId, answer } : {}) });
   }
+  cancelPair() {
+    const pending = this.pending;
+    if (!pending) return;
+    this.pending = undefined;
+    pending.abort();
+    this.update({ phase: 'off', include: false });
+  }
+
   async pair(code: string, include: boolean) {
     if (this.channel || this.state.phase === 'pairing') return;
     const page = currentPage();
@@ -128,9 +146,20 @@ export class AgentLink {
       this.update({ phase: 'malformed', include: false });
       return;
     }
+    // Waiting for permission must not extend the expiry returned by the server.
+    const pending = new AbortController();
+    this.pending = pending;
+    const deadline = setTimeout(() => {
+      if (this.pending !== pending) return;
+      this.pending = undefined;
+      pending.abort();
+      this.update({ phase: 'timeout', include: false });
+    }, 90000);
+    pending.signal.addEventListener('abort', () => clearTimeout(deadline), { once: true });
     this.update({ phase: 'pairing', include });
     try {
-      const { token, expires } = await post(initial, '/pair', { include });
+      const { token, expires } = await post(initial, '/pair', { include }, pending.signal);
+      if (this.pending !== pending) return;
       if (
         typeof token !== 'string' ||
         !/^[\w-]{43}$/.test(token) ||
@@ -139,13 +168,19 @@ export class AgentLink {
         expires > Date.now() + 3600000
       )
         throw new Error();
+      this.pending = undefined;
       const channel = { base: initial.base, token, expires, generation: Symbol(), include };
       this.channel = channel;
       this.expiry = setTimeout(() => this.clear('expired'), expires - Date.now());
       this.update({ phase: 'ready', include, generation: channel.generation });
       this.schedule(channel);
+      return true;
     } catch {
+      if (this.pending !== pending) return;
+      this.pending = undefined;
       this.update({ phase: 'invalid', include: false });
+    } finally {
+      clearTimeout(deadline);
     }
   }
 
@@ -185,18 +220,40 @@ export class AgentLink {
     this.timer = setTimeout(() => void this.sync(channel), channel.payload ? 1200 : 4000);
   }
   private async sync(channel: Channel) {
+    // A cast can finish while the browser is still asking for access on the first
+    // status request. Reserve the payload immediately but serialize the two prompts.
+    if (this.request || this.channel !== channel || Date.now() >= channel.expires) return;
     const before = this.state;
-    if (this.channel !== channel || Date.now() >= channel.expires) return;
+    const sending = before.phase === 'sending';
+    const request = new AbortController();
+    this.request = request;
+    const timeout = sending || !channel.checked ? 90000 : 10000;
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(timeout)]);
+    const id = channel.payload?.id ?? null;
     try {
-      if (before.phase === 'sending' && channel.payload) {
-        const result = await post(channel, '/reading', channel.payload);
-        if (result.accepted !== channel.payload.id) throw new Error();
+      const result = await post(
+        channel,
+        sending ? '/reading' : '/status',
+        sending ? channel.payload : null,
+        signal,
+      );
+      if (this.request !== request || this.channel !== channel) return;
+      if (signal.aborted) throw new Error();
+      if (Date.now() >= channel.expires) return this.clear('expired');
+      if (sending) {
+        if (result.accepted !== id) throw new Error();
         if (before !== this.state) return;
         this.update({ ...before, phase: 'waiting' });
       } else {
-        const result = await post(channel, '/status');
-        if (before !== this.state) return;
-        if (result.id !== (channel.payload?.id ?? null)) throw new Error();
+        if (result.id !== id) throw new Error();
+        channel.checked = true;
+        if (before !== this.state) {
+          if (this.state.phase === 'sending' && channel.payload) {
+            this.request = undefined;
+            void this.sync(channel);
+          }
+          return;
+        }
         if (
           channel.payload &&
           result.received === true &&
@@ -211,7 +268,9 @@ export class AgentLink {
       }
       this.schedule(channel);
     } catch {
-      if (before === this.state) this.update({ ...before, phase: 'failed' });
+      if (this.request === request) this.update({ ...this.state, phase: 'failed' });
+    } finally {
+      if (this.request === request) this.request = undefined;
     }
   }
   retry() {
@@ -224,6 +283,7 @@ export class AgentLink {
     if (!channel || this.state.phase === 'closing') return;
     if (Date.now() >= channel.expires) return this.clear('expired');
     clearTimeout(this.timer);
+    this.stopRequest();
     this.update({ ...this.state, phase: 'closing' });
     try {
       const result = await post(channel, '/disconnect');

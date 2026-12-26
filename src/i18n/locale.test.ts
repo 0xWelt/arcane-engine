@@ -66,6 +66,8 @@ describe('repository link in the top bar', () => {
         href: (target) => target,
         onNavigate: () => {},
         onScheme: () => {},
+        onHistory: () => {},
+        count: 0,
       }),
     );
   }
@@ -80,6 +82,8 @@ describe('repository link in the top bar', () => {
       expect(markup).toContain('rel="noreferrer noopener"');
       expect(markup).toContain('class="github"');
     }
+    expect(zh).toContain('aria-label="奥术引擎 · 返回首页"');
+    expect(en).toContain('aria-label="Arcane Engine · Home"');
     expect(zh).toContain(`aria-label="${deskCopy('zh-Hans').viewOnGitHub}"`);
     expect(en).toContain(`aria-label="${deskCopy('en').viewOnGitHub}"`);
     expect(deskCopy('zh-Hans').viewOnGitHub).toBe('在 GitHub 上查看');
@@ -95,12 +99,8 @@ describe('agreed foyer copy', () => {
       'zh-Hans',
       createElement(Foyer, {
         missing: false,
-        history: [],
         href: (target) => target,
         onNavigate: () => {},
-        onOpen: () => {},
-        onRemove: () => {},
-        onClear: () => {},
       }),
     );
     expect(markup).toContain(PRODUCT['zh-Hans'].name);
@@ -119,6 +119,8 @@ describe('agreed foyer copy', () => {
         href: (target) => target,
         onNavigate: () => {},
         onScheme: () => {},
+        onHistory: () => {},
+        count: 0,
       }),
     );
     expect(bar).toContain('中文');
@@ -131,12 +133,8 @@ describe('agreed foyer copy', () => {
       'en',
       createElement(Foyer, {
         missing: false,
-        history: [],
         href: (target) => target,
         onNavigate: () => {},
-        onOpen: () => {},
-        onRemove: () => {},
-        onClear: () => {},
       }),
     );
     expect(markup).toContain(PRODUCT.en.name);
@@ -156,6 +154,8 @@ describe('agreed foyer copy', () => {
         href: (target) => target,
         onNavigate: () => {},
         onScheme: () => {},
+        onHistory: () => {},
+        count: 0,
       }),
     );
     expect(bar).toContain('Follow the system');

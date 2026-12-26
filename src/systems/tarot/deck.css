@@ -1,0 +1,283 @@
+.pack {
+  --card: min(19cqw, 23cqh);
+  --stride: calc(var(--card) * 0.372);
+  --height: calc(var(--card) * 1.72);
+  position: relative;
+  width: 100%;
+  height: 100%;
+  perspective: 1200px;
+}
+.fan {
+  position: absolute;
+  left: 50%;
+  top: 37%;
+  transform: rotateX(17deg);
+  transform-style: preserve-3d;
+  transition:
+    opacity 0.32s,
+    transform 0.5s;
+}
+.tarot-back,
+.scan {
+  width: 100%;
+  height: 100%;
+  border-radius: 5%/3%;
+  box-shadow:
+    0 2px 1px #895f32,
+    0 3px 1px #ceae74,
+    0 7px 12px #0205129c;
+  user-select: none;
+}
+.leaf {
+  width: var(--card);
+  height: var(--height);
+  position: absolute;
+  transform: translate(-50%, -50%)
+    translate3d(
+      calc(var(--slot) * var(--stride)),
+      calc(var(--lift) * var(--card) * 0.024),
+      calc(var(--order) * 2px)
+    )
+    rotate(calc(var(--slot) * 6deg));
+  transform-style: preserve-3d;
+  transition: opacity 0.16s;
+}
+.leaf:not(:disabled):is(:hover, :focus-visible) .tarot-back {
+  transform: translateY(-12%);
+  filter: brightness(1.24);
+  outline: 2px solid var(--brass);
+}
+.leaf .tarot-back {
+  transition:
+    transform 0.27s,
+    filter 0.3s;
+}
+.leaf.is-picked {
+  visibility: hidden;
+}
+.idle .leaf {
+  animation: fan-out 0.85s calc(var(--order) * 32ms) cubic-bezier(0.2, 0.8, 0.15, 1) both;
+}
+.idle .fan {
+  transform: rotateX(23deg) rotateZ(-6deg);
+}
+@keyframes fan-out {
+  from {
+    transform: translate(-50%, -50%) translateZ(calc(var(--order) * 1.5px)) rotate(0deg);
+  }
+}
+.shuffle .leaf {
+  --cut: 1;
+  animation: cut 1.36s calc(var(--order) * 12ms) ease-in-out both;
+}
+.shuffle .leaf:nth-child(even) {
+  --cut: -1;
+}
+.shuffle .leaf:nth-child(3n) {
+  --cut: 0.24;
+}
+@keyframes cut {
+  0% {
+    transform: translate(-50%, -50%) translateZ(calc(var(--order) * 2px)) rotate(-9deg);
+  }
+  20% {
+    transform: translate(-50%, -50%)
+      translate3d(calc(var(--cut) * 71%), -5%, calc(var(--order) * 3px))
+      rotate(calc(var(--cut) * 11deg)) rotateY(calc(var(--cut) * -16deg));
+  }
+  44% {
+    transform: translate(-50%, -50%) translate3d(0, 0, calc(var(--order) * 2px)) rotate(4deg);
+  }
+  63% {
+    transform: translate(-50%, -50%)
+      translate3d(calc(var(--cut) * -76%), 8%, calc(var(--order) * 4px))
+      rotate(calc(var(--cut) * -15deg)) rotateX(-10deg);
+  }
+  78% {
+    transform: translate(-50%, -50%) translateZ(calc(var(--order) * 2px)) rotate(0deg);
+  }
+}
+.pack:not(.idle) {
+  --card: min(21cqw, 15.5cqh);
+  --stride: calc(var(--card) * 0.39);
+  --place: min(23cqw, 14cqh);
+  --space: min(5cqw, 5cqh);
+}
+.choose .fan,
+.placed-all .fan,
+.shuffle .fan {
+  top: 72%;
+  transform: rotateX(8deg);
+}
+.deal .fan,
+.turn .fan {
+  visibility: hidden;
+  opacity: 0;
+  top: 72%;
+  transform: translateY(10cqh) rotateX(35deg);
+  transition:
+    opacity 0.35s,
+    transform 0.45s,
+    visibility 0s 0.45s;
+}
+.spread {
+  position: absolute;
+  top: 19%;
+  left: 50%;
+  translate: -50% -50%;
+  display: flex;
+  gap: var(--space);
+  align-items: start;
+  transition: top 0.66s cubic-bezier(0.2, 0.69, 0.29, 1);
+}
+.place {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--place);
+  height: calc(var(--place) * 1.72);
+  border-radius: 6%/3%;
+  transition:
+    width 0.66s,
+    height 0.66s;
+  font: 500 14px/1.3 var(--book);
+}
+.place:not(.placed) {
+  outline: 1px dashed #f5d69580;
+  outline-offset: -1px;
+  color: #fae5b6;
+  background: #060c213b;
+  font-size: clamp(12px, 2.7cqw, 16px);
+}
+.spread-three .place:first-child {
+  --target: 1;
+}
+.spread-three .place:last-child {
+  --target: -1;
+}
+.turn-card {
+  display: block;
+  position: absolute;
+  inset: 0;
+  perspective: 800px;
+}
+.place .turn-card {
+  animation: lay 0.48s cubic-bezier(0.2, 0.62, 0.23, 1) both;
+}
+@keyframes lay {
+  from {
+    transform: translate(
+        calc(var(--slot) * var(--stride) + var(--target, 0) * (min(23cqw, 14cqh) + var(--space))),
+        calc(41.87cqh + var(--lift) * var(--card) * 0.024)
+      )
+      rotate(calc(var(--slot) * 6deg));
+  }
+  50% {
+    transform: translateY(10cqh) rotateY(-14deg) scale(1.14);
+  }
+}
+.deal .spread,
+.turn .spread {
+  top: 43%;
+}
+.deal .place,
+.turn .place {
+  width: min(26cqw, 28cqh);
+  height: min(44.72cqw, 48.16cqh);
+}
+.turn-inner {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 0.73s cubic-bezier(0.35, 0.05, 0.23, 1);
+}
+.turn-inner .tarot-back,
+.obverse {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+.obverse {
+  transform: rotateY(180deg);
+  background: #e4d8bf;
+  border-radius: 5%/3%;
+  color: #201b13;
+}
+.turn-card.is-open .turn-inner {
+  transform: rotateY(180deg);
+}
+.place:enabled .turn-inner {
+  transform: translateY(-4%) rotateY(-9deg);
+}
+.place:enabled:is(:hover, :focus-visible) .turn-inner {
+  transform: translateY(-8%) rotateY(-21deg);
+}
+.scan {
+  object-fit: contain;
+  background: #e9dcbf;
+}
+.scan.is-reversed {
+  transform: rotate(180deg);
+}
+.position {
+  position: absolute;
+  top: calc(100% + 12px);
+  left: -7%;
+  width: 114%;
+  color: var(--brass);
+  font: 500 clamp(14px, 2.3cqh, 18px)/1.25 var(--book);
+}
+.position strong {
+  display: none;
+  color: #fff3da;
+  font: 400 13px/1.4 var(--ui);
+  margin-top: 4px;
+}
+.choose .position,
+.placed-all .position {
+  font-size: 13px;
+  top: calc(100% + 6px);
+}
+.is-open .position strong {
+  display: block;
+  animation: emerge 0.32s 0.34s both;
+}
+@container (height < 410px) {
+  .pack {
+    --card: min(19cqw, 26cqh);
+  }
+  .idle .fan {
+    top: 35%;
+    transform: rotateX(23deg) rotateZ(-4deg);
+  }
+}
+@container (width < 620px) {
+  .pack:not(.idle) {
+    --space: 4cqw;
+  }
+  .deal .spread,
+  .turn .spread {
+    top: 39%;
+  }
+  .deal .spread-single .place,
+  .turn .spread-single .place {
+    width: min(50cqw, 28cqh);
+    height: min(86cqw, 48.16cqh);
+  }
+  .position strong {
+    font-size: 12px;
+  }
+}
+@container (width < 400px) {
+  .pack:not(.idle) {
+    --card: min(20cqw, 15.5cqh);
+  }
+  .position strong {
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shuffle .fan {
+    display: none;
+  }
+}

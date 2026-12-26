@@ -28,6 +28,9 @@ export interface CastProps {
    * Replays must not start or complete a cast. */
   onBusy?: (busy: boolean) => void;
   question: string;
+  onQuestion: (value: string) => void;
+  onCancel: () => void;
+  /** A saved record is supplied only when replaying. */
   record: StoredReading | null;
   onComplete: (draft: ReadingDraft) => void;
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { productName } from '../branding.ts';
 import { systemName } from '../i18n/copy.ts';
 import { applyLocaleToDocument, useLocale } from '../i18n/context.tsx';
@@ -9,10 +9,11 @@ import {
   loadHistory,
   saveHistory,
 } from '../lib/storage.ts';
-import { systemById } from '../systems/registry.ts';
-import type { ReadingDraft, StoredReading } from '../systems/types.ts';
 import { AgentLink, type AgentState } from './agent.ts';
 import { AgentPanel } from './AgentPanel.tsx';
+import { systemById } from '../systems/registry.ts';
+import type { ReadingDraft, StoredReading } from '../systems/types.ts';
+import { History } from './History.tsx';
 import { Foyer } from './Foyer.tsx';
 import { parseRoute, stageName, appHref } from './route.ts';
 import { Stage } from './Stage.tsx';
@@ -22,47 +23,60 @@ import {
   saveColorScheme,
   type ColorSchemeChoice,
 } from './theme.ts';
+import { CuePaused } from './useCue.ts';
 import { TopBar } from './TopBar.tsx';
-
-function prefersReducedMotion(): boolean {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
 
 function applyStage(route: ReturnType<typeof parseRoute>): void {
   document.documentElement.dataset.stage = stageName(route);
 }
 
 export function App() {
-  const [link] = useState(() => new AgentLink());
-  const agent = useSyncExternalStore(link.subscribe, link.snapshot);
   const base = import.meta.env.BASE_URL;
   const [pathname, setPathname] = useState(() => window.location.pathname);
   const [choice, setChoiceState] = useState<ColorSchemeChoice>(() => loadColorScheme());
   const [question, setQuestion] = useState('');
   const [history, setHistory] = useState<StoredReading[]>(() => loadHistory());
-  const [deletion, setDeletion] = useState<'cleared' | 'failed' | null>(null);
-  const [restored, setRestored] = useState('');
-  const [shown, setShown] = useState<Record<string, StoredReading | null>>({});
-  const [washing, setWashing] = useState(false);
+  // A cast can outlive edits to the ledger. Append to the most recent list.
+  const currentHistory = useRef(history);
+  const [record, setRecord] = useState<StoredReading | null>(null);
+  const [archive, setArchive] = useState(false);
+  const [visit, setVisit] = useState(0);
+  const [link] = useState(() => new AgentLink());
+  const agent = useSyncExternalStore(link.subscribe, link.snapshot);
   const linkedRecord = useRef<StoredReading | null>(null);
-  const pendingScroll = useRef<string | null>(null);
-  const washTimers = useRef<number[]>([]);
-
+  const [connecting, setConnecting] = useState(false);
+  const [deletion, setDeletion] = useState<'cleared' | 'failed' | null>(null);
+  const [busy, setBusy] = useState(false);
+  // Replies belong to this page only. Keep them out of history, exports and future pairings.
+  const [answers, setAnswers] = useState(() => new Map<string, string>());
   const locale = useLocale();
+  const en = locale === 'en';
   const route = useMemo(() => parseRoute(pathname, base), [pathname, base]);
   const routeKey = route.kind === 'system' ? route.id : route.kind;
   const system = route.kind === 'system' ? systemById(route.id) : undefined;
-  const record = system ? (shown[system.id] ?? null) : null;
+
+  useEffect(
+    () =>
+      link.subscribe(() => {
+        const { recordId, answer, phase } = link.snapshot();
+        if (phase === 'answered' && recordId && answer)
+          setAnswers((previous) => new Map(previous).set(recordId, answer));
+      }),
+    [link],
+  );
 
   useEffect(() => {
     const onPop = () => {
+      // Invalidate an in-flight response before React commits the new route.
+      link.cancelPair();
       const nextPath = window.location.pathname;
       applyStage(parseRoute(nextPath, base));
       setPathname(nextPath);
+      resetVisit();
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
-  }, [base]);
+  }, [base, link]);
 
   useEffect(() => {
     applyStage(route);
@@ -75,65 +89,53 @@ export function App() {
     applyColorScheme(choice, document.documentElement);
   }, [choice]);
 
-  useEffect(() => {
-    if (!record || pendingScroll.current !== record.id) return;
-    pendingScroll.current = null;
-    const target = document.getElementById('tarot-desk') ?? document.getElementById('result');
-    document.getElementById('result-heading')?.focus({ preventScroll: true });
-    target?.scrollIntoView({
-      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-      block: 'start',
-    });
-  }, [record, restored]);
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [visit, record]);
 
-  function navigate(target: string) {
+  function resetVisit(next: StoredReading | null = null) {
+    setArchive(false);
+    setRecord(next);
+    setVisit((current) => current + 1);
+    setQuestion(next?.question ?? '');
+  }
+
+  function navigate(target: string, item: StoredReading | null = null) {
     const next = appHref(target, base);
     if (next !== window.location.pathname) window.history.pushState(null, '', next);
-    const nextRoute = parseRoute(window.location.pathname, base);
-    applyStage(nextRoute);
+    applyStage(parseRoute(window.location.pathname, base));
     setPathname(window.location.pathname);
+    resetVisit(item);
   }
 
   function setChoice(next: ColorSchemeChoice) {
     saveColorScheme(next);
-    const apply = () => {
-      applyColorScheme(next, document.documentElement);
-      setChoiceState(next);
-    };
-    if (prefersReducedMotion()) {
-      apply();
-      return;
-    }
-    for (const timer of washTimers.current) window.clearTimeout(timer);
-    setWashing(false);
-    window.requestAnimationFrame(() => {
-      setWashing(true);
-      washTimers.current = [
-        window.setTimeout(apply, 210),
-        window.setTimeout(() => setWashing(false), 740),
-      ];
-    });
+    applyColorScheme(next, document.documentElement);
+    setChoiceState(next);
+  }
+
+  function replaceHistory(records: StoredReading[]) {
+    currentHistory.current = saveHistory(records);
+    setHistory(currentHistory.current);
   }
 
   function onComplete(draft: ReadingDraft, ticket: AgentState) {
-    const next: StoredReading = {
-      ...draft,
-      id: crypto.randomUUID(),
-    };
+    const next: StoredReading = { ...draft, id: crypto.randomUUID() };
     setDeletion(null);
     link.submit(next, ticket);
     if (link.snapshot().recordId === next.id) linkedRecord.current = next;
-    pendingScroll.current = next.id;
-    setShown((current) => ({ ...current, [draft.systemId]: next }));
-    setHistory((current) => saveHistory([next, ...current]));
+    setRecord(next);
+    replaceHistory([next, ...currentHistory.current]);
   }
 
   function openRecord(item: StoredReading) {
-    pendingScroll.current = item.id;
-    setRestored(crypto.randomUUID());
-    setQuestion(item.question);
-    setShown((current) => ({ ...current, [item.systemId]: item }));
-    navigate(item.systemId);
+    navigate(item.systemId, item);
+  }
+
+  function onImport(item: StoredReading) {
+    setDeletion(null);
+    if (currentHistory.current.length < 40) replaceHistory([item, ...currentHistory.current]);
+    openRecord(item);
   }
 
   function removeRecord(id: string) {
@@ -144,18 +146,16 @@ export function App() {
     setDeletion(null);
     if (linkedRecord.current?.id === id) {
       linkedRecord.current = null;
-      link.removeRecord();
+      if (link.snapshot().recordId === id) link.removeRecord();
     }
-    if (Object.values(shown).some((item) => item?.id === id && item.question === question))
-      setQuestion('');
-    setHistory(history.filter((item) => item.id !== id));
-    setShown((current) => {
-      const next = { ...current };
-      for (const key of Object.keys(next)) {
-        if (next[key]?.id === id) next[key] = null;
-      }
-      return next;
+    setAnswers((current) => {
+      const map = new Map(current);
+      map.delete(id);
+      return map;
     });
+    currentHistory.current = currentHistory.current.filter((item) => item.id !== id);
+    setHistory(currentHistory.current);
+    if (record?.id === id) resetVisit();
   }
 
   function clearHistory() {
@@ -165,24 +165,32 @@ export function App() {
     }
     linkedRecord.current = null;
     link.removeRecord();
+    setAnswers(new Map());
     setDeletion('cleared');
+    currentHistory.current = [];
     setHistory([]);
-    setRestored(crypto.randomUUID());
-    setQuestion('');
-    setShown({});
+    resetVisit();
   }
 
-  function onImport(item: StoredReading) {
-    setDeletion(null);
-    // Keep a full ledger intact. Imports still open in memory.
-    setHistory((current) => (current.length < 40 ? saveHistory([item, ...current]) : current));
-    openRecord(item);
-  }
-
+  const answer = record && answers.get(record.id);
+  const readingState: AgentState =
+    record && answer && record.id !== agent.recordId
+      ? { phase: 'answered', include: false, recordId: record.id, answer }
+      : agent;
   return (
     <div className="desk">
-      <div className={washing ? 'theme-veil is-on' : 'theme-veil'} aria-hidden="true" />
       <TopBar
+        connection={
+          <AgentPanel
+            key={visit}
+            state={agent}
+            link={link}
+            onExpanded={setConnecting}
+            busy={busy}
+          />
+        }
+        onHistory={() => setArchive(true)}
+        count={history.length}
         currentId={system?.id ?? null}
         foyerCurrent={route.kind === 'foyer'}
         choice={choice}
@@ -190,69 +198,79 @@ export function App() {
         onNavigate={navigate}
         onScheme={setChoice}
       />
-      <AgentPanel link={link} state={agent} />
       {agent.recordId && agent.recordId !== record?.id && (
-        <button
-          className="btn"
-          type="button"
-          onClick={() => {
-            const target = linkedRecord.current;
-            if (target && target.id === agent.recordId) openRecord(target);
-          }}
-        >
-          {locale === 'en' ? 'Return to the linked reading' : '回到本次解读'}
-        </button>
-      )}
-      {deletion === 'failed' && (
-        <p role="alert">
-          {locale === 'en'
-            ? 'Could not confirm deletion. Back up your results and reload.'
-            : '未确认删除，记录可能仍在本机。请先备份再刷新。'}
-        </p>
+        <div className="linked-note">
+          <span role="status">
+            {agent.answer
+              ? en
+                ? 'Your interpretation is ready'
+                : '解读已送达'
+              : en
+                ? 'A reading is linked'
+                : '有一局正在连接'}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              const target = linkedRecord.current;
+              if (target && target.id === agent.recordId) openRecord(target);
+            }}
+          >
+            {en ? 'Return to the linked reading' : '回到本次解读'}
+          </button>
+        </div>
       )}
       {deletion === 'cleared' && (
-        <p role="status">{locale === 'en' ? 'Local history cleared.' : '已清空本机历史。'}</p>
+        <p className="session-note" role="status">
+          {en ? 'Local history cleared.' : '已清空本机历史。'}
+        </p>
       )}
       {historyDamaged() ? (
-        <p role="alert">
-          {locale === 'en'
+        <p className="session-note" role="alert">
+          {en
             ? 'Some history is unreadable. New readings stay in memory. Clearing also deletes unreadable records.'
             : '部分历史无法读取。新记录仅在本页保留，清空会一并删除损坏的记录。'}
         </p>
       ) : historyIsVolatile() || (record && !history.some((item) => item.id === record.id)) ? (
         <p className="session-note" role="status">
-          {locale === 'en'
+          {en
             ? 'History full, unavailable or changed. Export a copy before leaving.'
             : '历史已满、不可用或已变化。离开前请导出备份。'}
         </p>
       ) : null}
       {system ? (
-        <Stage
-          key={routeKey + restored}
-          agent={agent}
-          link={link}
-          system={system}
-          question={question}
-          onQuestion={setQuestion}
-          record={record}
-          history={history}
-          onComplete={onComplete}
-          onOpen={openRecord}
-          onImport={onImport}
-          onRemove={removeRecord}
-          onClear={clearHistory}
-        />
+        <CuePaused value={archive || connecting}>
+          <Stage
+            key={routeKey + visit}
+            system={system}
+            question={question}
+            onQuestion={setQuestion}
+            record={record}
+            onNew={() => resetVisit()}
+            agent={readingState}
+            link={link}
+            onBusy={setBusy}
+            onComplete={onComplete}
+          />
+        </CuePaused>
       ) : (
         <Foyer
           key="foyer"
           missing={route.kind === 'missing'}
-          history={history}
           href={(target) => appHref(target, base)}
           onNavigate={navigate}
+        />
+      )}
+      {archive && (
+        <History
+          records={history}
+          activeId={record?.id ?? null}
           onOpen={openRecord}
           onImport={onImport}
+          deletionFailed={deletion === 'failed'}
           onRemove={removeRecord}
           onClear={clearHistory}
+          onClose={() => setArchive(false)}
         />
       )}
     </div>
