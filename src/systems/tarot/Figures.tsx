@@ -40,7 +40,7 @@ export function TurningCard({ face, position }: { face?: Face; position: string 
         <TarotCardBack />
         {face && (
           <span className="obverse">
-            <Scan face={face} label={name} />
+            <Scan face={face} label="" />
           </span>
         )}
       </span>

@@ -14,6 +14,7 @@ const ZH = {
   enterSystems: '进入体系',
   foyerLead: '选择一个体系，进入它自己的房间。',
   missingRoom: '没有这个房间。',
+  missingTitle: '未找到房间',
   enter: '进入',
   question: '所问',
   oneMatter: '一次只记一件事',
@@ -72,11 +73,10 @@ const ZH = {
   threeCoinsShort: '三钱',
   twoNumbersShort: '两数',
   coinIntro: '模拟的是方孔铜钱。',
-  coinSteps:
-    '六次摇爻，从初爻到上爻一次做完。少阳、少阴为静爻，老阳变阴，老阴变阳。掷过的钱留在席上。',
+  coinSteps: '从初爻到上爻共掷六次，可逐次掷钱或自动连掷。少阳、少阴为静爻，老阳变阴，老阴变阳。',
   tossing: (place: string) => `正在摇${place}爻。`,
   sixReady: '六爻已齐。初爻在下。',
-  gotLines: (count: number) => `已得 ${count} 爻。席上留着这几掷。`,
+  gotLines: (count: number) => `已得 ${count} 爻。`,
   notYet: '尚未摇。三枚钱在席上。',
   growing: '正在长成的卦，初爻在下',
   throwSix: '六次摇爻',
@@ -137,7 +137,7 @@ const ZH = {
   readingNote:
     '按抽出的牌与正逆位，读韦特《塔罗图解钥匙》（1910）第三部的占卜义。简述是本仓库自撰的短注，写在原文后面。附录《牌义补遗》收在参照里，供与当读对照。',
   sourceCitation:
-    'Arthur Edward Waite, The Pictorial Key to the Tarot（London: William Rider & Son, 1910）。所收英文为该书第三部 The Outer Method of the Oracles 的占卜义（大、小阿卡纳正条，以及小阿卡纳附录 Some Additional Meanings of the Lesser Arcana）。公有领域。转写依据英文维基文库文本，取用日期 2026-12-01。中文牌名与「简述」为本仓库自撰的短注，写在韦特原文之后。',
+    'Arthur Edward Waite, The Pictorial Key to the Tarot（London: William Rider & Son, 1910）。所收英文为该书第三部 The Outer Method of the Oracles 的占卜义（大、小阿卡纳正条，以及小阿卡纳附录 Some Additional Meanings of the Lesser Arcana）。公有领域。转写依据英文维基文库文本，取用日期 2026-12-01。中文牌名与牌义简述由本项目撰写。简述仅概括大意，完整措辞以韦特英文原文为准。',
   imageCredit:
     '牌面图是 Pamela Colman Smith 绘、1910 年 Rider 出版的 Rider-Waite-Smith 原画，公有领域。扫描取自维基共享资源「RWS Tarot 1910」（扫描自 1910 年 Pamela-A 牌组），此处按桌上的尺寸压缩，便于整张一次显示。牌背是本仓库自绘。',
   changedSamePlain: '与本卦相同',
@@ -167,10 +167,11 @@ const EN: { [K in keyof typeof ZH]: (typeof ZH)[K] } = {
   enterSystems: 'Enter a system',
   foyerLead: 'Choose a system and enter its own room.',
   missingRoom: 'This room is not here.',
+  missingTitle: 'Room not found',
   enter: 'Enter',
-  question: 'The question',
-  oneMatter: 'One matter at a time',
-  questionPlaceholder: 'Write the matter here',
+  question: 'Your question',
+  oneMatter: 'One topic at a time',
+  questionPlaceholder: 'Write your question here',
   result: 'Result',
   copyResult: 'Copy for AI interpretation',
   copied: 'Copied',
@@ -211,7 +212,7 @@ const EN: { [K in keyof typeof ZH]: (typeof ZH)[K] } = {
   twoNumbersValue: (a, b) => `upper trigram from ${a}, lower trigram from ${b}`,
   noChange: 'No moving line',
   changedSame: 'Every line is static, so the changed hexagram is the original hexagram',
-  lowerUpper: (lower, upper) => `${lower} lower, ${upper} upper`,
+  lowerUpper: (lower, upper) => `Lower: ${lower} · Upper: ${upper}`,
   sixLines: 'The six lines',
   movingLines: (list) => `Moving lines: ${list}`,
   movingNote:
@@ -224,7 +225,7 @@ const EN: { [K in keyof typeof ZH]: (typeof ZH)[K] } = {
   tiYongNote: 'The form and function trigrams are labeled, with their phase, for comparison.',
   bodyTi: TERMS.formTrigram.en,
   bodyYong: TERMS.functionTrigram.en,
-  needQuestion: 'Write the matter first.',
+  needQuestion: 'Enter a question first.',
   needIntegers: 'The upper and lower trigrams each need a positive integer.',
   mengLead: 'One matter at a time, and this cast is the one that is kept.',
   castMode: 'Way of casting',
@@ -232,14 +233,13 @@ const EN: { [K in keyof typeof ZH]: (typeof ZH)[K] } = {
   twoNumbersShort: 'Two numbers',
   coinIntro: 'These stand in for square-holed cash coins.',
   coinSteps:
-    'Six throws, from the first line to the topmost, done in one run. Young yang and young yin stay static. Old yang becomes yin, and old yin becomes yang. A throw that has landed stays on the mat.',
+    'Throw six times from the bottom line up, one at a time or in sequence. Young yang and young yin stay static. Old yang becomes yin, and old yin becomes yang.',
   tossing: (place) => `Throwing the ${place}.`,
   sixReady: 'All six lines are in. The first line is at the bottom.',
-  gotLines: (count) =>
-    `${count} ${count === 1 ? 'line is' : 'lines are'} in. Those throws stay on the mat.`,
+  gotLines: (count) => `${count} ${count === 1 ? 'line' : 'lines'} complete.`,
   notYet: 'Not yet thrown. Three coins are on the mat.',
   growing: 'The hexagram as it grows, first line at the bottom',
-  throwSix: 'Throw six lines',
+  throwSix: 'Cast all six lines',
   stop: 'Stop',
   numbersIntro:
     'You enter both numbers yourself. The tradition takes a number you have just seen, thought of, or met. Any two positive integers are accepted here.',
@@ -334,6 +334,12 @@ export function systemName(id: string, locale: Locale): string {
   if (id === 'zhouyi') return locale === 'en' ? TERMS.zhouyi.en : TERMS.zhouyi.zh;
   if (id === 'tarot') return locale === 'en' ? TERMS.tarot.en : TERMS.tarot.zh;
   return id;
+}
+
+export function systemInscription(id: string, locale: Locale): string {
+  if (id === 'zhouyi') return locale === 'en' ? '64 hexagrams' : '六十四卦';
+  if (id === 'tarot') return locale === 'en' ? '78 cards' : '七十八张牌';
+  return '';
 }
 
 export function systemSummary(id: string, locale: Locale): string {

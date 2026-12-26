@@ -244,6 +244,27 @@ function positionEn(id: string): string {
   return id;
 }
 
+export function tarotHeading(card: PlacedCard): string {
+  return `${card.positionLabel} · ${card.nameEn} (${card.orientation})`;
+}
+
+export function tarotNote(locale: Locale): string {
+  return locale === 'en'
+    ? "Divinatory meanings from Part III of A. E. Waite's The Pictorial Key to the Tarot (1910), selected by card and orientation."
+    : '中文简述由本项目据韦特《塔罗图解钥匙》第三部整理，仅述大意。';
+}
+
+export function tarotCopy(view: TarotView, locale: Locale): string {
+  const readingNote = tarotNote(locale);
+  if (locale !== 'en')
+    return renderPlainText({ ...view, readingNote, source: deskCopy(locale).sourceCitation });
+  const citations = view.citations.map((cite, i) => ({
+    ...cite,
+    heading: tarotHeading(view.cards[i]),
+  }));
+  return renderEnglishPlainText({ ...view, readingNote, citations }, false);
+}
+
 function englishTarot(view: TarotView): TarotView {
   const copy = deskCopy('en');
   const cards = view.cards.map((card) => ({
@@ -300,10 +321,11 @@ function englishTarot(view: TarotView): TarotView {
   return next;
 }
 
-function renderEnglishPlainText(view: TarotView): string {
+function renderEnglishPlainText(view: TarotView, includeChineseNames = true): string {
   const copy = deskCopy('en');
   const lines = view.cards.map(
-    (card) => `${card.positionLabel}: ${card.nameEn} (${card.nameZh}, ${card.orientation})`,
+    (card) =>
+      `${card.positionLabel}: ${card.nameEn} (${includeChineseNames ? card.nameZh + ', ' : ''}${card.orientation})`,
   );
   const selected = view.citations.flatMap((cite) => {
     const note = cite.note ? [cite.note] : [];

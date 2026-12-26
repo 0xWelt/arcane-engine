@@ -10,32 +10,31 @@ import { castZhouyi, draftFieldsFromRecord } from './cast.ts';
 import { CashCoin } from './Coins.tsx';
 import { castFromNumbers, changedBits, isMoving, VALUE_NAME, type CoinFace } from './engine.ts';
 import { HexFigure } from './Figures.tsx';
-import type { ZhouyiDetail } from './present.ts';
+import { coinLegend, physicalCoin, type ConventionId, type ZhouyiDetail } from './present.ts';
 import { advance, cueDelay, firstThrow, type ThrowStep } from './sequence.ts';
 
 function Bronze({
   faces,
   tossing,
   previous,
-  reversed = false,
+  convention = 'back-three',
   index,
 }: {
   index?: number;
   faces?: CoinFace[];
   previous?: CoinFace[];
-  reversed?: boolean;
+  convention?: ConventionId;
   tossing: boolean;
 }) {
-  // Legacy records use "back" for the side worth three, even when it bears the inscription.
   const en = useLocale() === 'en';
   function art(face?: CoinFace): CoinFace {
-    if (!face || !reversed) return face ?? 'character';
-    return face === 'back' ? 'character' : 'back';
+    return !face || physicalCoin(face, convention).inscribed ? 'character' : 'back';
   }
   function spoken(face?: CoinFace) {
-    if (tossing || !reversed || !face) return;
-    if (face === 'back') return en ? 'Inscribed, 3' : '有字面，计 3';
-    return en ? 'Plain, 2' : '光面，计 2';
+    if (tossing || !face) return;
+    const { inscribed, value } = physicalCoin(face, convention);
+    if (en) return `${inscribed ? 'Inscribed' : 'Plain'}, ${value}`;
+    return `${inscribed ? '有字面' : '光面'}，计 ${value}`;
   }
   return (
     <div className="bronze" data-cast={index}>
@@ -78,7 +77,7 @@ export function LineTable({ detail, step }: { detail: ZhouyiDetail; step: ThrowS
         <Bronze
           key={index}
           index={index}
-          reversed={detail.conventionId === 'character-back'}
+          convention={detail.conventionId}
           faces={coinFaces[index]}
           previous={coinFaces[index - 1]}
           tossing={throwing}
@@ -110,15 +109,12 @@ export function LineTable({ detail, step }: { detail: ZhouyiDetail; step: ThrowS
                     {coinFaces && (
                       <small>
                         {coinFaces[i]
-                          .map((face) =>
-                            detail.conventionId === 'character-back'
-                              ? face === 'back'
-                                ? '3'
-                                : '2'
-                              : face === 'back'
-                                ? copy.back
-                                : copy.character,
-                          )
+                          .map((face) => {
+                            const { inscribed, value } = physicalCoin(face, detail.conventionId);
+                            if (detail.conventionId === 'character-back') return value;
+                            if (en) return inscribed ? 'Inscribed' : 'Plain';
+                            return inscribed ? '字' : '光';
+                          })
                           .join(' ')}
                       </small>
                     )}
@@ -205,13 +201,11 @@ export function ZhouyiCast(props: CastProps) {
         ? copy.sixReady
         : step.phase === 'throw'
           ? en
-            ? 'Casting the ' + LINE_PLACES[step.count].en
+            ? (detail.coinFaces ? 'Casting the ' : 'Drawing the ') + LINE_PLACES[step.count].en
             : '取' + LINE_PLACES[step.count].zh
           : copy.gotLines(step.count)
     : coins
-      ? en
-        ? 'Inscribed = 2 · Plain = 3'
-        : copy.coinRule
+      ? coinLegend('back-three', locale)
       : preview
         ? copy.previewNumbers(preview.upper.xian, preview.lower.xian, preview.moving)
         : copy.numbersOrder;
@@ -230,7 +224,7 @@ export function ZhouyiCast(props: CastProps) {
       error={error ? copy[error] : undefined}
       status={
         detail?.conventionId === 'character-back' && detail.coinFaces && !changing
-          ? (en ? 'Inscribed = 3 · Plain = 2' : '有字计 3 · 光面计 2') + '　' + status
+          ? coinLegend(detail.conventionId, locale) + '　' + status
           : status
       }
       onSkip={finish}
@@ -242,7 +236,11 @@ export function ZhouyiCast(props: CastProps) {
           <Bronze tossing={false} />
         ) : (
           <div className="number-preview">
-            <HexFigure values={preview?.values} guides label={copy.previewFigure} />
+            <HexFigure
+              values={preview?.values}
+              guides
+              label={preview ? copy.previewFigure : copy.previewEmpty}
+            />
           </div>
         )
       }

@@ -280,10 +280,10 @@ describe.each([
     await click(start);
     expect(getByRole(document.body, 'alert').textContent).toBe('先写下要问的事。');
     await click('English');
-    expect(getByRole(document.body, 'alert').textContent).toBe('Write the matter first.');
+    expect(getByRole(document.body, 'alert').textContent).toBe('Enter a question first.');
     if (system.id === 'zhouyi') {
       await act(() =>
-        user.type(getByRole(document.body, 'textbox', { name: /The question/ }), '问'),
+        user.type(getByRole(document.body, 'textbox', { name: /Your question/ }), '问'),
       );
       await click('Two numbers');
       await click('Cast from these two numbers');

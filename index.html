@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Arcane Engine</title>
+    <title>奥术引擎</title>
     <meta
       name="description"
-      content="Where there is a question, there is a hexagram, or a card. The process is precisely reproduced in code, then interpreted for you by AI."
+      content="有问，便有一卦，或一牌。过程由代码精确还原，再由 AI 为你解读。"
     />
     <script>
       (function () {
@@ -17,7 +17,8 @@
         if (prefix && (path === prefix || path.indexOf(prefix + '/') === 0)) {
           path = path.slice(prefix.length) || '/';
         }
-        var seg = path.split('/').filter(Boolean)[0] || '';
+        var parts = path.split('/').filter(Boolean);
+        var seg = parts.length === 1 ? parts[0] : '';
         var stage = seg === 'zhouyi' || seg === 'tarot' ? seg : 'foyer';
         document.documentElement.setAttribute('data-stage', stage);
         var choice = '';
@@ -38,7 +39,11 @@
               ? 'zh-Hans'
               : 'en';
         document.documentElement.lang = locale;
-        var title = locale === 'zh-Hans' ? '奥术引擎' : 'Arcane Engine';
+        var zh = locale === 'zh-Hans';
+        var title = zh ? '奥术引擎' : 'Arcane Engine';
+        if (stage === 'zhouyi') title = (zh ? '周易' : 'Zhouyi') + ' · ' + title;
+        else if (stage === 'tarot') title = (zh ? '塔罗' : 'Tarot') + ' · ' + title;
+        else if (parts.length) title = (zh ? '未找到房间' : 'Room not found') + ' · ' + title;
         var description =
           locale === 'zh-Hans'
             ? '有问，便有一卦，或一牌。过程由代码精确还原，再由 AI 为你解读。'

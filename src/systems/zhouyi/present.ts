@@ -126,6 +126,35 @@ function faceWord(face: CoinFace): string {
   return face === 'back' ? '背' : '字';
 }
 
+/** The saved side names identify scores. On older coins the inscription can score three. */
+export function physicalCoin(face: CoinFace, convention: ConventionId) {
+  const three = face === 'back';
+  const inscribed = convention === 'character-back' ? three : !three;
+  return { inscribed, value: three ? 3 : 2 };
+}
+
+export function coinLabel(face: CoinFace, convention: ConventionId, locale: Locale) {
+  const { inscribed, value } = physicalCoin(face, convention);
+  if (locale === 'en') return `${inscribed ? 'Inscribed' : 'Plain'} (${value})`;
+  return `${inscribed ? '字' : '光'}${value}`;
+}
+
+export function coinLegend(convention: ConventionId, locale: Locale) {
+  if (convention === 'character-back')
+    return locale === 'en' ? 'Inscribed = 3 · Plain = 2' : '有字计 3 · 光面计 2';
+  return locale === 'en' ? 'Inscribed = 2 · Plain = 3' : '有字计 2 · 光面计 3';
+}
+
+export function zhouyiCopy(view: ZhouyiView, locale: Locale): string {
+  return locale === 'en' ? renderEnglishPlainText(view, 'desk') : renderPlainText(view, 'desk');
+}
+
+function deskFaces(view: ZhouyiView, locale: Locale) {
+  if (!view.rows.some((row) => row.faces)) return [];
+  const prefix = locale === 'en' ? 'Coin faces: ' : '钱面：';
+  return [prefix + coinLegend(view.convention.id, locale)];
+}
+
 export function presentZhouyi(input: {
   question: string;
   castAt: Date;
@@ -185,9 +214,11 @@ export function presentZhouyi(input: {
   return view;
 }
 
-function renderPlainText(view: ZhouyiView): string {
+function renderPlainText(view: ZhouyiView, format: 'v1' | 'desk' = 'v1'): string {
+  const face =
+    format === 'v1' ? faceWord : (side: CoinFace) => coinLabel(side, view.convention.id, 'zh-Hans');
   const lines = view.rows.map((row) => {
-    const faces = row.faces ? `${row.faces.map(faceWord).join(' ')} · ` : '';
+    const faces = row.faces ? `${row.faces.map(face).join(' ')} · ` : '';
     const mark = row.moving ? '动' : '静';
     return `${row.position} ${row.heading} ${faces}${row.valueName} ${row.value} ${mark}`;
   });
@@ -218,7 +249,9 @@ function renderPlainText(view: ZhouyiView): string {
     ...(view.question.trim() ? [`问题：${view.question}`] : []),
     `时间：${view.timeLabel}`,
     `方法：${view.methodLabel}`,
-    `钱面：${moneyFaceNote(view.method, view.convention)}`,
+    ...(format === 'v1'
+      ? [`钱面：${moneyFaceNote(view.method, view.convention)}`]
+      : deskFaces(view, 'zh-Hans')),
     ...numberLine,
     '',
     ...lines,
@@ -310,12 +343,16 @@ function trigramBits(name: string): string {
   return reading ? `${name} ${reading.pinyin}` : name;
 }
 
-function renderEnglishPlainText(view: ZhouyiView): string {
+function renderEnglishPlainText(view: ZhouyiView, format: 'v1' | 'desk' = 'v1'): string {
   const copy = deskCopy('en');
+  const face = (side: CoinFace) =>
+    format === 'desk'
+      ? coinLabel(side, view.convention.id, 'en')
+      : side === 'back'
+        ? copy.back
+        : copy.character;
   const lines = view.rows.map((row) => {
-    const faces = row.faces
-      ? `${row.faces.map((face) => (face === 'back' ? copy.back : copy.character)).join(' ')} · `
-      : '';
+    const faces = row.faces ? `${row.faces.map(face).join(' ')} · ` : '';
     const state = row.moving ? 'moving' : 'static';
     return `${row.position} ${row.heading} ${faces}${row.valueName} ${row.value} ${state}`;
   });
@@ -349,7 +386,9 @@ function renderEnglishPlainText(view: ZhouyiView): string {
     ...(view.question.trim() ? [`Question: ${view.question}`] : []),
     `Time: ${view.timeLabel}`,
     `Method: ${view.methodLabel}`,
-    `Coin faces: ${moneyFaceNote(view.method, view.convention, 'en')}`,
+    ...(format === 'v1'
+      ? [`Coin faces: ${moneyFaceNote(view.method, view.convention, 'en')}`]
+      : deskFaces(view, 'en')),
     ...numberLine,
     '',
     ...lines,

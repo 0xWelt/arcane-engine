@@ -6,7 +6,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
-import { deskCopy, systemName } from '../i18n/copy.ts';
+import { deskCopy, systemInscription, systemName } from '../i18n/copy.ts';
 import { useLocale } from '../i18n/context.tsx';
 import { TRIGRAMS } from '../systems/zhouyi/catalog.ts';
 import type { CastProps } from '../systems/types.ts';
@@ -202,9 +202,7 @@ export function Table({
           }}
         >
           <div className="room-title">
-            <span className="inscription" lang={en ? 'zh-Hans' : 'en'}>
-              {systemName(id, en ? 'zh-Hans' : 'en')}
-            </span>
+            <span className="inscription">{systemInscription(id, locale)}</span>
             <h1>{systemName(id, locale)}</h1>
           </div>
           <label className="question-label" htmlFor="question">

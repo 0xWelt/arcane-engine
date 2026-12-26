@@ -1,5 +1,5 @@
 import { productName, productTagline } from '../branding.ts';
-import { deskCopy, systemName, systemSummary } from '../i18n/copy.ts';
+import { deskCopy, systemInscription, systemName, systemSummary } from '../i18n/copy.ts';
 import { useLocale } from '../i18n/context.tsx';
 import { systems } from '../systems/registry.ts';
 import { Arrow, Atmosphere, Frame, Scene, Star } from './Engraving.tsx';
@@ -15,7 +15,6 @@ export function Foyer({
   onNavigate: (target: string) => void;
 }) {
   const locale = useLocale();
-  const en = locale === 'en';
   const copy = deskCopy(locale);
   return (
     <main className="foyer">
@@ -48,9 +47,7 @@ export function Foyer({
               {index === 0 ? 'I' : 'II'}
             </span>
             <div className="door-lettering">
-              <span className="inscription" lang={en ? 'zh-Hans' : 'en'}>
-                {systemName(system.id, en ? 'zh-Hans' : 'en')}
-              </span>
+              <span className="inscription">{systemInscription(system.id, locale)}</span>
               <h2>{systemName(system.id, locale)}</h2>
               <span className="door-go">
                 {copy.enter}
