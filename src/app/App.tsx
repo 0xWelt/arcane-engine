@@ -41,9 +41,11 @@ export function App() {
   const [record, setRecord] = useState<StoredReading | null>(null);
   const [archive, setArchive] = useState(false);
   const [visit, setVisit] = useState(0);
+  const askingAgain = useRef(false);
   const [link] = useState(() => new AgentLink());
   const agent = useSyncExternalStore(link.subscribe, link.snapshot);
   const linkedRecord = useRef<StoredReading | null>(null);
+  const [settings, setSettings] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [deletion, setDeletion] = useState<'cleared' | 'failed' | null>(null);
   const [attempt, setAttempt] = useState<AgentState | null>(null);
@@ -98,6 +100,10 @@ export function App() {
 
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
+    if (askingAgain.current) {
+      askingAgain.current = false;
+      document.getElementById('question')?.focus({ preventScroll: true });
+    }
   }, [visit, record]);
 
   function resetVisit(next: StoredReading | null = null) {
@@ -200,7 +206,8 @@ export function App() {
           />
         }
         onHistory={() => setArchive(true)}
-        count={history.length}
+        key={visit}
+        onSettings={setSettings}
         currentId={system?.id ?? null}
         foyerCurrent={route.kind === 'foyer'}
         choice={choice}
@@ -249,14 +256,17 @@ export function App() {
         </p>
       ) : null}
       {system ? (
-        <CuePaused value={archive || connecting}>
+        <CuePaused value={archive || connecting || settings}>
           <Stage
             key={routeKey + visit}
             system={system}
             question={question}
             onQuestion={setQuestion}
             record={record}
-            onNew={() => resetVisit()}
+            onNew={() => {
+              askingAgain.current = true;
+              resetVisit();
+            }}
             agent={readingState}
             link={link}
             onBusy={(busy) => setAttempt(busy ? link.snapshot() : null)}

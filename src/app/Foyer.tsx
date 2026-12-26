@@ -2,7 +2,8 @@ import { productName, productTagline } from '../branding.ts';
 import { deskCopy, systemInscription, systemName, systemSummary } from '../i18n/copy.ts';
 import { useLocale } from '../i18n/context.tsx';
 import { systems } from '../systems/registry.ts';
-import { Arrow, Atmosphere, Frame, Scene, Star } from './Engraving.tsx';
+import { Arrow, Frame, Scene, Star } from './Engraving.tsx';
+import { Orrery } from './Orrery.tsx';
 import { isPlainClick } from './route.ts';
 
 export function Foyer({
@@ -41,7 +42,7 @@ export function Foyer({
             }}
           >
             <Scene id={system.id} />
-            <Atmosphere />
+            {(system.id === 'zhouyi' || system.id === 'tarot') && <Orrery id={system.id} />}
             <Frame />
             <span className="folio" aria-hidden="true">
               {index === 0 ? 'I' : 'II'}

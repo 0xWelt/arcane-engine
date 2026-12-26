@@ -1,5 +1,5 @@
 import type { Locale } from '../i18n/locale.ts';
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 
 /**
  * What one cast returns to the shell.
@@ -36,6 +36,8 @@ export interface CastProps {
 }
 
 export interface ResultProps {
+  actions?: ReactNode;
+  interpretation?: ReactNode;
   record: StoredReading;
 }
 

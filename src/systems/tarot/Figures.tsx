@@ -8,12 +8,20 @@ import { orientationOf, type PlacedCard } from './present.ts';
 
 export function TarotCardBack() {
   return (
-    <img
-      className="tarot-back"
-      alt=""
-      src={import.meta.env.BASE_URL + 'ritual/nocturne.svg'}
-      draggable={false}
-    />
+    <>
+      <span className="gilt long-edge left-edge" aria-hidden="true" />
+      <span className="gilt long-edge right-edge" aria-hidden="true" />
+      <span className="gilt short-edge top-edge" aria-hidden="true" />
+      <span className="gilt short-edge bottom-edge" aria-hidden="true" />
+      <span className="brocade" aria-hidden="true">
+        <img
+          className="tarot-back"
+          alt=""
+          src={import.meta.env.BASE_URL + 'ritual/nocturne.svg'}
+          draggable={false}
+        />
+      </span>
+    </>
   );
 }
 
@@ -36,7 +44,7 @@ export function TurningCard({ face, position }: { face?: Face; position: string 
   const name = card ? (locale === 'en' ? card.nameEn : card.nameZh) : '';
   return (
     <span className={face ? 'turn-card is-open' : 'turn-card'}>
-      <span className="turn-inner">
+      <span className="stock turn-inner">
         <TarotCardBack />
         {face && (
           <span className="obverse">

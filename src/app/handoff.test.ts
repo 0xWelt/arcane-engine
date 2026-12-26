@@ -12,10 +12,15 @@ it('offers bilingual opt-in sharing without leaking the question into controls',
   const record = { ...castTarot({ question: 'private' }), id: 'local' };
   for (const initial of ['en', 'zh-Hans'] as const) {
     const html = renderToStaticMarkup(
-      createElement(LocaleProvider, { initial }, createElement(ReadingActions, { record })),
+      createElement(
+        LocaleProvider,
+        { initial },
+        createElement(ReadingActions, { record, linked: false, onNew: vi.fn(), onReplay: vi.fn() }),
+      ),
     );
-    expect(html).toContain(initial === 'en' ? 'Copy for AI interpretation' : '复制给 AI 解读');
-    expect(html).toContain('type="checkbox"');
+    expect(html).toContain(initial === 'en' ? 'Copy for AI' : '复制给 AI');
+    expect(html).toContain(initial === 'en' ? 'Copy with my question' : '复制给 AI · 含问题');
+    expect(html).not.toContain('type="checkbox"');
     expect(html).not.toMatch(/checked|private/);
   }
 });
@@ -35,7 +40,7 @@ it('offers pairing without connecting until explicitly requested', async () => {
   vi.stubGlobal('fetch', fetch);
   vi.stubGlobal('location', page);
   const html = renderToStaticMarkup(createElement(AgentPanel, { link, state: link.snapshot() }));
-  expect(html).toContain('连接本地 Agent');
+  expect(html).toContain('连接 Agent');
   const record = { ...castTarot({ question: 'private' }), id: 'a' };
   link.submit(record, link.snapshot());
   await link.connect({ ...invite, publicKey: 'https://example.org' }, false);
@@ -414,9 +419,9 @@ it('localizes all connection statuses, tool labels and accessible button names',
   vi.stubGlobal('location', page);
   const link = new AgentLink();
   const labels = {
-    off: ['连接本地 Agent', 'Connect a local agent'],
+    off: ['连接 Agent', 'Connect agent'],
     pairing: ['连接中…', 'Connecting…'],
-    invalid: ['连接本地 Agent', 'Connect a local agent'],
+    invalid: ['连接 Agent', 'Connect agent'],
     timeout: ['重新连接', 'Reconnect'],
     ready: ['已连接', 'Connected'],
     checking: ['正在检查', 'Checking…'],

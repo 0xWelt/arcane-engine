@@ -1,7 +1,7 @@
-import { useRef, useLayoutEffect, useState, type CSSProperties } from 'react';
+import { useContext, useRef, useLayoutEffect, useState, type CSSProperties } from 'react';
 import { Begin, Table } from '../../app/Table.tsx';
 import { useCastAttempt } from '../../app/useCastAttempt.ts';
-import { useCue, useStill } from '../../app/useCue.ts';
+import { CuePaused, useCue, useStill } from '../../app/useCue.ts';
 import { deskCopy } from '../../i18n/copy.ts';
 import { useLocale } from '../../i18n/context.tsx';
 import { term, type TermId } from '../../i18n/glossary.ts';
@@ -23,8 +23,15 @@ import { loadSettings, saveSettings } from './settings.ts';
 import { resolveScheme, POSITION_SCHEMES, SPREADS, type PositionSchemeId } from './spreads.ts';
 
 function fanStyle(index: number) {
-  const offset = index - 4;
-  return { '--slot': offset, '--lift': offset * offset, '--order': index } as CSSProperties;
+  // Each leaf and its in-flight counterpart share one circular fan, in card widths.
+  const angle = (index - (fanSize - 1) / 2) * 0.118;
+  return {
+    '--angle': angle + 'rad',
+    '--across': 3.45 * Math.sin(angle),
+    '--down': 3.45 * (1 - Math.cos(angle)),
+    '--order': index,
+    '--packet': Math.floor(index / 3) - 1,
+  } as CSSProperties;
 }
 
 export function TarotCast(props: CastProps) {
@@ -33,6 +40,7 @@ export function TarotCast(props: CastProps) {
   const locale = useLocale();
   const en = locale === 'en';
   const copy = deskCopy(locale);
+  const paused = useContext(CuePaused);
   const still = useStill();
   const replay = record?.detail as TarotDetail | undefined;
   const [settings, setSettings] = useState(() =>
@@ -166,7 +174,12 @@ export function TarotCast(props: CastProps) {
   }
 
   const objects = (
-    <div ref={pack} tabIndex={-1} className={`pack ${run?.phase ?? 'idle'}`}>
+    <div
+      ref={pack}
+      tabIndex={-1}
+      className={`pack ${run?.phase ?? 'idle'}`}
+      data-paused={paused || undefined}
+    >
       <div className="fan">
         {Array.from({ length: fanSize }, (_, i) => (
           <button
@@ -182,7 +195,9 @@ export function TarotCast(props: CastProps) {
             aria-hidden={!choosing || !interactive || picks.includes(i)}
             aria-label={en ? 'Pick card ' + (i + 1) : '选第 ' + (i + 1) + ' 张'}
           >
-            <TarotCardBack />
+            <span className="stock">
+              <TarotCardBack />
+            </span>
           </button>
         ))}
       </div>

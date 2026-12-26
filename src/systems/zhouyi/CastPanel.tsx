@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { Begin, Table } from '../../app/Table.tsx';
 import { useCastAttempt } from '../../app/useCastAttempt.ts';
-import { useCue, useStill } from '../../app/useCue.ts';
+import { CuePaused, useCue, useStill } from '../../app/useCue.ts';
 import { deskCopy } from '../../i18n/copy.ts';
 import { useLocale } from '../../i18n/context.tsx';
 import { LINE_PLACES, VALUE_EN } from '../../i18n/glossary.ts';
@@ -10,8 +10,44 @@ import { castZhouyi, draftFieldsFromRecord } from './cast.ts';
 import { CashCoin } from './Coins.tsx';
 import { castFromNumbers, changedBits, isMoving, VALUE_NAME, type CoinFace } from './engine.ts';
 import { HexFigure } from './Figures.tsx';
+import { settledAt } from './flight.ts';
 import { coinLegend, physicalCoin, type ConventionId, type ZhouyiDetail } from './present.ts';
 import { advance, cueDelay, firstThrow, type ThrowStep } from './sequence.ts';
+
+function useThrowTime(tossing: boolean) {
+  const paused = useContext(CuePaused);
+  const still = useStill();
+  const [slow] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(update: slow)').matches,
+  );
+  const [ms, setMs] = useState(0);
+  const elapsed = useRef(0);
+  useLayoutEffect(() => {
+    if (!tossing || paused || still || slow || elapsed.current >= settledAt) return;
+    let frame = 0;
+    const origin = performance.now() - elapsed.current;
+    function draw() {
+      frame = 0;
+      const next = performance.now() - origin;
+      if (next - elapsed.current >= 15 || next >= settledAt) {
+        elapsed.current = next;
+        setMs(next);
+      }
+      if (next < settledAt) frame = requestAnimationFrame(draw);
+    }
+    function visibility() {
+      cancelAnimationFrame(frame);
+      if (!document.hidden) draw();
+    }
+    if (!document.hidden) frame = requestAnimationFrame(draw);
+    document.addEventListener('visibilitychange', visibility);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener('visibilitychange', visibility);
+    };
+  }, [tossing, paused, still, slow]);
+  return tossing && !still && !slow ? ms : settledAt;
+}
 
 function Bronze({
   faces,
@@ -27,6 +63,7 @@ function Bronze({
   tossing: boolean;
 }) {
   const en = useLocale() === 'en';
+  const ms = useThrowTime(tossing);
   function art(face?: CoinFace): CoinFace {
     return !face || physicalCoin(face, convention).inscribed ? 'character' : 'back';
   }
@@ -41,6 +78,10 @@ function Bronze({
       {[0, 1, 2].map((i) => (
         <span className="trajectory" data-from={art(previous?.[i])} key={i}>
           <CashCoin
+            ms={ms}
+            from={art(previous?.[i])}
+            lane={i}
+            round={index ?? -1}
             face={art(faces?.[i])}
             label={spoken(faces?.[i])}
             tossing={tossing}

@@ -26,7 +26,7 @@ function TrigramImages({ hex, line }: { hex: HexagramText; line?: number }) {
   );
 }
 
-export function ZhouyiResult({ record }: ResultProps) {
+export function ZhouyiResult({ record, actions, interpretation }: ResultProps) {
   const locale = useLocale();
   const copy = deskCopy(locale);
   if (!isDetail(record.detail)) {
@@ -59,24 +59,6 @@ export function ZhouyiResult({ record }: ResultProps) {
               <q>{view.question}</q>
             </p>
           )}
-          <dl>
-            <div>
-              <dt>{copy.time}</dt>
-              <dd>{displayTime(view.timeLabel, locale)}</dd>
-            </div>
-            {record.detail.coinFaces && (
-              <div>
-                <dt>{copy.coinFaces}</dt>
-                <dd>{coinLegend(view.convention.id, locale)}</dd>
-              </div>
-            )}
-            {view.numbers ? (
-              <div>
-                <dt>{copy.twoNumbers}</dt>
-                <dd>{copy.twoNumbersValue(view.numbers.a, view.numbers.b)}</dd>
-              </div>
-            ) : null}
-          </dl>
         </header>
 
         <div className="hex-pair">
@@ -123,6 +105,27 @@ export function ZhouyiResult({ record }: ResultProps) {
           </section>
         </div>
 
+        {actions}
+        <div className="result-meta facts">
+          <dl>
+            <div>
+              <dt>{copy.time}</dt>
+              <dd>{displayTime(view.timeLabel, locale)}</dd>
+            </div>
+            {record.detail.coinFaces && (
+              <div>
+                <dt>{copy.coinFaces}</dt>
+                <dd>{coinLegend(view.convention.id, locale)}</dd>
+              </div>
+            )}
+            {view.numbers ? (
+              <div>
+                <dt>{copy.twoNumbers}</dt>
+                <dd>{copy.twoNumbersValue(view.numbers.a, view.numbers.b)}</dd>
+              </div>
+            ) : null}
+          </dl>
+        </div>
         <details className="evidence">
           <summary className="section-label">
             {copy.sixLines} ·{' '}
@@ -167,6 +170,7 @@ export function ZhouyiResult({ record }: ResultProps) {
         </details>
       </div>
       <div className="result-text" key={locale}>
+        {interpretation}
         <section className="reading">
           <h3 className="section-label">{copy.toRead}</h3>
           <p className="rule">{view.readingNote}</p>

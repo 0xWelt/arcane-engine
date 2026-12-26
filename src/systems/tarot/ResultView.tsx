@@ -1,7 +1,7 @@
 import { deskCopy, systemName } from '../../i18n/copy.ts';
 import { useLocale } from '../../i18n/context.tsx';
 import { displayTime } from '../../i18n/replay.ts';
-import type { ResultProps, StoredReading } from '../types.ts';
+import type { ResultProps } from '../types.ts';
 import { Plate } from './Figures.tsx';
 import { presentTarot, tarotHeading, tarotNote, type TarotDetail } from './present.ts';
 
@@ -11,14 +11,20 @@ function isDetail(value: unknown): value is TarotDetail {
   return detail.version === 1 && Array.isArray(detail.cards) && detail.cards.length > 0;
 }
 
-export function TarotResult({ record }: ResultProps) {
+export function TarotResult(props: ResultProps) {
+  const { record } = props;
   if (!isDetail(record.detail)) {
     return <pre className="plain-fallback">{record.plainText}</pre>;
   }
-  return <TarotReading key={record.id} record={record} detail={record.detail} />;
+  return <TarotReading key={record.id} {...props} detail={record.detail} />;
 }
 
-function TarotReading({ record, detail }: { record: StoredReading; detail: TarotDetail }) {
+function TarotReading({
+  record,
+  detail,
+  actions,
+  interpretation,
+}: ResultProps & { detail: TarotDetail }) {
   const locale = useLocale();
   const en = locale === 'en';
   const copy = deskCopy(locale);
@@ -47,6 +53,9 @@ function TarotReading({ record, detail }: { record: StoredReading; detail: Tarot
               <q>{view.question}</q>
             </p>
           )}
+        </header>
+        {actions}
+        <div className="result-meta facts">
           <dl>
             <div>
               <dt>{copy.time}</dt>
@@ -61,9 +70,10 @@ function TarotReading({ record, detail }: { record: StoredReading; detail: Tarot
               <dd>{view.reversalsAllowed ? copy.reversalsOn : copy.reversalsOff}</dd>
             </div>
           </dl>
-        </header>
+        </div>
       </div>
       <div className="result-text" key={locale}>
+        {interpretation}
         <section className="reading">
           <h3 className="section-label">{en ? copy.toRead : '当读 · 牌义简述'}</h3>
           <p className="rule">

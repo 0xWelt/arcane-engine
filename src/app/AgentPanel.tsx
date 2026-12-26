@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { Icon } from './ToolPanel.tsx';
 import { useLocale } from '../i18n/context.tsx';
 import {
   currentPage,
@@ -89,7 +90,7 @@ export function AgentPanel({
       : '会话不匹配或端口被占用，未发送记录。请先关闭原会话，或用手动复制。',
   };
   const connected = !['off', 'invalid', 'expired', 'pairing', 'timeout'].includes(phase);
-  const title = en ? 'Connect a local agent' : '连接本地 Agent';
+  const title = en ? 'Connect agent' : '连接 Agent';
   const action = {
     off: title,
     timeout: en ? 'Reconnect' : '重新连接',
@@ -123,8 +124,8 @@ export function AgentPanel({
     return (
       <p role="status" className="unavailable">
         {en
-          ? 'Local connection unavailable here. Use Copy for AI interpretation.'
-          : '当前地址不支持连接，请用「复制给 AI 解读」。'}
+          ? 'Local connection unavailable here. Use Copy for AI.'
+          : '当前地址不支持连接，请用「复制给 AI」。'}
       </p>
     );
   function closePanel() {
@@ -146,19 +147,7 @@ export function AgentPanel({
           modal.current?.showModal();
         }}
       >
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          aria-hidden="true"
-        >
-          <path
-            d="M10 8 7 11a4 4 0 1 0 6 6l3-3M14 16l3-3a4 4 0 1 0-6-6L8 10"
-            transform="rotate(90 12 12)"
-          />
-          <circle cx="12" cy="12" r="10.5" strokeWidth=".8" />
-        </svg>
+        <Icon name="link" />
         <span>{label}</span>
       </button>
       {!expanded && messages[phase] && (
@@ -373,8 +362,8 @@ function PairGuide({
       ) : invite === null || instruction === null ? (
         <p role="alert">
           {en
-            ? 'Secure connection unavailable. Use Copy for AI interpretation.'
-            : '安全连接不可用，请用「复制给 AI 解读」。'}
+            ? 'Secure connection unavailable. Use Copy for AI.'
+            : '安全连接不可用，请用「复制给 AI」。'}
         </p>
       ) : (
         <div className="guide-actions">
@@ -430,8 +419,8 @@ function PairGuide({
       </div>
       <p className="pair-notice">
         {en
-          ? 'Check the address bar for local access prompts. On Windows, on another device or if access is blocked, use Copy for AI interpretation.'
-          : '请留意地址栏的本机访问提示。Windows、跨设备或无法授权时，请用「复制给 AI 解读」。'}
+          ? 'Check the address bar for local access prompts. On Windows, on another device or if access is blocked, use Copy for AI.'
+          : '请留意地址栏的本机访问提示。Windows、跨设备或无法授权时，请用「复制给 AI」。'}
       </p>
     </div>
   );

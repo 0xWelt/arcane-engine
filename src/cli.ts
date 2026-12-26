@@ -58,7 +58,7 @@ connect opens a local communication channel (macOS/Linux, 900s by default, 1–3
 Use the current tab’s public invitation. wait returns one reading. reply reads plain text from stdin.
 Use --dev-port only with a separate loopback test page. See docs/usage.md.
 From a checkout run vp run build, then vp exec node bin/arcane-engine.js <command>.
---format text prints plainText, matching Copy for AI interpretation with the question included.
+--format text prints the record’s plainText, including your question.
 See AGENTS.md, .agents/skills/arcane-engine/SKILL.md,
 and the skill for each system.
 `;
@@ -100,7 +100,7 @@ connect 启动本机通信（macOS/Linux，默认 900 秒，可设 1–3600 秒�
 使用原标签页的公开邀请，wait 接收一份记录，reply 从标准输入读取解读。
 --dev-port 仅供独立回环页面测试。详见 docs/usage.md。
 在仓库运行 vp run build 后用 vp exec node bin/arcane-engine.js <命令>。
---format text 打印 plainText，与界面勾选问题后「复制给 AI 解读」相同。
+--format text 输出记录中的 plainText，包含所问问题。
 详见 AGENTS.md、.agents/skills/arcane-engine/SKILL.md，
 以及各体系 skill。
 `;
