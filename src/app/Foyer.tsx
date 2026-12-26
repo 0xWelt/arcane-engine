@@ -1,8 +1,10 @@
+import { historyDamaged } from '../lib/storage.ts';
 import { productName, productTagline } from '../branding.ts';
 import { deskCopy, systemName, systemSummary } from '../i18n/copy.ts';
 import { useLocale } from '../i18n/context.tsx';
 import { systems } from '../systems/registry.ts';
 import type { StoredReading } from '../systems/types.ts';
+import { ImportReading } from './ReadingActions.tsx';
 import { History } from './History.tsx';
 import { isPlainClick } from './route.ts';
 
@@ -12,6 +14,7 @@ export function Foyer({
   href,
   onNavigate,
   onOpen,
+  onImport,
   onRemove,
   onClear,
 }: {
@@ -19,6 +22,7 @@ export function Foyer({
   history: readonly StoredReading[];
   href: (target: string) => string;
   onNavigate: (target: string) => void;
+  onImport?: (record: StoredReading) => void;
   onOpen: (record: StoredReading) => void;
   onRemove: (id: string) => void;
   onClear: () => void;
@@ -59,7 +63,8 @@ export function Foyer({
           </a>
         ))}
       </nav>
-      {history.length > 0 ? (
+      {onImport ? <ImportReading onImport={onImport} /> : null}
+      {history.length > 0 || historyDamaged() ? (
         <History
           records={history}
           activeId={null}

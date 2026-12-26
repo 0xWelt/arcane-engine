@@ -33,6 +33,7 @@ export interface BodyRef {
 
 /** Shared record used by the CLI and the visual app's copyable text. */
 export interface ZhouyiRecord {
+  schemaVersion: 1;
   engine: string;
   locale: Locale;
   systemId: 'zhouyi';
@@ -68,7 +69,7 @@ export function parseNumberPair(raw: string): { a: number; b: number } {
     throw new Error('数字起卦需要两个正整数，例如 --numbers 8,4');
   }
   const pair = parts.map((part) => Number(part));
-  if (!pair.every((value) => Number.isInteger(value) && value >= 1)) {
+  if (!pair.every((value) => Number.isSafeInteger(value) && value >= 1)) {
     throw new Error('数字起卦的两个数都需要是正整数');
   }
   return { a: pair[0], b: pair[1] };
@@ -93,6 +94,7 @@ export function recordFromView(
   locale: Locale = 'zh-Hans',
 ): ZhouyiRecord {
   return {
+    schemaVersion: 1,
     engine: productName(locale),
     locale,
     systemId: 'zhouyi',
@@ -147,7 +149,7 @@ export interface CastInput {
   locale?: Locale;
 }
 
-function coinThrowFromFaces(
+export function coinThrowFromFaces(
   coinFaces: readonly (readonly CoinFace[])[],
   expected?: readonly LineValue[],
 ): { values: LineValue[]; coinFaces: CoinFace[][] } {
@@ -238,6 +240,7 @@ export function castZhouyi(input: CastInput): ZhouyiRecord {
 /** Fields the visual shell stores. Question, time, and plain text come from this cast. */
 export function draftFieldsFromRecord(record: ZhouyiRecord) {
   return {
+    locale: record.locale,
     systemId: record.systemId,
     question: record.question,
     castAt: record.castAt,

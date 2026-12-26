@@ -15,15 +15,15 @@ function run(command, commandArgs) {
 }
 
 if (existsSync(built)) {
-  run(process.execPath, [built, ...args]);
-}
+  await import('../dist/cli.js');
+} else {
+  const vpx = join(root, 'node_modules', 'vite-plus', 'bin', 'vpx');
+  if (existsSync(vpx) && existsSync(source)) {
+    run(process.execPath, [vpx, source, ...args]);
+  }
 
-const vpx = join(root, 'node_modules', 'vite-plus', 'bin', 'vpx');
-if (existsSync(vpx) && existsSync(source)) {
-  run(process.execPath, [vpx, source, ...args]);
+  console.error(
+    'Arcane Engine CLI is not ready. Run vp install --frozen-lockfile and vp run build.',
+  );
+  process.exit(1);
 }
-
-console.error(
-  'Arcane Engine CLI is not ready. Run `vp install`, then `vp run cast -- --question "..."` or `vp run build`.',
-);
-process.exit(1);

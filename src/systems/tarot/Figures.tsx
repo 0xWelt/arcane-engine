@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { deskCopy } from '../../i18n/copy.ts';
 import { useLocale } from '../../i18n/context.tsx';
 import { cardArtUrl } from './art.ts';
@@ -50,11 +50,13 @@ export function TarotCardFace({
   upright,
   positionLabel,
   revealed,
+  onTurned,
 }: {
   card: TarotCard;
   upright: boolean;
   positionLabel?: string;
   revealed: boolean;
+  onTurned?: () => void;
 }) {
   const locale = useLocale();
   const copy = deskCopy(locale);
@@ -66,6 +68,18 @@ export function TarotCardFace({
   const url = cardArtUrl(card.id);
   const [ready, setReady] = useState(false);
   const open = revealed && ready;
+  const flip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open || !onTurned) return;
+    let active = true;
+    const animations = flip.current?.getAnimations?.() ?? [];
+    void Promise.allSettled(animations.map((animation) => animation.finished)).then(() => {
+      if (active) onTurned();
+    });
+    return () => {
+      active = false;
+    };
+  }, [open, onTurned]);
 
   useEffect(() => {
     let live = true;
@@ -89,7 +103,7 @@ export function TarotCardFace({
   return (
     <figure className={`tarot-card${upright ? '' : ' is-reversed'}${open ? ' is-open' : ''}`}>
       <div className="tarot-flip">
-        <div className="tarot-flip-inner">
+        <div ref={flip} className="tarot-flip-inner">
           <div className="tarot-flip-face tarot-flip-back">
             <TarotCardBack />
           </div>

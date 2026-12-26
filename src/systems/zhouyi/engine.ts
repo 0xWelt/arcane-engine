@@ -85,12 +85,12 @@ export interface NumberCast {
  * This cast moves exactly one line. It is not Zhu Xi's multi-line system.
  */
 export function castFromNumbers(a: number, b: number): NumberCast {
-  if (!Number.isInteger(a) || !Number.isInteger(b) || a < 1 || b < 1) {
+  if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b) || a < 1 || b < 1) {
     throw new Error('两数都需要是正整数');
   }
   const upper = trigramByXian(modCycle(a, 8));
   const lower = trigramByXian(modCycle(b, 8));
-  const moving = modCycle(a + b, 6);
+  const moving = modCycle((a % 6) + (b % 6), 6);
   const bits = `${lower.bits}${upper.bits}`;
   const values = bits.split('').map((bit, index) => {
     const yang = bit === '1';

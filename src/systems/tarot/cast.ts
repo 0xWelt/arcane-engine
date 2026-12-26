@@ -15,6 +15,7 @@ import { resolveScheme, spreadById, type PositionSchemeId, type SpreadId } from 
 export type { PositionSchemeId, SpreadId, TarotDetail };
 
 export interface TarotRecord {
+  schemaVersion: 1;
   engine: string;
   locale: Locale;
   systemId: 'tarot';
@@ -47,6 +48,7 @@ export function recordFromView(
   locale: Locale = 'zh-Hans',
 ): TarotRecord {
   return {
+    schemaVersion: 1,
     engine: productName(locale),
     locale,
     systemId: 'tarot',
@@ -142,6 +144,7 @@ function fromPreset(
 /** Fields the visual shell stores. Question, time, and plain text come from this cast. */
 export function draftFieldsFromRecord(record: TarotRecord) {
   return {
+    locale: record.locale,
     systemId: record.systemId,
     question: record.question,
     castAt: record.castAt,

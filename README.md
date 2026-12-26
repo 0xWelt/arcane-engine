@@ -11,30 +11,30 @@ An AI-driven modular divination engine. Each divinatory system is a module. It p
 
 ![Arcane Engine](docs/Arcane-Engine.png)
 
-Cast one question and keep a structured record for a person or an agent to read. The texts to read are bundled. History stays in the browser. There is no account and no server.
+## Read a result with your AI
 
-The web desk opens on a foyer. Zhouyi and Tarot each have their own stage, with a light palette and a dark palette. The same desk can be read in Simplified Chinese or English; the choice is kept in the browser. Command-line records stay in Chinese unless you pass `--locale en`.
+Open the [web desk](https://0xwelt.github.io/arcane-engine/) and ask one question. Throw three coins or enter two numbers for Zhouyi. For Tarot, choose one or three cards, positions and reversals. The desk supports English and Simplified Chinese, light and dark themes, and local history.
 
-The same desk is published at <https://0xwelt.github.io/arcane-engine/>.
+Choose **Copy for AI interpretation** and paste into your own AI. No skill or account is required. Check **Include my question** to share the question too. This choice also applies to **Export JSON**. If clipboard access fails, select the text shown. Open a history entry or use **Import JSON** to see the same cast again.
 
-## Run
+## Read the interpretation on the same page
+
+Choose **Connect a local agent** on the [official desk](https://0xwelt.github.io/arcane-engine/). Copy the setup message to a CLI agent on your Mac or Linux computer. It can help install the [project skills](.agents/skills/arcane-engine/SKILL.md). Paste its private pairing code into the desk, decide whether to include your question, and complete one cast. The agent reads that result and sends its interpretation back to the same page. It may use a cloud model. Your history stays in the browser.
+
+Pairing requires an agent that can run local commands and wait for a result. For Windows, remote agents or browsers that block loopback, use **Copy for AI interpretation**. The desk has no built-in model or account.
+
+## CLI and development
+
+From a trusted checkout with Node.js 26 and [Vite+](https://viteplus.dev/), build once. Use `cast` only for a new reading in chat.
 
 ```bash
-vp install
-vp dev
-```
-
-The dev server listens on port **43123**.
-
-```bash
-vp test
+vp install --frozen-lockfile --ignore-scripts
 vp run build
-vp run preview
+vp exec node bin/arcane-engine.js --help --locale en
+vp exec node bin/arcane-engine.js cast -q "How can I prepare?" --locale en
 ```
 
-`vp run build` writes a static site to `dist/` and bundles the command-line tool. Any static file server can host the site. After the page loads, it does not need a network.
-
-Agent and command-line usage is in [AGENTS.md](AGENTS.md).
+The [usage guide](docs/usage.md) covers pairing, waiting, replies, recovery and local development. Run `vp check`, `vp test` and, after building, `vp run verify:agent`. Pages uses only `vp build` with the `/arcane-engine/` base.
 
 ## Repo Status
 

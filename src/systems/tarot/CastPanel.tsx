@@ -1,8 +1,8 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { deskCopy } from '../../i18n/copy.ts';
 import { useLocale } from '../../i18n/context.tsx';
 import { term, type TermId } from '../../i18n/glossary.ts';
-import type { CastProps } from '../types.ts';
+import type { CastProps, StoredReading } from '../types.ts';
 import { preloadCardArt } from './art.ts';
 import { draftFieldsFromRecord, castTarot } from './cast.ts';
 import { TarotCardBack, TarotCardFace } from './Figures.tsx';
@@ -27,10 +27,14 @@ function isDetail(value: unknown): value is TarotDetail {
   return detail.version === 1 && Array.isArray(detail.cards) && detail.cards.length > 0;
 }
 
-export function TarotCast({ question, record, onComplete }: CastProps) {
+export function TarotCast({ question, record: completed, onComplete, onBusy }: CastProps) {
   const locale = useLocale();
   const copy = deskCopy(locale);
   const initial = loadSettings();
+  const finish = useRef(onComplete);
+  const [pending, setPending] = useState<StoredReading | null>(null);
+  const record = pending ?? completed;
+  const turned = useRef(new Set<number>());
   const [spread, setSpread] = useState<SpreadId>(initial.spread);
   const [positions, setPositions] = useState<PositionSchemeId>(
     initial.positions === 'single' ? 'past-present-future' : initial.positions,
@@ -41,6 +45,24 @@ export function TarotCast({ question, record, onComplete }: CastProps) {
     null,
   );
   const timers = useRef<number[]>([]);
+
+  useEffect(() => {
+    const list = timers.current;
+    return () => {
+      for (const timer of list) window.clearTimeout(timer);
+    };
+  }, []);
+
+  function turnedCard(index: number) {
+    if (!pending || !view) return;
+    if (turned.current.has(index)) return;
+    turned.current.add(index);
+    if (turned.current.size === view.cards.length) {
+      setPending(null);
+      finish.current(pending);
+      onBusy?.(false);
+    }
+  }
 
   const view =
     record && isDetail(record.detail)
@@ -91,9 +113,13 @@ export function TarotCast({ question, record, onComplete }: CastProps) {
         reversals,
         locale,
       });
-      onComplete(draftFieldsFromRecord(next));
+      const draft = draftFieldsFromRecord(next);
+      finish.current = onComplete;
+      turned.current.clear();
+      onBusy?.(true);
+      setPending({ ...draft, id: next.castAt });
       for (const timer of timers.current) window.clearTimeout(timer);
-      timers.current = [];
+      timers.current.length = 0;
       if (reducedMotion()) {
         setMotion(null);
         return;
@@ -126,7 +152,7 @@ export function TarotCast({ question, record, onComplete }: CastProps) {
 
   return (
     <div className="tarot-cast">
-      <fieldset className="convention">
+      <fieldset className="convention" disabled={!!pending}>
         <legend>{copy.spreadLegend}</legend>
         {SPREADS.map((item) => (
           <label key={item.id} className={item.id === spread ? 'is-selected' : ''}>
@@ -145,7 +171,7 @@ export function TarotCast({ question, record, onComplete }: CastProps) {
       </fieldset>
 
       {spread === 'three' ? (
-        <fieldset className="convention">
+        <fieldset className="convention" disabled={!!pending}>
           <legend>{copy.positionsLegend}</legend>
           {threeSchemes.map((item) => (
             <label key={item.id} className={item.id === positions ? 'is-selected' : ''}>
@@ -163,7 +189,7 @@ export function TarotCast({ question, record, onComplete }: CastProps) {
         </fieldset>
       ) : null}
 
-      <fieldset className="convention">
+      <fieldset className="convention" disabled={!!pending}>
         <legend>{copy.reversalsLegend}</legend>
         <label className={reversals ? 'is-selected' : ''}>
           <input
@@ -184,7 +210,6 @@ export function TarotCast({ question, record, onComplete }: CastProps) {
           <span>{copy.reversalsAllUpright}</span>
         </label>
       </fieldset>
-
       {error ? (
         <p className="form-error" role="alert">
           {error}
@@ -199,10 +224,11 @@ export function TarotCast({ question, record, onComplete }: CastProps) {
         {view
           ? view.cards.map((placed, index) => (
               <TarotCardFace
-                key={`${record?.id ?? 'draw'}-${placed.positionId}`}
+                key={`${record?.castAt ?? 'draw'}-${placed.positionId}`}
                 card={cardById(placed.cardId)}
                 upright={placed.upright}
                 positionLabel={placed.positionLabel}
+                onTurned={pending ? () => turnedCard(index) : undefined}
                 revealed={index < (live ? live.open : view.cards.length)}
               />
             ))
@@ -228,7 +254,7 @@ export function TarotCast({ question, record, onComplete }: CastProps) {
       </div>
 
       <div className="actions">
-        <button type="button" className="btn btn-primary" onClick={draw}>
+        <button type="button" className="btn btn-primary" onClick={draw} disabled={!!pending}>
           {copy.draw}
         </button>
       </div>

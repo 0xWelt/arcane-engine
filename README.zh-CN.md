@@ -11,30 +11,30 @@ AI 驱动的模块化占卜引擎。一种占卜体系一个模块。用代码�
 
 ![Arcane Engine](docs/Arcane-Engine.png)
 
-一次只问一件事，留下一份结构化记录，供人或 agent 阅读。当读的文本随仓库附带。历史只留在浏览器里。没有账户，也没有服务器。
+## 用自己的 AI 解读
 
-网页桌面先是门厅。周易与塔罗各有一间自己的房间，各有浅色和深色。同一张桌面可以用简体中文或英文阅读，选择记在这台浏览器里。命令行记录默认用中文，加上 `--locale en` 则用英文。
+打开[网页桌面](https://0xwelt.github.io/arcane-engine/)，一次问一件事。周易可用三钱或两数，塔罗可选单张或三张、立场和正逆位。桌面支持中英文、浅色和深色主题，历史保存在浏览器里。
 
-同一张桌面发布在 <https://0xwelt.github.io/arcane-engine/>。
+点**复制给 AI 解读**，粘贴到自己的 AI 即可，无需安装 Skill 或登录。默认省略问题，勾选**复制和导出时带上我的问题**可保留完整上下文。剪贴板不可用时可手动复制。打开本机记录或**导入 JSON**，可再次查看同一卦或同一阵牌。
 
-## 运行
+## 在同一网页看解读
+
+点[官网](https://0xwelt.github.io/arcane-engine/)的**连接本地 Agent**，把启动指令复制给 Mac 或 Linux 上能运行命令的 Agent。它可帮你安装[本仓 Skill](.agents/skills/arcane-engine/SKILL.md)。在原网页粘贴私密配对码，决定是否附带问题，亲手完成一局。原 Agent 会收到这一次的记录，解读后自动回到本局结果旁。Agent 可能使用云端模型，网页不会发送历史。
+
+配对需要 Agent 能运行本机命令并持续等待。Windows、远程 Agent 或浏览器拒绝本机连接时，仍可使用**复制给 AI 解读**。网页无需账户，也不内置模型。
+
+## 命令行与开发
+
+准备 Node.js 26 和 [Vite+](https://viteplus.dev/)，从可信源码根目录构建。只有在对话中需要新起一局时才运行 `cast`。
 
 ```bash
-vp install
-vp dev
-```
-
-开发服务器监听端口 **43123**。
-
-```bash
-vp test
+vp install --frozen-lockfile --ignore-scripts
 vp run build
-vp run preview
+vp exec node bin/arcane-engine.js --help
+vp exec node bin/arcane-engine.js cast -q "这件事可做吗"
 ```
 
-`vp run build` 把静态站点写到 `dist/`，并打包命令行工具。任意静态文件服务器都可以托管这个站点。页面加载之后不再需要网络。
-
-Agent 与命令行的用法见 [AGENTS.md](AGENTS.md)。
+[使用指引](docs/usage.md)涵盖配对、等待、解读回传、异常恢复和本地调试。用 `vp check`、`vp test` 检查，构建后用 `vp run verify:agent` 验收。Pages 仅使用 `vp build`，站点前缀为 `/arcane-engine/`。
 
 ## 仓库状态
 

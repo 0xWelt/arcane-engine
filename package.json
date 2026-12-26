@@ -13,6 +13,14 @@
   "bin": {
     "arcane-engine": "bin/arcane-engine.js"
   },
+  "files": [
+    "bin",
+    "dist",
+    "docs/usage.md",
+    "docs/Arcane-Engine.png",
+    "README.zh-CN.md",
+    ".agents/skills"
+  ],
   "type": "module",
   "scripts": {
     "dev": "vp dev --host 0.0.0.0 --port 43123 --strictPort",
@@ -21,6 +29,7 @@
     "lint": "vp lint",
     "preview": "vp preview --host 0.0.0.0 --port 43123 --strictPort",
     "test": "vp test",
+    "verify:agent": "vp exec node scripts/verify-agent.mjs",
     "cast": "vpx src/run-cli.ts",
     "prepare": "vp config"
   },

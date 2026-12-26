@@ -1,0 +1,106 @@
+.reading-actions {
+  margin-block: 0.8rem 1.2rem;
+  padding-block: 0.9rem;
+  border-block: 1px solid var(--line);
+  font-size: 0.95rem;
+}
+
+.reading-actions p {
+  margin: 0.6rem 0 0.2rem;
+}
+.reading-actions label {
+  cursor: pointer;
+  display: inline-block;
+  padding-block: 0.5rem;
+}
+.reading-actions input {
+  margin-inline-end: 0.5rem;
+  accent-color: var(--accent);
+}
+.reading-actions textarea {
+  display: block;
+  width: 100%;
+  margin-top: 0.5rem;
+  resize: vertical;
+  color: var(--slip-ink);
+  background: var(--slip);
+  font: inherit;
+  padding: 0.6rem;
+}
+.reading-actions [role='status'] {
+  margin-inline-start: 0.7rem;
+}
+.import-reading {
+  margin-block: 0.75rem;
+}
+.foyer > .import-reading {
+  text-align: center;
+}
+.question-quote,
+.history-open {
+  overflow-wrap: anywhere;
+}
+[data-stage='tarot'] .reading-actions {
+  --accent: var(--felt-accent);
+  --accent-ink: var(--felt-accent-ink);
+  --ink: var(--on-felt);
+  --line: var(--gold-line);
+}
+.session-note {
+  max-width: 54rem;
+  margin: 1rem auto;
+  padding-inline: 1rem;
+}
+
+.reading-actions label:has(textarea) {
+  display: block;
+}
+.reading-actions [role='status']:empty {
+  display: none;
+}
+.reading-actions label:has(input) {
+  min-height: 2.75rem;
+}
+
+.agent-panel {
+  margin-block: 1rem;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+.agent-panel p {
+  margin: 0.6rem 0;
+}
+.pair-guide,
+.agent-reading {
+  width: min(100%, 42rem);
+  color: var(--slip-ink);
+  background: var(--slip);
+  border: 1px solid var(--slip-line);
+  padding: 1rem;
+  margin-block: 0.9rem;
+  border-radius: var(--radius);
+}
+.pair-guide textarea,
+.pair-guide input[type='password'] {
+  display: block;
+  width: 100%;
+  background: var(--slip-surface);
+  color: var(--slip-ink);
+  border: 1px solid var(--slip-line);
+  border-radius: var(--radius);
+  padding: 0.6rem;
+  font: inherit;
+  margin-bottom: 0.5rem;
+}
+.pair-guide label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.8rem;
+  margin-right: 1rem;
+}
+.agent-reading {
+  width: 100%;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
