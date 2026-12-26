@@ -92,6 +92,22 @@
 .door-tarot {
   animation-delay: 0.22s;
 }
+.door .orrery {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: auto;
+  z-index: -2;
+  pointer-events: none;
+}
+.door .orbit,
+.door .ripple {
+  display: none;
+}
+.door-tarot .halo {
+  background: radial-gradient(circle, #a9c8ff6b, transparent 72%);
+  box-shadow: 0 0 38px #85aaff33;
+}
 .door::after {
   content: '';
   inset: 0;
@@ -393,6 +409,24 @@
 @media (max-width: 370px) {
   .door {
     aspect-ratio: 1.03;
+  }
+}
+@media (max-width: 420px) {
+  /* Reserve the upper sky even when the lettering reaches its minimum font size. */
+  .door {
+    min-height: calc(55vw + 102px);
+  }
+}
+@media (max-width: 320px) {
+  .door-lettering {
+    margin-bottom: 18px;
+  }
+  .door-lettering .inscription {
+    gap: 0.6em;
+  }
+  .door-lettering .inscription::before,
+  .door-lettering .inscription::after {
+    width: 8cqw;
   }
 }
 @media (update: slow), (prefers-reduced-motion: reduce) {

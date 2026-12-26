@@ -45,6 +45,12 @@ function button(name: string | RegExp) {
   return getByRole(document.body, 'button', { name });
 }
 async function click(name: string | RegExp) {
+  if (name === 'English' || name === '简体中文') {
+    await act(() => user.click(button(/^(设置|Settings)$/)));
+    await act(() => user.click(getByRole(document.body, 'radio', { name })));
+    await act(() => user.keyboard('{Escape}'));
+    return;
+  }
   const target = button(name);
   await act(() => user.click(target));
 }
@@ -133,14 +139,18 @@ describe.each([
     expect(random).toHaveBeenCalledTimes(count);
     show('B', { record: records[0] });
     expect(document.activeElement?.id).toBe('result');
+    await click('更多操作');
     await click('重温仪式');
     tick();
     await click('跳过演出');
+    await click('更多操作');
     await click('重温仪式');
     finishTimers();
+    await click('更多操作');
     await click('重温仪式');
     show('C', { record: { ...records[0], id: 'imported', question: '另一问' } });
     expect(document.activeElement?.id).toBe('result');
+    await click('更多操作');
     await click('重温仪式');
     render(null);
     finishTimers();
@@ -232,6 +242,7 @@ describe.each([
     await click('断开连接');
     expect(document.body.textContent).toContain('仅首局可见');
     await pair(false);
+    await click('更多操作');
     await click('重温仪式');
     await click('跳过演出');
     expect(document.body.textContent).toContain('仅首局可见');
@@ -305,11 +316,18 @@ describe.each([
     await elapse(0);
     expect(service.paths).toEqual(['/hello', '/status', '/disconnect']);
     expect(loadHistory()).toHaveLength(0);
-    expect(button('连接本地 Agent')).toBeTruthy();
+    expect(button('连接 Agent')).toBeTruthy();
   });
 });
 
-function pairedDesk(system: DivinationSystem, failStatus = true) {
+function pairedDesk(
+  system: DivinationSystem,
+  failStatus = true,
+  delivery: () => { received: boolean; waiting?: boolean; answer?: string } = () => ({
+    received: true,
+    answer: '仅首局可见',
+  }),
+) {
   window.history.replaceState(null, '', '/' + system.id);
   const readings: ReadingDraft[] = [];
   const paths: string[] = [];
@@ -328,8 +346,7 @@ function pairedDesk(system: DivinationSystem, failStatus = true) {
         readings.push(payload.reading);
         return Response.json({ accepted: id });
       }
-      if (path === '/status' && id)
-        return Response.json({ id, received: true, answer: '仅首局可见' });
+      if (path === '/status' && id) return Response.json({ id, ...delivery() });
       if (path === '/status' && !failStatus) return Response.json({ id: null, waiting: true });
       throw new Error('offline');
     }),
@@ -339,6 +356,74 @@ function pairedDesk(system: DivinationSystem, failStatus = true) {
   return { paths, readings };
 }
 
+it('keeps sharing choices and focus stable across delivery polls until More reopens', async () => {
+  let waiting = false;
+  const service = pairedDesk(zhouyiSystem, false, () => ({ received: false, waiting }));
+  await pair(false);
+  await act(() => user.type(getByRole(document.body, 'textbox'), '测试问题'));
+  await click('六次摇爻');
+  await click('跳过演出');
+  await elapse(0);
+  const clipboard = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+  const blob = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:fixture');
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  const items = () => [...document.querySelectorAll('.more + dialog .action-item')];
+  const more = button('更多操作');
+  await click('更多操作');
+  const copy = button('复制给 AI · 不含问题');
+  const download = button('导出 JSON · 不含问题');
+  await act(() => user.tab());
+  expect(document.activeElement).toBe(copy);
+  await elapse(1200);
+  expect(button('接收暂停 · Codex')).toBeTruthy();
+  expect(document.activeElement).toBe(copy);
+  expect(items()[1]).toBe(copy);
+  expect(items()[3]).toBe(download);
+  await act(() => user.keyboard('{Enter}'));
+  expect(clipboard.mock.calls[0][0]).not.toContain('测试问题');
+  expect(document.activeElement).toBe(more);
+  expect(button('复制给 AI')).toBeTruthy();
+
+  await click('更多操作');
+  expect(items()[2]).toBe(download);
+  await act(() => user.pointer({ target: download, keys: '[MouseLeft>]' }));
+  waiting = true;
+  await elapse(1200);
+  expect(button('等待接收 · Codex')).toBeTruthy();
+  expect(items()[2]).toBe(download);
+  expect(document.activeElement).toBe(download);
+  await act(() => user.pointer({ target: download, keys: '[/MouseLeft]' }));
+  expect(JSON.parse(await (blob.mock.calls[0][0] as Blob).text()).question).toBe('');
+  expect(document.activeElement).toBe(more);
+  await click('更多操作');
+  expect(items()[1]).toBe(button('复制给 AI · 不含问题'));
+  expect(items()[3]).toBe(download);
+  expect(service.readings).toHaveLength(1);
+});
+
+it('keeps a live reading and reply while changing settings, with manual copy in More', async () => {
+  const service = pairedDesk(zhouyiSystem, false);
+  await pair(true);
+  await act(() => user.type(getByRole(document.body, 'textbox'), '测试问题'));
+  await click('六次摇爻');
+  await click('跳过演出');
+  await elapse(0);
+  expect(service.readings[0].question).toBe('测试问题');
+  expect(document.querySelector('.result-text > .agent-reading[data-pending]')).toBeTruthy();
+  expect(document.querySelector('.quick-copy')).toBeNull();
+  await click('English');
+  await elapse(1200);
+  expect(document.querySelector('.agent-reading')?.textContent).toContain('仅首局可见');
+  expect(button('Reading ready · Codex')).toBeTruthy();
+  expect(document.querySelector('.quick-copy')).toBeNull();
+  const clipboard = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+  await click('More actions');
+  await click('Copy for AI · Without question');
+  expect(clipboard.mock.calls.at(-1)?.[0]).not.toMatch(/测试问题|仅首局可见/);
+  expect(service.readings).toHaveLength(1);
+  expect(loadHistory()).toHaveLength(1);
+});
+
 async function elapse(ms: number) {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(ms);
@@ -346,7 +431,7 @@ async function elapse(ms: number) {
 }
 
 async function pair(include: boolean) {
-  await click('连接本地 Agent');
+  await click('连接 Agent');
   if (include)
     await act(() => user.click(getByRole(document.body, 'checkbox', { name: '同时发送我的问题' })));
   await click('复制启动指令');
@@ -379,10 +464,12 @@ it('switches between actual saved readings during a throw and replay without add
   expect(window.location.pathname).toBe('/zhouyi');
   expect(queryByRole(document.body, 'textbox')).toBeNull();
   const random = vi.spyOn(crypto, 'getRandomValues');
+  await click('更多操作');
   await click('重温仪式');
   await click('本机记录');
   await click(/^塔罗.*第二问/);
   expect(window.location.pathname).toBe('/tarot');
+  await click('更多操作');
   await click('重温仪式');
   await click('跳过演出');
   finishTimers();
@@ -439,7 +526,7 @@ it('guides first pairing in English and lets the user cancel or retry a timed ou
   vi.stubGlobal('fetch', fetch);
   render(createElement(App));
   await click('English');
-  await click('Connect a local agent');
+  await click('Connect agent');
   expect(document.body.textContent).toContain('address bar');
   expect(document.body.textContent).toContain('cloud model');
   expect(fetch).not.toHaveBeenCalled();
@@ -468,11 +555,12 @@ it('pairs mid-cast for the next fresh reading only, never the open cast, export,
   await click('跳过演出');
   expect(service.paths).toEqual(['/hello']);
   const clipboard = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
-  await click('复制给 AI 解读');
+  await click('复制给 AI');
   expect(clipboard.mock.calls[0][0]).not.toContain('第一问');
   const blob = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:fixture');
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-  await click('导出 JSON');
+  await click('更多操作');
+  await click('导出 JSON · 不含问题');
   const text = await (blob.mock.calls[0][0] as Blob).text();
   expect(JSON.parse(text).question).toBe('');
   await click('本机记录');
@@ -482,6 +570,7 @@ it('pairs mid-cast for the next fresh reading only, never the open cast, export,
   );
   expect(loadHistory().map((r) => r.question)).toEqual(['', '第一问']);
   expect(document.querySelector('.question-quote')).toBeNull();
+  await click('更多操作');
   await click('重温仪式');
   await click('跳过演出');
   expect(service.paths).toEqual(['/hello']);
@@ -503,7 +592,7 @@ it('leaves no paused cue or pending pairing after navigating back to an unsuppor
   );
   vi.stubGlobal('fetch', fetch);
   render(createElement(App));
-  await click('连接本地 Agent');
+  await click('连接 Agent');
   await click('复制启动指令');
   act(() => {
     window.history.pushState(null, '', '/unavailable');
@@ -514,7 +603,7 @@ it('leaves no paused cue or pending pairing after navigating back to an unsuppor
   await act(async () => {
     respond(Response.json({ expires: Date.now() + 60000 }));
   });
-  expect(button('连接本地 Agent')).toBeTruthy();
+  expect(button('连接 Agent')).toBeTruthy();
   await act(() => user.type(getByRole(document.body, 'textbox', { name: /所问/ }), '继续'));
   await click('洗牌选牌');
   tick();
@@ -528,7 +617,7 @@ it.each(['zh-Hans', 'en'])(
     const en = locale === 'en';
     const service = pairedDesk(zhouyiSystem);
     if (en) await click('English');
-    await click(en ? 'Connect a local agent' : '连接本地 Agent');
+    await click(en ? 'Connect agent' : '连接 Agent');
     const toggle = en ? 'View instructions' : '查看指令';
     const copy = en ? 'Copy instructions' : '复制启动指令';
     const instructions = en ? 'Agent instructions' : '启动指令';
@@ -583,7 +672,7 @@ it.each([true, false])(
   async (en) => {
     const service = pairedDesk(tarotSystem, false);
     if (en) await click('English');
-    await click(en ? 'Connect a local agent' : '连接本地 Agent');
+    await click(en ? 'Connect agent' : '连接 Agent');
     await click(en ? 'View instructions' : '查看指令');
     const text = getByRole(document.body, 'textbox', {
       name: en ? 'Agent instructions' : '启动指令',
@@ -611,7 +700,7 @@ it.each([true, false])(
     expect(document.body.textContent).toContain(en ? '不含问题' : 'Question excluded');
     await click(en ? '断开连接' : 'Disconnect');
     expect(service.paths).toEqual(['/hello', '/disconnect']);
-    expect(button(en ? '连接本地 Agent' : 'Connect a local agent')).toBeTruthy();
+    expect(button(en ? '连接 Agent' : 'Connect agent')).toBeTruthy();
   },
 );
 
@@ -624,7 +713,7 @@ it('never starts a delayed clipboard request after the user closes the guide', a
         finish = resolve;
       }),
   );
-  await click('连接本地 Agent');
+  await click('连接 Agent');
   await click('复制启动指令');
   await click('关闭');
   await act(async () => {
@@ -643,7 +732,7 @@ it.each([true, false])(
     );
     render(createElement(App));
     if (en) await click('English');
-    await click(en ? 'Connect a local agent' : '连接本地 Agent');
+    await click(en ? 'Connect agent' : '连接 Agent');
     const copy = en ? 'Copy instructions' : '复制启动指令';
     await click(copy);
     await elapse(0);

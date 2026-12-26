@@ -1,30 +1,70 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { deskCopy } from '../i18n/copy.ts';
 import { useLocale } from '../i18n/context.tsx';
 import { importReading, MAX_BYTES, replayRecord } from '../lib/record.ts';
 import { readingCopy } from '../i18n/replay.ts';
 import type { StoredReading } from '../systems/types.ts';
+import { Icon, ToolPanel } from './ToolPanel.tsx';
 import './handoff.css';
 
-export function ReadingActions({ record }: { record: StoredReading }) {
+type Props = {
+  record: StoredReading;
+  linked: boolean;
+  onNew: () => void;
+  onReplay: () => void;
+};
+
+export function ReadingActions({ record, linked, onNew, onReplay }: Props) {
   const locale = useLocale();
   const en = locale === 'en';
   const copy = deskCopy(locale);
-  const [include, setInclude] = useState(false);
-  const [status, setStatus] = useState<'idle' | 'copying' | 'copied' | 'manual'>('idle');
-  const text = readingCopy(record, locale, include);
+  const [feedback, setFeedback] = useState('');
+  const [manual, setManual] = useState<{ text: string; include: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+  // Keep the share targets under the user's pointer and keyboard focus until dismissal.
+  const [linkedAtOpen, setLinkedAtOpen] = useState<boolean | null>(null);
+  const copyInMenu = linkedAtOpen ?? linked;
+  const alive = useRef(false);
+  const timer = useRef<number | undefined>(undefined);
 
-  async function copyText() {
-    setStatus('copying');
+  useLayoutEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      window.clearTimeout(timer.current);
+    };
+  }, []);
+
+  function notify(message: string) {
+    window.clearTimeout(timer.current);
+    setFeedback(message);
+    timer.current = window.setTimeout(() => setFeedback(''), 2800);
+  }
+
+  async function copyText(include: boolean) {
+    const text = readingCopy(record, locale, include);
+    setBusy(true);
+    setFeedback('');
     try {
       await navigator.clipboard.writeText(text);
-      setStatus('copied');
+      if (alive.current)
+        notify(
+          include
+            ? en
+              ? 'Copied with your question'
+              : '已复制 · 含问题'
+            : en
+              ? 'Copied without your question'
+              : '已复制 · 不含问题',
+        );
     } catch {
-      setStatus('manual');
+      if (alive.current) setManual({ text, include });
+    } finally {
+      if (alive.current) setBusy(false);
     }
   }
 
-  function download() {
+  function download(include: boolean) {
     const reading = replayRecord(record, record.locale ?? locale, include);
     const blob = new Blob([JSON.stringify(reading, null, 2) + '\n'], { type: 'application/json' });
     const link = document.createElement('a');
@@ -34,48 +74,180 @@ export function ReadingActions({ record }: { record: StoredReading }) {
     window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
 
+  const anonymous = en ? 'Without question' : '不含问题';
+  const included = en ? 'With question' : '含问题';
   return (
     <div className="reading-actions">
-      <div className="actions">
+      <button type="button" className="ask-again" onClick={onNew}>
+        <Icon name="back" />
+        {en ? 'New question' : '再问一事'}
+      </button>
+      {!copyInMenu && (
         <button
           type="button"
-          className="btn btn-primary"
-          disabled={status === 'copying'}
-          onClick={copyText}
+          className="quick-copy"
+          title={anonymous}
+          aria-description={anonymous}
+          disabled={busy}
+          onClick={() => void copyText(false)}
         >
+          <Icon name="copy" />
           {copy.copyResult}
         </button>
-        <button type="button" className="btn btn-ghost" onClick={download}>
-          {en ? 'Export JSON' : '导出 JSON'}
-        </button>
-      </div>
-      <p>
-        {en
-          ? 'Paste into your AI chat. No installation needed.'
-          : '复制后粘贴给你的 AI 即可，无需安装。'}
-      </p>
-      {record.question ? (
-        <label>
-          <input
-            type="checkbox"
-            checked={include}
-            disabled={status === 'copying'}
-            onChange={(e) => {
-              setInclude(e.target.checked);
-              setStatus('idle');
-            }}
-          />
-          {en ? 'Include my question in the copy and export' : '复制和导出时带上我的问题'}
-        </label>
-      ) : null}
-      <span role="status">{status === 'copied' ? copy.copied : ''}</span>
-      {status === 'manual' ? (
-        <label>
-          <span role="alert">{copy.clipboardError}</span>
-          <textarea readOnly rows={7} value={text} onFocus={(e) => e.currentTarget.select()} />
-        </label>
-      ) : null}
+      )}
+      <ToolPanel
+        className="more"
+        onExpanded={(open) => setLinkedAtOpen(open ? linked : null)}
+        label={en ? 'More actions' : '更多操作'}
+        trigger={<Icon name="more" />}
+      >
+        {(close) => (
+          <>
+            <button
+              className="action-item"
+              type="button"
+              data-entry
+              onClick={() => {
+                close();
+                onReplay();
+              }}
+            >
+              <Icon name="replay" />
+              {en ? 'Replay' : '重温仪式'}
+            </button>
+            {copyInMenu && (
+              <button
+                className="action-item"
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  close();
+                  void copyText(false);
+                }}
+              >
+                <Icon name="copy" />
+                {copy.copyResult} · {anonymous}
+              </button>
+            )}
+            {record.question && (
+              <button
+                className="action-item"
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  close();
+                  void copyText(true);
+                }}
+              >
+                <Icon name="copy" />
+                {en ? 'Copy with my question' : '复制给 AI · 含问题'}
+              </button>
+            )}
+            <hr />
+            <button
+              className="action-item"
+              type="button"
+              onClick={() => {
+                close();
+                download(false);
+              }}
+            >
+              <Icon name="export" />
+              {en ? 'Export JSON' : '导出 JSON'} · {anonymous}
+            </button>
+            {record.question && (
+              <button
+                className="action-item"
+                type="button"
+                onClick={() => {
+                  close();
+                  download(true);
+                }}
+              >
+                <Icon name="export" />
+                {en ? 'Export JSON' : '导出 JSON'} · {included}
+              </button>
+            )}
+          </>
+        )}
+      </ToolPanel>
+      <span className="copy-feedback" role="status">
+        {feedback && (
+          <>
+            <Icon name="check" />
+            {feedback}
+          </>
+        )}
+      </span>
+      {manual && (
+        <ManualCopy
+          text={manual.text}
+          label={manual.include ? included : anonymous}
+          onClose={() => setManual(null)}
+        />
+      )}
     </div>
+  );
+}
+
+function ManualCopy({
+  text,
+  label,
+  onClose,
+}: {
+  text: string;
+  label: string;
+  onClose: () => void;
+}) {
+  const locale = useLocale();
+  const ref = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const modal = ref.current!;
+    modal.showModal();
+    const field = modal.querySelector('textarea')!;
+    field.focus();
+    field.select();
+    return () => modal.close();
+  }, []);
+  return (
+    <dialog
+      className="copy-manual"
+      ref={ref}
+      aria-labelledby="manual-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
+          e.preventDefault();
+          onClose();
+        }
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="tool-content">
+        <header>
+          <h2 id="manual-title">
+            {locale === 'en' ? 'Manual copy' : '手动复制'} · {label}
+          </h2>
+          <button
+            type="button"
+            className="dismiss"
+            aria-label={locale === 'en' ? 'Close' : '关闭'}
+            onClick={onClose}
+          >
+            <Icon name="close" />
+          </button>
+        </header>
+        <label>
+          {deskCopy(locale).clipboardError}
+          <textarea readOnly rows={8} value={text} onFocus={(e) => e.currentTarget.select()} />
+        </label>
+      </div>
+    </dialog>
   );
 }
 

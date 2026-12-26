@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { executeCast, formatRecord, main, parseArgv } from './cli.ts';
+import { executeCast, formatRecord, main, parseArgv, usage } from './cli.ts';
 import { textFormat } from './lib/text-format.ts';
 
 function capture() {
@@ -20,6 +20,13 @@ function capture() {
 }
 
 describe('CLI 参数', () => {
+  it('explains that text output includes the question without implying web copy parity', () => {
+    expect(usage('en')).toContain('plainText, including your question');
+    expect(usage('zh-Hans')).toContain('plainText，包含所问问题');
+    expect(usage('en')).not.toContain('matching Copy');
+    expect(usage('zh-Hans')).not.toContain('界面勾选');
+  });
+
   it('缺问题或命令时打印用法并以非零退出', async () => {
     const missing = capture();
     expect(await main([], missing.io)).toBe(1);

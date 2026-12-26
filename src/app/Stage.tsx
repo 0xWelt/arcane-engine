@@ -71,17 +71,22 @@ export function Stage({
           tabIndex={-1}
           aria-label={copy.result}
         >
-          <div className="result-bar">
-            <button className="btn" onClick={onNew}>
-              {locale === 'en' ? 'New question' : '再问一事'}
-            </button>
-            <button className="btn" onClick={() => setReplaying(record)}>
-              {locale === 'en' ? 'Replay' : '重温仪式'}
-            </button>
-            <ReadingActions key={record.id + locale} record={record} />
-          </div>
-          <Interpretation state={agent} id={record.id} link={link} />
-          <system.Result record={record} />
+          <system.Result
+            record={record}
+            actions={
+              <ReadingActions
+                key={record.id + locale}
+                record={record}
+                onNew={onNew}
+                onReplay={() => setReplaying(record)}
+                linked={
+                  agent.recordId === record.id &&
+                  !['failed', 'uncertain', 'unclaimed'].includes(agent.phase)
+                }
+              />
+            }
+            interpretation={<Interpretation state={agent} id={record.id} link={link} />}
+          />
         </section>
       ) : (
         <section className="ritual" aria-label={systemName(system.id, locale)}>

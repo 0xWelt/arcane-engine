@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
+import { Icon, ToolPanel } from './ToolPanel.tsx';
+import { origin, useReveal } from './reveal.ts';
 import { productName, REPOSITORY_URL } from '../branding.ts';
 import { deskCopy, systemName } from '../i18n/copy.ts';
 import { useLocale, useSetLocale } from '../i18n/context.tsx';
-import { LOCALES, type Locale } from '../i18n/locale.ts';
+import { LOCALES } from '../i18n/locale.ts';
 import { systems } from '../systems/registry.ts';
 import { isPlainClick } from './route.ts';
 import type { ColorSchemeChoice } from './theme.ts';
@@ -69,14 +71,14 @@ export function TopBar({
   foyerCurrent,
   choice,
   onHistory,
-  count,
+  onSettings,
   connection,
   href,
   onNavigate,
   onScheme,
 }: {
   onHistory: () => void;
-  count: number;
+  onSettings?: (open: boolean) => void;
   connection?: ReactNode;
   currentId: string | null;
   foyerCurrent: boolean;
@@ -94,10 +96,8 @@ export function TopBar({
     { id: 'light', label: copy.schemeLight },
     { id: 'dark', label: copy.schemeDark },
   ];
-  const languageLabel = (id: Locale) => (id === 'zh-Hans' ? copy.languageZh : copy.languageEn);
-  const nextScheme =
-    schemes[(schemes.findIndex((item) => item.id === choice) + 1) % schemes.length];
-
+  const reveal = useReveal();
+  const en = locale === 'en';
   return (
     <header className="topbar">
       <a
@@ -138,61 +138,137 @@ export function TopBar({
           </a>
         ))}
       </nav>
-      {connection && <div className="connection">{connection}</div>}
+
       <div className="top-tools">
+        {connection && <div className="connection">{connection}</div>}
         <button
+          type="button"
           className="ledger-toggle"
           onClick={onHistory}
           aria-label={copy.history}
           aria-haspopup="dialog"
           title={copy.history}
         >
-          <svg
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            fill="none"
-          >
-            <path d="M19 18V3H6Q3 3 3 6V19Q3 21 6 21H20M19 17H6Q3 17 3 19M17 17V21M8 8H15M8 11H13" />
-          </svg>
-          <span>{copy.history}</span>
-          {count > 0 && <small>{count}</small>}
+          <Icon name="journal" />
+          <span>{en ? 'History' : '记录'}</span>
         </button>
-        <div className="lang" role="group" aria-label={copy.language}>
-          {LOCALES.map((id) => (
-            <button
-              key={id}
-              lang={id}
-              onClick={() => setLocale(id)}
-              title={languageLabel(id)}
-              aria-label={languageLabel(id)}
-              aria-pressed={id === locale}
-            >
-              {id === 'en' ? 'EN' : '中文'}
-            </button>
-          ))}
-        </div>
-        <button
-          className="scheme"
-          onClick={() => onScheme(nextScheme.id)}
-          title={schemes.find((item) => item.id === choice)?.label + ' → ' + nextScheme.label}
-          aria-label={schemes.find((item) => item.id === choice)?.label + ' → ' + nextScheme.label}
+        <ToolPanel
+          label={en ? 'Settings' : '设置'}
+          className="settings"
+          onExpanded={onSettings}
+          trigger={
+            <>
+              <Icon name="settings" />
+              <span>{en ? 'Settings' : '设置'}</span>
+            </>
+          }
         >
-          <SchemeIcon id={choice} />
-        </button>
-        <a
-          className="github"
-          href={REPOSITORY_URL}
-          target="_blank"
-          rel="noreferrer noopener"
-          aria-label={copy.viewOnGitHub}
-          title={copy.viewOnGitHub}
-        >
-          <GitHubMark />
-          <span className="sr-only">{copy.viewOnGitHub}</span>
-        </a>
+          {(close) => (
+            <>
+              <p className="option-label" id="language-label">
+                <span lang="zh-Hans">语言</span> / <span lang="en">Language</span>
+              </p>
+              <Segments
+                className="lang"
+                labelledBy="language-label"
+                selected={locale}
+                options={LOCALES.map((id) => ({
+                  id,
+                  label: id === 'en' ? copy.languageEn : copy.languageZh,
+                  content: <span lang={id}>{id === 'en' ? 'English' : '中文'}</span>,
+                }))}
+                onChange={(id, button, point) => reveal(button, point, () => setLocale(id))}
+              />
+              <p className="option-label" id="scheme-label">
+                {en ? 'Appearance' : '外观'}
+              </p>
+              <Segments
+                className="appearance"
+                labelledBy="scheme-label"
+                selected={choice}
+                options={schemes.map(({ id, label }) => ({
+                  id,
+                  label,
+                  content: (
+                    <>
+                      <SchemeIcon id={id} />
+                      {id === 'system' ? (en ? 'System' : '跟随系统') : label}
+                    </>
+                  ),
+                }))}
+                onChange={(id, button, point) => reveal(button, point, () => onScheme(id))}
+              />
+              <a
+                className="github"
+                href={REPOSITORY_URL}
+                target="_blank"
+                rel="noreferrer noopener"
+                aria-label={copy.viewOnGitHub}
+                title={copy.viewOnGitHub}
+                onClick={close}
+              >
+                <GitHubMark />
+                {copy.viewOnGitHub}
+                <Icon name="external" />
+              </a>
+            </>
+          )}
+        </ToolPanel>
       </div>
     </header>
+  );
+}
+
+function Segments<T extends string>({
+  selected,
+  options,
+  className,
+  labelledBy,
+  onChange,
+}: {
+  selected: T;
+  options: readonly { id: T; label: string; content: ReactNode }[];
+  className: string;
+  labelledBy: string;
+  onChange: (id: T, button: HTMLButtonElement, point: ReturnType<typeof origin>) => void;
+}) {
+  return (
+    <div className={'segments ' + className} role="radiogroup" aria-labelledby={labelledBy}>
+      {options.map(({ id, label, content }, index) => (
+        <button
+          type="button"
+          role="radio"
+          key={id}
+          aria-checked={selected === id}
+          aria-label={label}
+          lang={className === 'lang' ? id : undefined}
+          tabIndex={selected === id ? 0 : -1}
+          data-entry={(selected === id && className === 'lang') || undefined}
+          onClick={(e) => {
+            onChange(id, e.currentTarget, origin(e.currentTarget, e));
+          }}
+          onKeyDown={(e) => {
+            const n = options.length;
+            const next = (
+              {
+                ArrowLeft: (index + n - 1) % n,
+                ArrowRight: (index + 1) % n,
+                ArrowUp: (index + n - 1) % n,
+                ArrowDown: (index + 1) % n,
+                Home: 0,
+                End: n - 1,
+              } as Record<string, number>
+            )[e.key];
+            if (next === undefined) return;
+            e.preventDefault();
+            const button = e.currentTarget.parentElement!.querySelectorAll('button')[next];
+            button.focus({ preventScroll: true });
+            onChange(options[next].id, button, origin(button));
+          }}
+        >
+          {content}
+        </button>
+      ))}
+    </div>
   );
 }

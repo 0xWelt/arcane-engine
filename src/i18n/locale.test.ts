@@ -95,7 +95,6 @@ describe('repository link in the top bar', () => {
         onNavigate: () => {},
         onScheme: () => {},
         onHistory: () => {},
-        count: 0,
       }),
     );
   }
@@ -148,11 +147,10 @@ describe('agreed foyer copy', () => {
         onNavigate: () => {},
         onScheme: () => {},
         onHistory: () => {},
-        count: 0,
       }),
     );
     expect(bar).toContain('中文');
-    expect(bar).toContain('>EN<');
+    expect(bar).toContain('>English<');
     expect(bar).toContain('跟随系统');
   });
 
@@ -183,11 +181,10 @@ describe('agreed foyer copy', () => {
         onNavigate: () => {},
         onScheme: () => {},
         onHistory: () => {},
-        count: 0,
       }),
     );
     expect(bar).toContain('Follow the system');
-    expect(bar).toContain('>EN<');
+    expect(bar).toContain('>English<');
     expect(markup).toContain('Waite&#x27;s text');
     expect(markup).not.toContain('\u2019');
   });

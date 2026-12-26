@@ -36,6 +36,12 @@ function open(path: string) {
 }
 
 async function click(role: 'link' | 'button', name: string | RegExp) {
+  if (name === 'English' || name === '简体中文') {
+    await act(() => user.click(getByRole(document.body, 'button', { name: /^(设置|Settings)$/ })));
+    await act(() => user.click(getByRole(document.body, 'radio', { name })));
+    await act(() => user.keyboard('{Escape}'));
+    return;
+  }
   const target = getByRole(document.body, role, { name });
   await act(() => user.click(target));
 }
@@ -54,7 +60,7 @@ function checkPage(locale: Locale, page: string) {
   expect(document.title).toBe(title ? title + ' · ' + brand : brand);
   expect(document.documentElement.lang).toBe(locale);
   expect(document.querySelector('h1')?.textContent).toBe(room ? name : brand);
-  expect(document.querySelector('.lang [aria-pressed="true"]')?.getAttribute('lang')).toBe(locale);
+  expect(document.querySelector('.lang [aria-checked="true"]')?.getAttribute('lang')).toBe(locale);
   const labels = [...document.querySelectorAll('.inscription')].map((node) => node.textContent);
   const inscriptions = en ? ['64 hexagrams', '78 cards'] : ['六十四卦', '七十八张牌'];
   expect(labels).toEqual(room ? [inscriptions[page === 'zhouyi' ? 0 : 1]] : inscriptions);
@@ -121,7 +127,7 @@ it('distinguishes two identical anonymous history entries by accessible name', a
   localStorage.setItem(historyKey, JSON.stringify(rows));
   localStorage.setItem(LOCALE_KEY, 'en');
   open('/');
-  await click('button', 'On this browser');
+  await click('button', 'History');
   await click('button', /^Delete · 2 · .*Two of Cups/);
   expect(JSON.parse(localStorage.getItem(historyKey)!)).toEqual([rows[0]]);
 });
@@ -184,6 +190,7 @@ it('updates the selected card cues during a single draw and automatic replay wit
   await click('button', 'Turn the card');
   expect(cue()).toBe('Card revealed');
   tick();
+  await click('button', 'More actions');
   await click('button', 'Replay');
   tick();
   expect(cue()).toBe('Dealing');
@@ -207,21 +214,22 @@ it.each([tarot, zhouyi])(
     localStorage.setItem(LOCALE_KEY, en ? 'en' : 'zh-Hans');
     const random = vi.spyOn(crypto, 'getRandomValues');
     open('/');
-    await click('button', en ? 'On this browser' : '本机记录');
+    await click('button', en ? 'History' : '本机记录');
     const time = '2026-12-01 10:00:00' + (en ? ' (Beijing time)' : '（北京时间）');
     expect(document.querySelector('.history-open')?.textContent).toContain(time);
     await click('button', en ? /^Tarot .*Two of Cups \(reversed\)/ : /^周易 .*晋之否/);
-    expect(document.querySelector('.result-meta')?.textContent).toContain(time);
+    expect(document.querySelector('.facts')?.textContent).toContain(time);
     expect(document.querySelector('.question-quote')?.textContent).toBe(question);
     expect(document.querySelector('.cite-text')?.getAttribute('lang')).toBe(en ? 'en' : 'zh-Hans');
     const clipboard = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
-    await click('button', en ? 'Copy for AI interpretation' : '复制给 AI 解读');
+    await click('button', en ? 'Copy for AI' : '复制给 AI');
     const copied = clipboard.mock.calls[0][0];
     expect(copied).toContain(en ? 'Arcane Engine · Tarot' : '奥术引擎 · 周易');
     expect(copied).not.toContain(question);
     const download = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:fixture');
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-    await click('button', en ? 'Export JSON' : '导出 JSON');
+    await click('button', en ? 'More actions' : '更多操作');
+    await click('button', en ? 'Export JSON · Without question' : '导出 JSON · 不含问题');
     const exported = importReading(JSON.parse(await (download.mock.calls[0][0] as Blob).text()));
     expect(exported).toMatchObject({
       locale: record.locale,
@@ -230,9 +238,7 @@ it.each([tarot, zhouyi])(
       question: '',
     });
     await click('button', en ? '简体中文' : 'English');
-    expect(document.querySelector('.result-meta')?.textContent).toContain(
-      en ? '逆位' : '(Beijing time)',
-    );
+    expect(document.querySelector('.facts')?.textContent).toContain(en ? '逆位' : '(Beijing time)');
     expect(document.querySelector('.result')?.textContent).toContain(
       en ? '附义' : 'Lower: 坤 Kūn · Upper: 离 Lí',
     );
@@ -243,6 +249,7 @@ it.each([tarot, zhouyi])(
     await click('button', en ? 'English' : '简体中文');
     await click('button', en ? '简体中文' : 'English');
     expect(document.querySelector<HTMLDetailsElement>('.original')?.open).toBe(false);
+    await click('button', en ? '更多操作' : 'More actions');
     await click('button', en ? '重温仪式' : 'Replay');
     await click('button', en ? '跳过演出' : 'Skip');
     expect(document.querySelector('.original blockquote')?.textContent).toBe(
@@ -261,7 +268,7 @@ it.each(['zh-Hans', 'en'])(
     localStorage.setItem(LOCALE_KEY, locale);
     open('/');
     expect(getByRole(document.body, 'alert').textContent).toContain(en ? 'unreadable' : '无法读取');
-    await click('button', en ? 'On this browser' : '本机记录');
+    await click('button', en ? 'History' : '本机记录');
     const field = getByLabelText(document.body, en ? 'Reading file' : '记录文件');
     await act(() =>
       user.upload(field, new File(['{}'], 'invalid.json', { type: 'application/json' })),
@@ -278,7 +285,7 @@ it.each(['zh-Hans', 'en'])(
     expect(document.querySelector('.session-note')?.textContent).toBe(
       en ? 'Local history cleared.' : '已清空本机历史。',
     );
-    await click('button', en ? 'On this browser' : '本机记录');
+    await click('button', en ? 'History' : '本机记录');
     expect(document.querySelector('.empty')?.textContent).toContain(
       en ? 'History stays' : '历史保存在',
     );

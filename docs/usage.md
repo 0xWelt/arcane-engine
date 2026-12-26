@@ -2,9 +2,9 @@
 
 ## 桌面和对话 / Desk and chat
 
-在静态网页完成一次，点「复制给 AI 解读」，把内容粘贴到你选择的 AI。未勾选问题时，可在对话中另补背景。复制保留当前语言的提示、时间、方法、卦爻或牌位、当读和参照。选择「导出 JSON」保存原始语言的记录。需要无损保存时请勾选问题。从「本机记录」选「导入 JSON」。导入成功会用新的本机 ID 打开，历史已满 40 条时仅在本页展示。损坏、版本未知或过大的文件不会覆盖记录。历史不可写或另一标签页已修改时，先导出再刷新。
+在静态网页完成一次，点「复制给 AI」，把内容粘贴到你选择的 AI。默认不含问题，可在对话中另补背景。复制保留当前语言的提示、时间、方法、卦爻或牌位、当读和参照。点「更多操作」可重温仪式，或选择仅此次复制时附上问题。导出 JSON 时可单独选择是否附上问题，文件保留记录原始语言。等待或收到解读后，复制入口移至「更多操作」。从「本机记录」选「导入 JSON」。导入成功会用新的本机 ID 打开，历史已满 40 条时仅在本页展示。损坏、版本未知或过大的文件不会覆盖记录。历史不可写或另一标签页已修改时，先导出再刷新。
 
-Use **Copy for AI interpretation** on the static desk. The question is omitted by default. You can add context yourself when pasting. Copy uses the current language. Export preserves the original language. Include the question for a full round trip. Open **On this browser** and choose **Import JSON** to open a fresh local entry. At 40 entries it opens in memory only. If history is unavailable or changed in another tab, export before refreshing. A failed import leaves the current result intact.
+Use **Copy for AI** on the static desk. The question is omitted by default. You can add context yourself when pasting. Copy uses the current language. Open **More actions** to replay, copy with your question or export JSON. Copy moves here while waiting for an interpretation and after receiving one. Each choice applies once. Export preserves the original language and lets you include or omit your question. Open **History** and choose **Import JSON** to open a fresh local entry. At 40 entries it opens in memory only. If history is unavailable or changed in another tab, export before refreshing. A failed import leaves the current result intact.
 
 复制启动指令前，网页不会访问本机服务。手动复制、下载和主动选择的 AI 各有自己的隐私边界。传统解读不能替代医疗、法律或财务意见。历史损坏时可以导出可读的记录。删除单项保留其他条目，确认清空则连同损坏条目一起删除。若无法确认写入，界面会提示核对。
 
@@ -12,16 +12,16 @@ The desk does not contact local services until you copy the full startup instruc
 
 ## 连接本机 Agent / Connect an agent
 
-1. 在[官网](https://0xwelt.github.io/arcane-engine/)点「连接本地 Agent」。选择是否附问题（默认关闭），复制启动指令，粘贴给这台 Mac 或 Linux 电脑上能运行命令的 Agent。复制失败时，请完整复制选中的指令。Agent 可能会用云端模型。
+1. 在[官网](https://0xwelt.github.io/arcane-engine/)点「连接 Agent」。选择是否附问题（默认关闭），复制启动指令，粘贴给这台 Mac 或 Linux 电脑上能运行命令的 Agent。复制失败时，请完整复制选中的指令。Agent 可能会用云端模型。
 2. 保持对话框打开。按意愿允许浏览器访问本机，等顶栏显示「已连接 · Codex」或相应工具。工具自报类别。连接后仅限下一局，分享问题的选择已锁定。要改请在开始前断开并重新连接。
 3. 亲手完成一局，等解读出现在结果旁。切换历史后可点「回到本次解读」。解读仅保留在本页内存中，请在刷新前自行保存。导入、历史和重播都不会发送。演出中连接只适用于下一局，中止已授权的演出或提前离开房间会撤销本局授权。
 4. 在连接面板点「断开连接」或让 Agent 运行 cancel。继续追问请留在原对话。新一局重新复制启动指令。
 
-On the [official desk](https://0xwelt.github.io/arcane-engine/) choose **Connect a local agent**. Decide whether to include your question (off by default). Copy the instructions once into a command-capable agent on this Mac or Linux computer. If automatic copy fails, copy the entire selection. The agent may use a cloud model. Leave the dialog open and allow local access if you choose. Wait for **Connected · Codex** or your tool’s declared name. To change the locked sharing choice, disconnect and start again before casting.
+On the [official desk](https://0xwelt.github.io/arcane-engine/) choose **Connect agent**. Decide whether to include your question (off by default). Copy the instructions once into a command-capable agent on this Mac or Linux computer. If automatic copy fails, copy the entire selection. The agent may use a cloud model. Leave the dialog open and allow local access if you choose. Wait for **Connected · Codex** or your tool’s declared name. To change the locked sharing choice, disconnect and start again before casting.
 
 Complete the next reading. The reply appears beside it and stays in memory only. You can return to this reading after browsing history. Save the reply before reloading. History, imports and replays stay private. Connecting mid-cast applies to the next cast. Aborting an authorized cast or leaving its room revokes consent. Disconnect from the panel or have the agent run cancel. Continue follow-ups in the original chat. Copy new instructions for a new reading.
 
-网页只向 127.0.0.1:43124 等待五分钟，等待期间关闭弹窗会中止连接。浏览器可能把拒绝、端口占用和未启动都显示成不可达。核对地址栏和 Agent 的启动反馈。首次状态检查和记录送达各最多等待 90 秒，可能再次提示权限。若启动超时、窗口已关、旧邀请失效或出现 EADDRINUSE，请让 Agent 取消自己已知的旧会话，再重新复制。不要停掉未知进程或换端口扫描。可随时改用「复制给 AI 解读」。
+网页只向 127.0.0.1:43124 等待五分钟，等待期间关闭弹窗会中止连接。浏览器可能把拒绝、端口占用和未启动都显示成不可达。核对地址栏和 Agent 的启动反馈。首次状态检查和记录送达各最多等待 90 秒，可能再次提示权限。若启动超时、窗口已关、旧邀请失效或出现 EADDRINUSE，请让 Agent 取消自己已知的旧会话，再重新复制。不要停掉未知进程或换端口扫描。可随时改用「复制给 AI」。
 
 The page waits up to five minutes at 127.0.0.1:43124 only. Closing the pending dialog stops it. A blocked permission, a busy port and a slow start can look alike. Check the address bar and the agent’s startup result. The first status check and delivery each allow 90 seconds for further permission prompts. After a timeout, cancellation, stale invitation or EADDRINUSE, ask the agent to cancel its own known session and copy fresh instructions. Never kill an unknown process or scan other ports. Manual copy remains available.
 
