@@ -12,6 +12,7 @@ import { zhouyiSystem } from '../systems/zhouyi/index.ts';
 import type { DivinationSystem, ReadingDraft, StoredReading } from '../systems/types.ts';
 import { AgentLink } from './agent.ts';
 import * as reload from './reload.ts';
+import numbersV1 from './fixtures/zhouyi-numbers-v1.json';
 import { App } from './App.tsx';
 import { Stage } from './Stage.tsx';
 import { CuePaused } from './useCue.ts';
@@ -290,16 +291,13 @@ describe.each([
     expect(getByRole(document.body, 'alert').textContent).toBe('先写下要问的事。');
     await click('English');
     expect(getByRole(document.body, 'alert').textContent).toBe('Enter a question first.');
-    if (system.id === 'zhouyi') {
-      await act(() =>
-        user.type(getByRole(document.body, 'textbox', { name: /Your question/ }), '问'),
-      );
-      await click('Two numbers');
-      await click('Cast from these two numbers');
-      expect(getByRole(document.body, 'alert').textContent).toMatch(/positive integer/);
-      await click('简体中文');
-      expect(getByRole(document.body, 'alert').textContent).toContain('正整数');
-    }
+    await click('简体中文');
+    expect(getByRole(document.body, 'alert').textContent).toBe('先写下要问的事。');
+    await act(() => user.type(getByRole(document.body, 'textbox', { name: /所问/ }), '问'));
+    await click(start);
+    expect(queryByRole(document.body, 'alert')).toBeNull();
+    await click('中止');
+    expect(queryByRole(document.body, 'alert')).toBeNull();
   });
 
   it('revokes a paired attempt even if the connection fails before the user leaves', async () => {
@@ -477,27 +475,96 @@ it('switches between actual saved readings during a throw and replay without add
   expect(random).not.toHaveBeenCalled();
 });
 
-it('keeps numbers editable after cancel and completes another question from the keyboard', async () => {
+it('keeps manual throws selected after cancel and completes all six from the keyboard', async () => {
   const { events, records } = mountStage(zhouyiSystem);
-  await click('两数');
-  await click('以这两数成卦');
+  const toggle = () => getByRole(document.body, 'checkbox', { name: '自动连掷六次' });
+  await act(() => user.click(toggle()));
   expect(events).toEqual([]);
-  const upper = () => getByRole(document.body, 'textbox', { name: /上卦/ }) as HTMLInputElement;
-  const lower = () => getByRole(document.body, 'textbox', { name: /下卦/ }) as HTMLInputElement;
-  await act(async () => {
-    await user.type(upper(), '3');
-    await user.type(lower(), '8');
-  });
-  await click('以这两数成卦');
+  await click('掷初爻');
   await act(() => user.keyboard('{Escape}'));
   expect(events).toEqual(['A start', 'A release']);
-  expect(upper().value).toBe('3');
-  expect(lower().value).toBe('8');
+  expect((toggle() as HTMLInputElement).checked).toBe(false);
   expect(document.activeElement).toBe(getByRole(document.body, 'textbox', { name: /所问/ }));
   await act(() => user.keyboard('{Control>}{Enter}{/Control}'));
+  for (let line = 1; line < 6; line++) {
+    tick();
+    tick();
+    expect(document.querySelectorAll('.line-register b')).toHaveLength(line);
+    button('再掷一爻').focus();
+    await act(() => user.keyboard('{Enter}'));
+  }
   finishTimers();
   expect(events).toEqual(['A start', 'A release', 'A start', 'A complete', 'A release']);
-  expect(records[0].detail).toMatchObject({ numbers: { a: 3, b: 8 } });
+  expect(records[0].detail).toMatchObject({
+    method: 'coins',
+    numbers: null,
+    coinFaces: expect.any(Array),
+  });
+});
+
+it('round-trips a pre-change v1 number reading while paired and sends only the next coin cast', async () => {
+  async function finishSequence() {
+    // Let connection polls settle between cues and stay within the fixture's one-minute session.
+    for (let i = 0; i < 18 && !document.querySelector('.result'); i++) await elapse(1100);
+    expect(document.querySelector('.result')).toBeTruthy();
+  }
+  const service = pairedDesk(zhouyiSystem, false);
+  await pair();
+  const random = vi.spyOn(crypto, 'getRandomValues');
+  await click('本机记录');
+  const file = new File([JSON.stringify(numbersV1)], 'numbers.json', { type: 'application/json' });
+  await act(() => user.upload(getByLabelText(document.body, '记录文件'), file));
+  const saved = loadHistory();
+  expect(saved).toHaveLength(1);
+  expect(saved[0].detail).toEqual(numbersV1.detail);
+  expect(document.querySelector('.result-meta')?.textContent).toContain(numbersV1.methodLabel);
+  expect(document.querySelector('.result-meta h2')?.textContent).toBe(numbersV1.title);
+  expect(document.querySelector('.facts')?.textContent).toContain('上卦取 3，下卦取 8');
+  expect(document.querySelector('.tiyong')?.textContent).toContain('体 · 下卦坤 · 地 · 土');
+  expect(document.querySelector('.tiyong')?.textContent).toContain('用 · 上卦离 · 火 · 火');
+  expect(document.querySelector('.rule')?.textContent).toBe(numbersV1.readingNote);
+  expect(document.querySelector('.cite-primary blockquote')?.textContent).toBe(
+    numbersV1.citations[0].text,
+  );
+  const blob = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:fixture');
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  await click('更多操作');
+  await click('导出 JSON · 含问题');
+  expect(JSON.parse(await (blob.mock.calls[0][0] as Blob).text())).toEqual(numbersV1);
+  await click('English');
+  const clipboard = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+  await click('Copy for AI');
+  const copied = clipboard.mock.calls[0][0];
+  expect(copied).toContain('plum blossom numerology (two numbers)');
+  expect(copied).toContain('Form trigram: lower trigram 坤');
+  expect(copied).toContain('Function trigram: upper trigram 离');
+  expect(copied).toContain(numbersV1.citations[0].text);
+  expect(copied).not.toContain('Coin faces');
+  await click('More actions');
+  await click('Replay');
+  expect(document.querySelector('.lots')?.textContent).toBe('3Upper8Lower');
+  expect(document.querySelector('.bronze')).toBeNull();
+  await finishSequence();
+  expect(document.querySelector('.original blockquote')?.textContent).toBe(
+    numbersV1.citations[0].text,
+  );
+  expect(random).not.toHaveBeenCalled();
+  expect(loadHistory()).toEqual(saved);
+  expect(service.readings).toEqual([]);
+  await click('New question');
+  const field = getByRole(document.body, 'textbox') as HTMLTextAreaElement;
+  expect(field.value).toBe('');
+  expect(document.querySelector('.invocation')?.textContent).not.toMatch(/numbers/i);
+  await act(() => user.type(field, 'A new question'));
+  await click('Cast all six lines');
+  await finishSequence();
+  await elapse(0);
+  expect(service.readings).toHaveLength(1);
+  expect(service.readings[0]).toMatchObject({
+    question: 'A new question',
+    detail: { method: 'coins', numbers: null },
+  });
+  expect(loadHistory()[1]).toEqual(saved[0]);
 });
 
 it('supports keyboard selection and manual, sequential reveals without focus falling off the table', async () => {

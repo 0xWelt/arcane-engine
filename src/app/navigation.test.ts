@@ -64,6 +64,28 @@ function checkPage(locale: Locale, page: string) {
   const labels = [...document.querySelectorAll('.inscription')].map((node) => node.textContent);
   const inscriptions = en ? ['64 hexagrams', '78 cards'] : ['六十四卦', '七十八张牌'];
   expect(labels).toEqual(room ? [inscriptions[page === 'zhouyi' ? 0 : 1]] : inscriptions);
+  if (!page) {
+    expect(document.querySelector('.door-zhouyi')?.getAttribute('aria-description')).toContain(
+      en ? 'three coins' : '三钱法',
+    );
+  }
+  if (page === 'zhouyi') {
+    const form = document.querySelector<HTMLFormElement>('.invocation')!;
+    expect(form.querySelector('.choices, [inputmode="numeric"]')).toBeNull();
+    expect(form.querySelectorAll('input')).toHaveLength(1);
+    expect(
+      getByRole(form, 'checkbox', {
+        name: en ? 'Throw all six in sequence' : '自动连掷六次',
+        checked: true,
+      }),
+    ).toBeTruthy();
+    expect(form.querySelector('details')?.textContent).toContain(
+      en ? 'one line at a time' : '手动逐爻',
+    );
+    expect(form.innerHTML).not.toMatch(
+      /两数|先天数|正整数|two numbers|positive integer|Way of casting/i,
+    );
+  }
   if (room)
     expect(document.querySelector('textarea')?.placeholder).toBe(
       en ? 'Write your question here' : '把要问的事写在这里',
@@ -138,9 +160,11 @@ function tick() {
   });
 }
 
-it('updates coin and number cues in place without a second cast', async () => {
+it('updates coin and saved number cues in place without a second cast', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   localStorage.setItem(LOCALE_KEY, 'zh-Hans');
+  const saved = JSON.stringify([{ ...zhouyi, id: 'numbers' }]);
+  localStorage.setItem(historyKey, saved);
   open('/zhouyi');
   await act(() => user.type(getByRole(document.body, 'textbox'), question));
   await act(() => user.click(getByRole(document.body, 'checkbox', { name: '自动连掷六次' })));
@@ -154,10 +178,10 @@ it('updates coin and number cues in place without a second cast', async () => {
     /^(Inscribed, 2|Plain, 3)$/,
   );
   await click('button', 'Cancel');
-  await click('button', 'Two numbers');
-  await act(() => user.type(getByLabelText(document.body, /First number/), '8'));
-  await act(() => user.type(getByLabelText(document.body, /Second number/), '4'));
-  await click('button', 'Cast from these two numbers');
+  await click('button', 'History');
+  await click('button', /^Zhouyi .*original/);
+  await click('button', 'More actions');
+  await click('button', 'Replay');
   expect(document.querySelector('.cue')?.textContent).toBe('Drawing the first line');
   tick();
   expect(document.querySelector('.cue')?.textContent).toBe('1 line complete.');
@@ -165,7 +189,7 @@ it('updates coin and number cues in place without a second cast', async () => {
   expect(document.querySelector('.cue')?.textContent).toBe('已得 1 爻。');
   await click('button', '跳过演出');
   expect(random.mock.calls.length).toBe(count);
-  expect(JSON.parse(localStorage.getItem(historyKey)!)).toHaveLength(1);
+  expect(localStorage.getItem(historyKey)).toBe(saved);
 });
 
 it('updates the selected card cues during a single draw and automatic replay without redrawing', async () => {
