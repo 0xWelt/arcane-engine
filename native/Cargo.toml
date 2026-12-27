@@ -1,0 +1,40 @@
+[package]
+name = "arcane-bridge"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.100.1"
+publish = false
+
+[profile.release]
+strip = true
+lto = "thin"
+opt-level = "s"
+
+[lints.rust]
+unsafe_code = "forbid"
+unreachable_pub = "warn"
+
+[lints.clippy]
+dbg_macro = "warn"
+todo = "warn"
+
+[dependencies]
+axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio", "json"] }
+base64 = "0.23.1"
+hyper = { version = "1.13.1", features = ["client", "http1"] }
+hyper-util = { version = "0.1.22", features = ["tokio"] }
+ring = "0.17.14"
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+tokio = { version = "1.55.0", features = [
+  "macros",
+  "rt-multi-thread",
+  "net",
+  "time",
+  "sync",
+  "io-util",
+] }
+
+[build-dependencies]
+base64 = "0.23.1"
+ring = "0.17.14"
+serde_json = "1.0.157"

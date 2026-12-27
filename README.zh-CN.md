@@ -19,11 +19,11 @@ AI 驱动的模块化占卜引擎。一种占卜体系一个模块。用代码�
 
 ## 在同一网页看解读
 
-在[官网](https://0xwelt.github.io/arcane-engine/)点**连接本地 Agent**，再点**复制指令**，粘贴给本机 Agent。Agent 阅读[连接说明](https://0xwelt.github.io/arcane-engine/connect/)，用本机兼容的 Node.js 运行校验过的单文件 `bridge.js`。无需下载仓库、安装依赖、预装 Skill 或回填配对码。
+在[官网](https://0xwelt.github.io/arcane-engine/)点**连接本地 Agent**，再点**复制指令**，粘贴给本机 Agent。Agent 阅读[连接说明](https://0xwelt.github.io/arcane-engine/connect/)，在首次提问前校验并启动原生 Bridge。支持 Windows、macOS 和 Linux 的 x64、arm64，无需 Node.js、WSL、编译器、源码或预装 Skill。
 
 保持窗口打开，按意愿允许本机访问。看到**已连接 · Codex** 或其他工具名称后，可连续起卦、抽牌或切换房间，无需等上一局解读。启动指令不含问题。本页每局完成后自动发送原问题和结果，直到断开或到期。解读只在内存中保留。刷新并恢复原连接后，可从本机记录查看本次会话的解读。Agent 可能使用云端模型。历史、导入和重播不会自动发送。
 
-Agent 需要能运行本机命令并持续等待。刷新同一标签页会尝试恢复连接。Windows 需已有兼容的 [WSL 环境](docs/usage.md#新机--first-use)。远程 Agent 或无法授权时，仍可用**复制给 AI**。网页无需账户，也不内置模型。
+Agent 需要能运行本机命令并持续等待。刷新同一标签页会尝试恢复连接。详见[首次连接与本机信任](docs/usage.md#新机--first-use)。远程 Agent 或无法授权时，仍可用**复制给 AI**。网页无需账户，也不内置模型。
 
 ## 命令行与开发
 

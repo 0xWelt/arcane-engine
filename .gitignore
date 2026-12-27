@@ -30,3 +30,4 @@ dist-ssr
 
 # Per-task git worktrees live inside the repo and stay out of commits.
 .worktrees/
+/native/target/

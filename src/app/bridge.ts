@@ -11,9 +11,10 @@ import {
   type Invitation,
 } from '../lib/channel.ts';
 
-declare const __ARCANE_EDITION__: string;
+declare const __ARCANE_PORT__: number;
 export { createInvitation };
-const base = 'http://127.0.0.1:' + PORT;
+const base =
+  'http://127.0.0.1:' + (typeof __ARCANE_PORT__ === 'undefined' ? PORT : __ARCANE_PORT__);
 
 async function post(path: string, body: unknown, signal?: AbortSignal) {
   const res = await fetch(base + path, {
@@ -46,14 +47,27 @@ export async function send(
   return openBox(key, 'response ' + path + ' ' + message.iv, response);
 }
 
-export async function welcome(invite: Invitation, signal: AbortSignal, peer?: string) {
+export async function welcome(
+  invite: Invitation,
+  signal: AbortSignal,
+  peer?: string,
+  edition = '',
+  pin?: (key: string) => void,
+) {
   const nonce = crypto.randomUUID();
+  const version = edition ? 'arcane-native-v1' : BRIDGE_VERSION;
   let raw;
   try {
-    raw = await post('/hello', { nonce }, signal);
+    raw = await post(
+      '/hello',
+      edition ? { nonce, publicKey: invite.publicKey, version, edition, resume: peer } : { nonce },
+      signal,
+    );
+    if (raw?.error === 'INCOMPATIBLE') throw new Error('Incompatible bridge');
+    if (raw?.error === 'OTHER_SESSION') throw new Error('Different session');
   } catch (error) {
     // A refused connection and a denied browser permission both surface as TypeError.
-    // Retry only the empty greeting. Never probe a different address or send a reading here.
+    // Retry only the public greeting. Never probe a different address or send a reading here.
     if (error instanceof TypeError && !signal.aborted) return null;
     throw error;
   }
@@ -66,12 +80,15 @@ export async function welcome(invite: Invitation, signal: AbortSignal, peer?: st
     !/^[\w-]{24,}$/.test(raw.proof.data)
   )
     throw new Error('Unexpected service');
-  const key = await sharedKey(invite, raw.publicKey, location.origin);
+  const context = edition
+    ? ['native-v1', location.origin, invite.publicKey, raw.publicKey].join('\n')
+    : location.origin;
+  const key = await sharedKey(invite, raw.publicKey, context);
   if (peer && peer !== raw.publicKey) throw new Error('Different session');
   const proof = await openBox(key, 'hello ' + nonce, raw.proof).catch(() => {
     throw new Error('Different session');
   });
-  if (proof.version !== BRIDGE_VERSION || typeof proof.active !== 'boolean')
+  if (proof.version !== version || typeof proof.active !== 'boolean')
     throw new Error('Incompatible bridge');
   if (
     !isAgent(proof.agent) ||
@@ -80,21 +97,17 @@ export async function welcome(invite: Invitation, signal: AbortSignal, peer?: st
   )
     throw new Error('Invalid session');
   if (proof.expires <= Date.now()) return 'expired' as const;
+  if (proof.edition !== (edition || undefined)) throw new Error('Incompatible bridge');
+  if (edition && proof.active !== !!peer) throw new Error('Different session');
+  if (edition) pin?.(raw.publicKey);
   if (proof.waiting !== true) return null;
-  // Absence identifies the original full-record CLI. Never downgrade a mismatched bridge.
-  const edition = proof.edition;
-  if (
-    edition !== undefined &&
-    (typeof __ARCANE_EDITION__ === 'undefined' || edition !== __ARCANE_EDITION__)
-  )
-    throw new Error('Incompatible bridge');
-  const materials = edition ? new (await import('./materials.ts')).Materials() : undefined;
+  const materials = edition ? new (await import('./materials.ts')).NativeMaterials() : undefined;
   // The browser can lose the response after the server has committed activation.
   // Seal its exact release before sending. pagehide cannot wait for Web Crypto.
   const activation = await seal(key, 'request /activate', {
-    version: BRIDGE_VERSION,
+    version,
     scope: READING_SCOPE,
-    edition,
+    edition: edition || undefined,
   });
   const close = await seal(
     key,
@@ -139,11 +152,20 @@ export async function welcome(invite: Invitation, signal: AbortSignal, peer?: st
   }
   if (
     ready.ready !== true ||
-    ready.version !== BRIDGE_VERSION ||
+    ready.version !== version ||
     ready.scope !== READING_SCOPE ||
-    ready.edition !== edition
+    ready.edition !== (edition || undefined)
   )
     throw new Error('Activation failed');
+  if (edition) {
+    try {
+      const status = await send(key, '/status', null, signal);
+      if (status.waiting !== true || status.id !== null) throw new Error('No stream');
+    } catch (error) {
+      release();
+      throw error;
+    }
+  }
   // A browser permission prompt can outlive even a successful activation.
   if (proof.expires <= Date.now()) return 'expired' as const;
   return connection;

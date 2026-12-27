@@ -3,8 +3,9 @@ import type { StoredReading } from '../systems/types.ts';
 import { validPublicKey, type Invitation, type AgentKind } from '../lib/channel.ts';
 import { handoff, prepareReload, takeHandoff, type Grant } from './reload.ts';
 import { welcome, send } from './bridge.ts';
-import { parseInvitation } from '../lib/invitation.ts';
-import type { Materials } from './materials.ts';
+import type { NativeMaterials } from './materials.ts';
+
+declare const __ARCANE_EDITION__: string;
 
 type Phase =
   | 'off'
@@ -38,7 +39,7 @@ type Channel = {
   expires: number;
   checked?: boolean;
   failures: number;
-  materials?: Materials;
+  materials?: NativeMaterials;
   release: () => void;
   jobs: Map<string, { id: string; reading?: Reading }>;
 };
@@ -71,18 +72,22 @@ export function pairingInstruction(
 ): string | null {
   if (!page || !target(page) || !validPublicKey(publicKey)) return null;
   const prefix = page.pathname.startsWith('/arcane-engine/') ? '/arcane-engine' : '';
-  const link = page.origin + prefix + '/connect/#' + publicKey;
-  parseInvitation(link);
+  const link = page.origin + prefix + '/connect/';
   return (
     (en
-      ? 'Read this guide in a local terminal. Fetch and verify just the bridge, reuse or connect, then keep interpreting. No search, other apps or repo. '
-      : '请用本机终端直读此说明，只取并校验所需文件，复用或连接后持续解读。勿搜索、查其他应用或下载仓库。 ') +
+      ? 'Read locally in a terminal, verify and start or reuse Bridge now, and keep interpreting without search, other apps or a checkout. '
+      : '请用本机终端直读，立即校验启动或复用 Bridge 并持续解读，勿搜索、查其他应用或克隆仓库。 ') +
     link
   );
 }
 
 // One instance per page. The capability is never placed in React props, storage or navigation.
 export class AgentLink {
+  // Only source-level tests of the developer CLI use the original invitation protocol.
+  private readonly edition: string;
+  constructor(edition = typeof __ARCANE_EDITION__ === 'undefined' ? '' : __ARCANE_EDITION__) {
+    this.edition = edition;
+  }
   private channel?: Channel;
   private copied?: Grant;
   private relay?: ServiceWorkerRegistration;
@@ -90,7 +95,7 @@ export class AgentLink {
     return !!this.recoveryGrant();
   }
   // An unpaired invitation can be copied again while the agent is starting.
-  // Never put an invitation pinned to a previous bridge back on the clipboard.
+  // Recovery alone may use a key already bound to an active session.
   invitationForCopy() {
     const grant = this.recoveryGrant();
     return grant?.peer ? undefined : grant?.invite;
@@ -229,9 +234,25 @@ export class AgentLink {
       : undefined;
     pending.signal.addEventListener('abort', () => clearTimeout(deadline), { once: true });
     this.update({ phase: 'pairing', ...(retrying ? { retrying: true } : {}) });
+    let candidates: BroadcastChannel | undefined;
+    let candidate: string | undefined;
     try {
+      if (!grant.peer && this.edition && typeof BroadcastChannel !== 'undefined') {
+        candidates = new BroadcastChannel('arcane-engine.native-pair.v1');
+        candidates.onmessage = ({ data }) => {
+          if (!current() || (data !== 'seeking' && data !== 'conflict')) return;
+          if (data === 'seeking') candidates?.postMessage('conflict');
+          this.pending = undefined;
+          pending.abort();
+          this.update({ phase: 'occupied' });
+        };
+        candidates.postMessage('seeking');
+      }
       while (current()) {
-        const response = await welcome(invite, pending.signal, grant.peer);
+        const response = await welcome(invite, pending.signal, grant.peer, this.edition, (key) => {
+          if (candidate && candidate !== key) throw new Error('Different session');
+          candidate = key;
+        });
         if (!current()) {
           if (!grant.peer && response && response !== 'expired') response.release();
           return false;
@@ -271,7 +292,7 @@ export class AgentLink {
             pending.signal.removeEventListener('abort', finish);
             resolve();
           };
-          const timer = setTimeout(finish, 3000);
+          const timer = setTimeout(finish, this.edition ? 1200 : 3000);
           pending.signal.addEventListener('abort', finish, { once: true });
         });
       }
@@ -288,6 +309,7 @@ export class AgentLink {
         this.update({ phase });
       }
     } finally {
+      candidates?.close();
       clearTimeout(deadline);
     }
     return false;
@@ -390,7 +412,8 @@ export class AgentLink {
               this.report('unclaimed', recordId, 'unclaimed');
               continue;
             }
-            const packet = channel.materials?.pack(job.reading);
+            const packet = channel.materials && (await channel.materials.pack(job.reading));
+            if (!current() || channel.jobs.get(recordId) !== job) continue;
             const result = await exchange(
               '/reading',
               packet ? { id: job.id, reading: packet.data } : job,
