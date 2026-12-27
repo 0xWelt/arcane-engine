@@ -1,0 +1,14 @@
+{
+  "version": "1.0.0",
+  "sourceCommit": "6b6e5af11077e024edabb43d1ef503e1996037a1",
+  "artifactRun": 52076607497,
+  "edition": "native-v1-4ubLMki_plLNqJQSQWQeBGnaiZvlj3lTOfiUGB6ckCo",
+  "assets": {
+    "linux-aarch64": "f9631de7ddbd26b6edf55466673d67b63e7d5d60d834e7f9ddafdb8aa93a476c",
+    "linux-x86_64": "4dd6d1d6f896d3622d24d36db93e339dfc10e3ab2ce299c2df77893cbc566667",
+    "macos-aarch64": "b7700d9f425b77716cd1b6dfca002a85b8b8b70cf11f827f489e0533226002a5",
+    "macos-x86_64": "252ed32dac0b91ab052a2e8850738f1d6bcfebba34eb1fc610300b69010702f8",
+    "windows-aarch64.exe": "26952f30855000d7245983049a2c2d9ca3c13c353073f1feb825f863e331e4ff",
+    "windows-x86_64.exe": "aa364cb1a2d6cd6a06b92a252814c8f085a8d867b7fe4657d12559580f109e7d"
+  }
+}

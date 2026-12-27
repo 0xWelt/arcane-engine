@@ -112,7 +112,7 @@ it('never announces a connection if the authenticated activation arrives at expi
   const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
   const paths: string[] = [];
   const phases: string[] = [];
-  const link = new AgentLink();
+  const link = new AgentLink('');
   link.subscribe(() => phases.push(link.snapshot().phase));
   try {
     vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
@@ -173,7 +173,7 @@ it('rejects a legacy activation receipt before sending any reading', async () =>
       }),
     );
   });
-  const link = new AgentLink();
+  const link = new AgentLink('');
   expect(await link.connect(tab)).toBe(false);
   expect(link.snapshot()).toEqual({ phase: 'invalid' });
   expect(paths).toEqual(['/hello', '/activate']);
@@ -186,7 +186,7 @@ it.each(['pagehide', 'network'])(
     const tab = await createInvitation();
     const peer = await createInvitation();
     const key = await sharedKey(peer, tab.publicKey, origin);
-    const link = new AgentLink();
+    const link = new AgentLink('');
     let activation = '';
     let synchronous = false;
     const releases: RequestInit[] = [];
@@ -254,7 +254,7 @@ it('fails closed on an incompatible bridge edition before activation', async () 
       }),
     });
   });
-  const link = new AgentLink();
+  const link = new AgentLink('');
   expect(await link.connect(tab)).toBe(false);
   expect(link.snapshot().phase).toBe('incompatible');
   expect(paths).toEqual(['/hello']);
@@ -279,7 +279,7 @@ it('distinguishes an authenticated old protocol from an unknown service and a di
       }),
     });
   });
-  const link = new AgentLink();
+  const link = new AgentLink('');
   expect(await link.connect(tab)).toBe(false);
   expect(link.snapshot().phase).toBe('invalid');
   expect(await link.connect(tab)).toBe(false);
@@ -308,7 +308,7 @@ it.each([
         }),
     );
     vi.stubGlobal('fetch', fetch);
-    const tab = new AgentLink();
+    const tab = new AgentLink('');
     expect(await tab.connect(await createInvitation())).toBe(false);
     expect(tab.snapshot().phase).toBe('invalid');
     expect(fetch).toHaveBeenCalledTimes(1);

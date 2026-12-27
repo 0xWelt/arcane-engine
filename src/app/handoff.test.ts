@@ -123,18 +123,14 @@ it('expires locally and ignores stale status responses for another request', asy
   expect(fetch).toHaveBeenCalledTimes(4);
 });
 
-it('copies just a sentence and a fragment on matching official and preview routes', () => {
+it('copies just one sentence and the fixed link on matching official and preview routes', () => {
   for (const en of [true, false]) {
     for (const path of ['/arcane-engine/', '/arcane-engine/zhouyi', '/arcane-engine/tarot/']) {
       const official = pairingInstruction({ ...page, pathname: path }, en, invite.publicKey);
-      const link = 'https://0xwelt.github.io/arcane-engine/connect/#' + invite.publicKey;
-      expect(official).toBe(
-        (en
-          ? 'Read this guide in a local terminal. Fetch and verify just the bridge, reuse or connect, then keep interpreting. No search, other apps or repo. '
-          : '请用本机终端直读此说明，只取并校验所需文件，复用或连接后持续解读。勿搜索、查其他应用或下载仓库。 ') +
-          link,
-      );
-      expect(parseInvitation(link).invite).toBe(invite.publicKey);
+      const link = 'https://0xwelt.github.io/arcane-engine/connect/';
+      expect(official?.split(' ').at(-1)).toBe(link);
+      expect(official).toContain(en ? 'terminal' : '本机终端');
+      expect(official).not.toMatch(/[?#]/);
     }
     for (const [port, path] of [
       [43817, '/arcane-engine/tarot'],
@@ -145,7 +141,11 @@ it('copies just a sentence and a fragment on matching official and preview route
       const testPage = new URL('http://127.0.0.1:' + port + path + '?test=never-copy#secret');
       const message = pairingInstruction(testPage, en, invite.publicKey);
       const link = message!.split(' ').at(-1)!;
-      expect(parseInvitation(link)).toEqual({ port, invite: invite.publicKey });
+      expect(link).toBe(
+        testPage.origin +
+          (path.startsWith('/arcane-engine/') ? '/arcane-engine' : '') +
+          '/connect/',
+      );
       expect(message).not.toMatch(
         /node|--dev-port|github|never-copy|secret|https:|默认分支|default branch/,
       );
@@ -201,7 +201,7 @@ it('retries only the greeting while the agent starts and rejects an unrelated li
   vi.stubGlobal('fetch', fetch);
   const link = new AgentLink();
   const pending = link.connect(invite);
-  await vi.advanceTimersByTimeAsync(2999);
+  await vi.advanceTimersByTimeAsync(1199);
   expect(link.snapshot().phase).toBe('pairing');
   await vi.advanceTimersByTimeAsync(1);
   expect(await pending).toBe(false);

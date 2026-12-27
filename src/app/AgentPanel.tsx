@@ -89,8 +89,8 @@ export function AgentPanel({
       ? 'Incompatible bridge. Have your agent verify the current file and retry here after the old session ends.'
       : '桥接版本不兼容。请让 Agent 校验当前文件，旧会话结束后在此重试。',
     occupied: en
-      ? 'Could not verify this invitation with the responding bridge. Check the original connection before retrying.'
-      : '当前邀请无法验证响应的桥接程序。请核对原连接后重试。',
+      ? 'Another tab or session is waiting. Retry from one tab only.'
+      : '有其他标签页或会话正在连接。请只在一个标签页重试。',
   };
   const session = !!state.generation;
   const connected = session && phase === 'ready';
@@ -203,13 +203,6 @@ export function AgentPanel({
           {expanded &&
             (session ? (
               <div className="pair-state">
-                {connected && (
-                  <p>
-                    {en
-                      ? 'Each new reading and its question are shared until you disconnect or the session expires.'
-                      : '每局完成后自动发送原问题和结果，直到断开或到期。'}
-                  </p>
-                )}
                 <div className="actions">
                   <button
                     className="btn"
@@ -363,11 +356,18 @@ function PairGuide({
     <div className="pair-guide">
       {busy && <p>{en ? 'This reading has already started.' : '本局已开始。'}</p>}
       {!pairing && (
-        <p className="pair-help">
-          {en
-            ? 'Paste into your agent. Allow local access if prompted. This tab tries to reconnect on reload and shares each new question and result until disconnect or expiry.'
-            : '粘贴给 Agent，浏览器提示访问本机时请点允许。刷新本页会尝试恢复连接，每局完成后发送原问题和结果，直到断开或到期。'}
-        </p>
+        <div className="pair-help" id="pair-help">
+          <p>
+            {en
+              ? 'Paste the instructions into your agent. Allow local access if your browser asks.'
+              : '把指令粘贴给你的 Agent。如浏览器提示访问本机，请点允许。'}
+          </p>
+          <p>
+            {en
+              ? 'Readings are saved locally, shared only with your agent and never uploaded to Arcane Engine.'
+              : '记录保存在本机，只与你的 Agent 共享，不会上传到奥术引擎。'}
+          </p>
+        </div>
       )}
       {message && (
         <strong role="status">
@@ -378,8 +378,8 @@ function PairGuide({
       {slow && (
         <p role="status">
           {en
-            ? 'Still waiting for your agent. If access is blocked or the port is busy, you can cancel and copy your result instead.'
-            : '仍在等待 Agent 就绪。若无法授权或端口被占用，可中止连接并手动复制结果。'}
+            ? 'Still waiting. Check your agent for download, verification, permission or launch errors.'
+            : '仍在等待 Agent 就绪。请查看 Agent 是否提示下载、校验、授权或启动失败。'}
         </p>
       )}
       {!pairing && link.canRetryPair() && (
@@ -423,6 +423,7 @@ function PairGuide({
             <button
               type="button"
               className="btn"
+              aria-describedby="pair-help"
               aria-label={en ? 'Copy instructions' : '复制指令'}
               disabled={!instruction || copying}
               onClick={copy}

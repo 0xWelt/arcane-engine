@@ -662,8 +662,8 @@ it.each(['button', 'manual', 'retry', 'late'] as const)(
     await elapse(9000);
     await click('连接本地 Agent');
     const field = getByRole(document.body, 'textbox', { name: '启动指令' }) as HTMLTextAreaElement;
-    expect(field.value).toContain(replacement.publicKey);
-    expect(field.value).not.toBe(clipboard.mock.calls[0][0]);
+    expect(field.value).not.toContain(replacement.publicKey);
+    expect(field.value).toBe(clipboard.mock.calls[0][0]);
     expect(welcome).toHaveBeenCalledTimes(1);
     if (action === 'late') {
       let resolve!: () => void;
@@ -793,13 +793,13 @@ it.each(['zh-Hans', 'en'])(
     const initial = (
       getByRole(document.body, 'textbox', { name: instructions }) as HTMLTextAreaElement
     ).value;
-    expect(initial).toContain('http://127.0.0.1:43268/connect/#');
+    expect(initial).toContain('http://127.0.0.1:43268/connect/');
     expect(document.querySelector('.agent-panel')?.textContent).not.toMatch(/Mac|Linux|Windows/);
     expect(service.paths).toEqual([]);
     await click(copy);
     const command = clipboard.mock.calls[0][0];
     expect(command).toBe(initial);
-    expect(command).toContain('http://127.0.0.1:43268/connect/#');
+    expect(command).toContain('http://127.0.0.1:43268/connect/');
     const text = getByRole(document.body, 'textbox', { name: instructions }) as HTMLTextAreaElement;
     expect(document.activeElement === text).toBe(true);
     expect(text.value.slice(text.selectionStart, text.selectionEnd)).toBe(command);
@@ -809,6 +809,12 @@ it.each(['zh-Hans', 'en'])(
       /cloud model|Only the next question|云端模型|仅发送下一局/,
     );
     expect(panel.textContent).toContain(en ? 'Allow local access' : '请点允许');
+    expect(panel.textContent).toContain(en ? 'shared only with your agent' : '只与你的 Agent 共享');
+    expect(panel.textContent).toContain(
+      en ? 'never uploaded to Arcane Engine.' : '不会上传到奥术引擎。',
+    );
+    expect(button(copy).getAttribute('aria-describedby')).toBe('pair-help');
+    expect(command).not.toMatch(/共享|uploaded/);
     expect(panel.textContent).toContain(en ? 'Copy failed' : '复制失败');
     expect(command).not.toContain('NeverShareThisDraft');
     expect(location.href).not.toContain('NeverShareThisDraft');
@@ -827,7 +833,7 @@ it('does not cancel a cast when Escape belongs to an open dialog', async () => {
   await act(() => user.type(getByRole(document.body, 'textbox', { name: /所问/ }), '保留本局'));
   await click('洗牌选牌');
   await click('已连接 · Codex');
-  expect(document.body.textContent).toContain('直到断开或到期');
+  expect(document.body.textContent).not.toContain('直到断开或到期');
   await act(() => user.keyboard('{Escape}'));
   const modal = document.querySelector('dialog[open]') as HTMLDialogElement | null;
   if (modal) act(() => modal.close());
@@ -847,7 +853,7 @@ it.each([true, false])(
     const text = getByRole(document.body, 'textbox', {
       name: en ? 'Agent instructions' : '启动指令',
     }) as HTMLTextAreaElement;
-    expect(text.value).toContain('http://127.0.0.1:43268/connect/#');
+    expect(text.value).toContain('http://127.0.0.1:43268/connect/');
     expect(text.value).not.toMatch(/Pairing code|配对码/);
     act(() => {
       text.focus();
@@ -869,7 +875,7 @@ it.each([true, false])(
     expect(button(en ? 'Connected · Codex' : '已连接 · Codex')).toBeTruthy();
     await click(en ? '简体中文' : 'English');
     await click(en ? '已连接 · Codex' : 'Connected · Codex');
-    expect(document.body.textContent).toContain(
+    expect(document.body.textContent).not.toContain(
       en ? '自动发送原问题和结果' : 'Each new reading and its question',
     );
     await click(en ? '断开连接' : 'Disconnect');
@@ -1124,7 +1130,7 @@ it.each(['zh-Hans', 'en'])(
     }) as HTMLTextAreaElement;
     const shown = field.value;
     expect(shown.match(/https?:\/\/\S+/g)).toEqual([
-      'https://0xwelt.github.io/arcane-engine/connect/#' + 'B' + 'a'.repeat(86),
+      'https://0xwelt.github.io/arcane-engine/connect/',
     ]);
     expect(shown).not.toMatch(/--dev-port|never-copy|ignored|codeload|raw\.githubusercontent/);
     act(() => {
@@ -1191,7 +1197,7 @@ it.each(['timer', 'focus', 'pageshow', 'visibilitychange', 'click', 'rebuild', '
     await click(trigger);
     expect(button(retry)).toBeTruthy();
     const field = () => document.querySelector<HTMLTextAreaElement>('#pair-text')!;
-    expect(field().value).toContain(fresh.publicKey);
+    expect(field().value).not.toContain(fresh.publicKey);
     const candidate = field().value;
     let resolve!: () => void;
     if (event === 'copying') {

@@ -46,7 +46,9 @@ async function start(dev = false, timeout = 40) {
   globalThis.location = page;
   const invite = await createInvitation();
   const guide = pairingInstruction(page, false, invite.publicKey);
-  const { invite: publicKey, port } = parseInvitation(guide.split(' ').at(-1));
+  const { invite: publicKey, port } = parseInvitation(
+    guide.split(' ').at(-1) + '#' + invite.publicKey,
+  );
   assert(!guide.includes(question));
   assert.equal(publicKey, invite.publicKey);
   assert.equal(port, dev ? Number(page.port) : undefined);
