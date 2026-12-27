@@ -19,9 +19,9 @@ AI 驱动的模块化占卜引擎。一种占卜体系一个模块。用代码�
 
 ## 在同一网页看解读
 
-在[官网](https://0xwelt.github.io/arcane-engine/)点**未连接**，再点**复制指令**，粘贴给本机 Agent。它会匿名获取一次[仓库](https://github.com/0xWelt/arcane-engine)默认分支，按其中的[指引](.agents/skills/arcane-engine/SKILL.md)操作，用 Node.js 运行源码。无需预装 Skill、Git 或构建工具，也不用回填配对码。
+在[官网](https://0xwelt.github.io/arcane-engine/)点**连接本地 Agent**，再点**复制指令**，粘贴给本机 Agent。它会匿名获取一次[仓库](https://github.com/0xWelt/arcane-engine)默认分支，按其中的[指引](.agents/skills/arcane-engine/SKILL.md)操作，用 Node.js 运行源码。无需预装 Skill、Git 或构建工具，也不用回填配对码。
 
-保持窗口打开，按意愿允许本机访问。看到**已连接 · Codex** 或其他工具名称后，亲手完成下一局。启动指令不含问题，完成后才发送这一局记录和原问题。Agent 会结合牌位或卦爻回应所问，解读显示在原页面。再问一局前请断开重连。Agent 可能使用云端模型，网页不会发送历史。
+保持窗口打开，按意愿允许本机访问。看到**已连接 · Codex** 或其他工具名称后，可连续起卦、抽牌或切换房间，无需等上一局解读。启动指令不含问题。本页每局完成后自动发送原问题和结果，直到断开或到期。每份解读仅保留在本页内存中，可从本机记录查看。Agent 可能使用云端模型。历史、导入和重播不会自动发送。
 
 Agent 需要能运行本机命令并持续等待。缺少 Node.js 时，可由 Agent 征得同意后准备经核验的临时运行时。远程 Agent 或无法授权时，仍可用**复制给 AI**。网页无需账户，也不内置模型。
 

@@ -12,7 +12,7 @@ import {
 export { createInvitation };
 const base = 'http://127.0.0.1:' + PORT;
 
-async function post(path: string, body: unknown, signal: AbortSignal) {
+async function post(path: string, body: unknown, signal?: AbortSignal) {
   const res = await fetch(base + path, {
     method: 'POST',
     mode: 'cors',
@@ -23,6 +23,7 @@ async function post(path: string, body: unknown, signal: AbortSignal) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
     signal,
+    keepalive: path === '/disconnect',
   });
   if (!res.ok || res.headers.get('content-type') !== 'application/json')
     throw new Error('Unexpected service');
@@ -63,9 +64,31 @@ export async function welcome(invite: Invitation, signal: AbortSignal) {
     throw new Error('Invalid session');
   if (proof.expires <= Date.now()) return 'expired' as const;
   if (proof.waiting !== true) return null;
-  const ready = await send(key, '/activate', { scope: READING_SCOPE }, signal);
+  // The browser can lose the response after the server has committed activation.
+  // Seal its exact release before sending. pagehide cannot wait for Web Crypto.
+  const activation = await seal(key, 'request /activate', { scope: READING_SCOPE });
+  const close = await seal(key, 'request /disconnect', { activation: activation.iv });
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    void post('/disconnect', close).catch(() => {});
+  };
+  signal.throwIfAborted();
+  signal.addEventListener('abort', release, { once: true });
+  let ready;
+  try {
+    const response = await post('/activate', activation, signal);
+    ready = await openBox(key, 'response /activate ' + activation.iv, response);
+    signal.throwIfAborted();
+  } catch (error) {
+    release();
+    throw error;
+  } finally {
+    signal.removeEventListener('abort', release);
+  }
   if (ready.ready !== true || ready.scope !== READING_SCOPE) throw new Error('Activation failed');
   // A browser permission prompt can outlive even a successful activation.
   if (proof.expires <= Date.now()) return 'expired' as const;
-  return { key, agent: proof.agent, expires: proof.expires as number };
+  return { key, release, agent: proof.agent, expires: proof.expires as number };
 }

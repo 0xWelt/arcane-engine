@@ -12,5 +12,5 @@ export async function send(_key: CryptoKey, path: string, body: unknown, signal:
 }
 export async function welcome(_invite: unknown, signal: AbortSignal) {
   const response = await send(invite.privateKey, '/hello', null, signal);
-  return response && { key: invite.privateKey, agent: 'codex', ...response };
+  return response && { key: invite.privateKey, release: () => {}, agent: 'codex', ...response };
 }

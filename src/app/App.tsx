@@ -44,30 +44,15 @@ export function App() {
   const askingAgain = useRef(false);
   const [link] = useState(() => new AgentLink());
   const agent = useSyncExternalStore(link.subscribe, link.snapshot);
-  const [linked, setLinked] = useState<StoredReading | null>(null);
   const [settings, setSettings] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [deletion, setDeletion] = useState<'cleared' | 'failed' | null>(null);
-  const [attempt, setAttempt] = useState<AgentState | null>(null);
-  // Replies belong to this page only. Keep them out of history, exports and future pairings.
-  const [answers, setAnswers] = useState(
-    () => new Map<string, Pick<AgentState, 'answer' | 'agent'>>(),
-  );
+  const [busy, setBusy] = useState(false);
   const locale = useLocale();
   const en = locale === 'en';
   const route = useMemo(() => parseRoute(pathname, base), [pathname, base]);
   const routeKey = route.kind === 'system' ? route.id : route.kind;
   const system = route.kind === 'system' ? systemById(route.id) : undefined;
-
-  useEffect(
-    () =>
-      link.subscribe(() => {
-        const { recordId, answer, phase, agent } = link.snapshot();
-        if (phase === 'answered' && recordId && answer)
-          setAnswers((previous) => new Map(previous).set(recordId, { answer, agent }));
-      }),
-    [link],
-  );
 
   useEffect(() => {
     const onPop = () => {
@@ -79,7 +64,12 @@ export function App() {
       resetVisit();
     };
     window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
+    window.addEventListener('pagehide', link.leave);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('pagehide', link.leave);
+      link.leave();
+    };
   }, [base, link]);
 
   useLayoutEffect(() => {
@@ -136,7 +126,6 @@ export function App() {
     const next: StoredReading = { ...draft, id: crypto.randomUUID() };
     setDeletion(null);
     link.submit(next, ticket);
-    if (link.snapshot().recordId === next.id) setLinked(next);
     setRecord(next);
     replaceHistory([next, ...currentHistory.current]);
   }
@@ -157,15 +146,7 @@ export function App() {
       return;
     }
     setDeletion(null);
-    if (linked?.id === id) {
-      setLinked(null);
-      if (link.snapshot().recordId === id) link.removeRecord();
-    }
-    setAnswers((current) => {
-      const map = new Map(current);
-      map.delete(id);
-      return map;
-    });
+    link.removeRecord(id);
     currentHistory.current = currentHistory.current.filter((item) => item.id !== id);
     setHistory(currentHistory.current);
     if (record?.id === id) resetVisit();
@@ -176,22 +157,13 @@ export function App() {
       setDeletion('failed');
       return;
     }
-    setLinked(null);
     link.removeRecord();
-    setAnswers(new Map());
     setDeletion('cleared');
     currentHistory.current = [];
     setHistory([]);
     resetVisit();
   }
 
-  const answer = record && answers.get(record.id);
-  const linkedSystem =
-    linked && linked.id === agent.recordId ? systemName(linked.systemId, locale) : undefined;
-  const readingState: AgentState =
-    record && answer && record.id !== agent.recordId
-      ? { phase: 'answered', recordId: record.id, ...answer }
-      : agent;
   return (
     <div className="desk">
       <TopBar
@@ -199,13 +171,9 @@ export function App() {
           <AgentPanel
             key={visit}
             state={agent}
-            linkedSystem={linkedSystem}
             link={link}
             onExpanded={setConnecting}
-            busy={!!attempt}
-            sharingNow={
-              !!attempt?.generation && attempt.generation === agent.generation && !agent.recordId
-            }
+            busy={busy}
           />
         }
         onHistory={() => setArchive(true)}
@@ -218,24 +186,6 @@ export function App() {
         onNavigate={navigate}
         onScheme={setChoice}
       />
-      {linked && linkedSystem && linked.id !== record?.id && (
-        <div className="linked-note">
-          {agent.generation && (
-            <span>
-              {record && !answer
-                ? en
-                  ? 'This connection did not send the current reading. Use Copy for AI to get an interpretation without starting over.'
-                  : '本次连接未发送当前记录。点「复制给 AI」即可请 AI 解读，无需重抽。'
-                : en
-                  ? 'This connection is for a previous reading. Reconnect before starting another.'
-                  : '当前连接仅用于之前的一局。新局开始前请断开重连。'}
-            </span>
-          )}
-          <button type="button" onClick={() => openRecord(linked)}>
-            {en ? 'Return to linked reading' : '返回关联局'} · {linkedSystem}
-          </button>
-        </div>
-      )}
       {deletion === 'cleared' && (
         <p className="session-note" role="status">
           {en ? 'Local history cleared.' : '已清空本机历史。'}
@@ -266,9 +216,9 @@ export function App() {
               askingAgain.current = true;
               resetVisit();
             }}
-            agent={readingState}
+            agent={(record && link.reading(record.id)) || agent}
             link={link}
-            onBusy={(busy) => setAttempt(busy ? link.snapshot() : null)}
+            onBusy={setBusy}
             onComplete={onComplete}
           />
         </CuePaused>
