@@ -10,11 +10,11 @@ function start(
   seconds: number,
   invite: string,
   agent: AgentKind,
+  standalone?: URL,
 ): Promise<{ session: string; expires: number }> {
-  const entry = new URL(
-    import.meta.url.endsWith('.ts') ? './server.ts' : './server.js',
-    import.meta.url,
-  );
+  const entry =
+    standalone ??
+    new URL(import.meta.url.endsWith('.ts') ? './full.ts' : './server.js', import.meta.url);
   if (process.platform === 'win32' || !existsSync(entry))
     throw new Error('Build on macOS or Linux first');
   return new Promise((resolve, reject) => {
@@ -96,7 +96,11 @@ async function waitForReadings(session: string, write: (text: string) => unknown
   throw new Error('Stream ended');
 }
 
-export async function agentCommand(args: string[], write: (text: string) => unknown) {
+export async function agentCommand(
+  args: string[],
+  write: (text: string) => unknown,
+  standalone?: URL,
+) {
   const [command, id, request] = args;
   if (command === 'connect') {
     let seconds = 900;
@@ -126,14 +130,14 @@ export async function agentCommand(args: string[], write: (text: string) => unkn
       else throw new Error();
     }
     if (!invite) throw new Error('Invitation required');
-    const info = await start(origin, seconds, invite, agent);
+    const info = await start(origin, seconds, invite, agent, standalone);
     try {
       await write(JSON.stringify(info) + '\n');
     } catch (error) {
       await call(info.session, '/cancel');
       throw error;
     }
-    return;
+    return info;
   }
   if (args.length !== (command === 'reply' || command === 'status' ? 3 : 2)) throw new Error();
   if (command === 'wait') {
@@ -148,4 +152,16 @@ export async function agentCommand(args: string[], write: (text: string) => unkn
   } else if (command === 'cancel') {
     await write(JSON.stringify(await call(id, '/cancel')) + '\n');
   } else throw new Error();
+}
+
+export function writeOutput(text: string) {
+  return new Promise<void>((resolve, reject) => {
+    // A failed write invokes its callback and then emits an error (e.g. EPIPE).
+    process.stdout.once('error', reject);
+    process.stdout.write(text, (error) => {
+      if (error) return reject(error);
+      process.stdout.off('error', reject);
+      resolve();
+    });
+  });
 }

@@ -13,7 +13,7 @@ import {
   type AgentKind,
   type Box,
 } from '../lib/channel.ts';
-import { importReading, type Reading, MAX_BYTES } from '../lib/record.ts';
+import { type Reading, MAX_BYTES } from '../lib/record.ts';
 import { directory, socketPath, requestId, jsonBody, officialOrigin } from './protocol.ts';
 
 function respond(res: ServerResponse, status: number, body: unknown = null) {
@@ -38,7 +38,18 @@ function listener(handle: (req: IncomingMessage, res: ServerResponse) => Promise
 }
 const secret = () => randomBytes(32).toString('base64url');
 
-async function serve(origin: string, seconds: number, invite: string, kind: AgentKind) {
+interface Receiver {
+  edition?: string;
+  read: (data: unknown) => Reading;
+  prepare: (reading: Reading) => { fields: object; commit?: () => void };
+}
+async function serve(
+  origin: string,
+  seconds: number,
+  invite: string,
+  kind: AgentKind,
+  receiver: Receiver,
+) {
   if (!isAgent(kind)) throw new Error('Unknown agent');
   const identity = await createInvitation();
   const key = await sharedKey(identity, invite, origin);
@@ -59,7 +70,7 @@ async function serve(origin: string, seconds: number, invite: string, kind: Agen
   // response can never enqueue a duplicate, even after a reply.
   const records = new Map<string, Entry>();
   let waiter: ServerResponse | undefined;
-  let delivery: { entry: Entry; receipt: string } | undefined;
+  let delivery: { entry: Entry; receipt: string; commit?: () => void } | undefined;
   let abandoned: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
 
@@ -87,7 +98,10 @@ async function serve(origin: string, seconds: number, invite: string, kind: Agen
       case '/ack': {
         if (!waiter || !delivery || body.receipt !== delivery.receipt) return respond(res, 409);
         const received = req.url === '/ack';
-        if (received) delete delivery.entry.reading;
+        if (received) {
+          delivery.commit?.();
+          delete delivery.entry.reading;
+        }
         delivery = undefined;
         if (received) deliver();
         else waiter.end();
@@ -124,8 +138,9 @@ async function serve(origin: string, seconds: number, invite: string, kind: Agen
     for (const [id, entry] of records) {
       if (!entry.reading) continue;
       // Only one frame can be in flight. Its live stream and unique receipt own the ACK.
-      delivery = { entry, receipt: secret() };
-      const request = { id, reading: entry.reading };
+      const { fields, commit } = receiver.prepare(entry.reading);
+      delivery = { entry, receipt: secret(), commit };
+      const request = { id, ...fields };
       waiter.write(JSON.stringify({ request, receipt: delivery.receipt }) + '\n');
       return;
     }
@@ -168,6 +183,7 @@ async function serve(origin: string, seconds: number, invite: string, kind: Agen
       const proof = await seal(key, 'hello ' + nonce, {
         expires,
         agent: kind,
+        edition: receiver.edition,
         waiting: listening(),
       });
       return respond(res, 200, { publicKey: identity.publicKey, proof });
@@ -185,14 +201,15 @@ async function serve(origin: string, seconds: number, invite: string, kind: Agen
         activation ||
         !listening() ||
         body?.scope !== READING_SCOPE ||
-        Object.keys(body).length !== 1
+        body.edition !== receiver.edition ||
+        Object.keys(body).length !== (receiver.edition ? 2 : 1)
       )
         return respond(res, 409);
       activation = packet.iv;
       // A keepalive release may arrive before activation or never leave the tab.
       // Allow the initial 4s poll and its 90s permission prompt, then free the port.
       confirmation = setTimeout(close, 100000);
-      return success({ ready: true, scope: READING_SCOPE });
+      return success({ ready: true, scope: READING_SCOPE, edition: receiver.edition });
     }
     if (!activation) return respond(res, 403);
     if (req.url === '/disconnect' && (body === null || body?.activation === activation)) {
@@ -222,7 +239,7 @@ async function serve(origin: string, seconds: number, invite: string, kind: Agen
       body.reading?.schemaVersion !== 1
     )
       return respond(res, 400);
-    const reading = importReading(body.reading);
+    const reading = receiver.read(body.reading);
     if (!reading.question.trim()) return respond(res, 422);
     clearTimeout(confirmation);
     const fingerprint = createHash('sha256').update(JSON.stringify(reading)).digest('hex');
@@ -263,27 +280,29 @@ async function serve(origin: string, seconds: number, invite: string, kind: Agen
   return { session, expires, close };
 }
 
-process.once(
-  'message',
-  ({
-    origin,
-    seconds,
-    invite,
-    agent,
-  }: {
-    origin: string;
-    seconds: number;
-    invite: string;
-    agent: AgentKind;
-  }) => {
-    void serve(origin, seconds, invite, agent)
-      .then(({ session, expires, close }) => {
-        if (!process.connected) return close();
-        process.send?.({ session, expires });
-      })
-      .catch((error: NodeJS.ErrnoException) => {
-        if (!process.send || !process.connected) process.exit(1);
-        process.send({ error: error.code ?? 'START_FAILED' }, () => process.exit(1));
-      });
-  },
-);
+export function listen(receiver: Receiver) {
+  process.once(
+    'message',
+    ({
+      origin,
+      seconds,
+      invite,
+      agent,
+    }: {
+      origin: string;
+      seconds: number;
+      invite: string;
+      agent: AgentKind;
+    }) => {
+      void serve(origin, seconds, invite, agent, receiver)
+        .then(({ session, expires, close }) => {
+          if (!process.connected) return close();
+          process.send?.({ session, expires });
+        })
+        .catch((error: NodeJS.ErrnoException) => {
+          if (!process.send || !process.connected) process.exit(1);
+          process.send({ error: error.code ?? 'START_FAILED' }, () => process.exit(1));
+        });
+    },
+  );
+}

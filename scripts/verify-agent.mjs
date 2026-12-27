@@ -12,6 +12,7 @@ import { welcome, send } from '../src/app/bridge.ts';
 import { AgentLink, pairingInstruction } from '../src/app/agent.ts';
 import { agentCommand } from '../src/local/commands.ts';
 import { directory } from '../src/local/protocol.ts';
+import { parseInvitation } from '../src/lib/invitation.ts';
 import { replayRecord } from '../src/lib/record.ts';
 
 const root = resolve(process.argv[2] ?? '.');
@@ -44,10 +45,20 @@ async function start(dev = false, timeout = 40) {
   globalThis.location = page;
   const invite = await createInvitation();
   const guide = pairingInstruction(page, false, invite.publicKey);
-  const command = guide.split('\n').find((line) => line.startsWith('node src/run-cli.ts connect '));
+  const { invite: publicKey, port } = parseInvitation(guide.split(' ').at(-1));
   assert(!guide.includes(question));
-  assert.equal(command.includes('--dev-port ' + page.port), dev);
-  const args = [...command.split(' ').slice(2), '--agent', 'codex', '--timeout', String(timeout)];
+  assert.equal(publicKey, invite.publicKey);
+  assert.equal(port, dev ? Number(page.port) : undefined);
+  const args = [
+    'connect',
+    '--invite',
+    publicKey,
+    ...(port ? ['--dev-port', String(port)] : []),
+    '--agent',
+    'codex',
+    '--timeout',
+    String(timeout),
+  ];
   const { session } = JSON.parse(cli(args));
   pending.add(session);
   assert.equal(statSync(directory(session)).mode & 0o077, 0);

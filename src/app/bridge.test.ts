@@ -214,3 +214,28 @@ it.each(['pagehide', 'network'])(
     ).toEqual({ activation });
   },
 );
+
+it('fails closed on an incompatible bridge edition before activation', async () => {
+  vi.stubGlobal('location', new URL(origin + '/arcane-engine/'));
+  const tab = await createInvitation();
+  const peer = await createInvitation();
+  const key = await sharedKey(peer, tab.publicKey, origin);
+  const paths: string[] = [];
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    paths.push(new URL(url).pathname);
+    const { nonce } = JSON.parse(init.body as string);
+    return json({
+      publicKey: peer.publicKey,
+      proof: await seal(key, 'hello ' + nonce, {
+        agent: 'local',
+        waiting: true,
+        expires: Date.now() + 60000,
+        edition: 'obsolete',
+      }),
+    });
+  });
+  const link = new AgentLink();
+  expect(await link.connect(tab)).toBe(false);
+  expect(link.snapshot().phase).toBe('invalid');
+  expect(paths).toEqual(['/hello']);
+});

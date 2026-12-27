@@ -19,7 +19,7 @@ AI 驱动的模块化占卜引擎。一种占卜体系一个模块。用代码�
 
 ## 在同一网页看解读
 
-在[官网](https://0xwelt.github.io/arcane-engine/)点**连接本地 Agent**，再点**复制指令**，粘贴给本机 Agent。它会匿名获取一次[仓库](https://github.com/0xWelt/arcane-engine)默认分支，按其中的[指引](.agents/skills/arcane-engine/SKILL.md)操作，用 Node.js 运行源码。无需预装 Skill、Git 或构建工具，也不用回填配对码。
+在[官网](https://0xwelt.github.io/arcane-engine/)点**连接本地 Agent**，再点**复制指令**，粘贴给本机 Agent。Agent 阅读[连接说明](https://0xwelt.github.io/arcane-engine/connect/)，用本机兼容的 Node.js 运行校验过的单文件 `bridge.js`。无需下载仓库、安装依赖、预装 Skill 或回填配对码。
 
 保持窗口打开，按意愿允许本机访问。看到**已连接 · Codex** 或其他工具名称后，可连续起卦、抽牌或切换房间，无需等上一局解读。启动指令不含问题。本页每局完成后自动发送原问题和结果，直到断开或到期。每份解读仅保留在本页内存中，可从本机记录查看。Agent 可能使用云端模型。历史、导入和重播不会自动发送。
 
