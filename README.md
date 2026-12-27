@@ -13,7 +13,7 @@ An AI-driven modular divination engine. Each divinatory system is a module. It p
 
 ## Read a result with your AI
 
-Open the [web desk](https://0xwelt.github.io/arcane-engine/) and ask one question. Throw three coins or enter two numbers for Zhouyi. For Tarot, choose one or three cards, positions and reversals. The desk supports English and Simplified Chinese, light and dark themes, and local history.
+Open the [web desk](https://0xwelt.github.io/arcane-engine/) and ask one question. For Zhouyi, throw three coins automatically or one line at a time. You can still import and replay earlier two-number readings. For Tarot, choose one or three cards, positions and reversals. The desk supports English and Simplified Chinese, light and dark themes, and local history.
 
 Choose **Copy for AI** and paste into your own AI. No skill or account is required. The copy includes the question saved with this reading. Under **More actions**, you can replay the reading or export JSON with or without the question. If clipboard access fails, select the text shown. Open a history entry or use **Import JSON** to see the same cast again.
 

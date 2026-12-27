@@ -2,6 +2,10 @@
 
 ## 桌面和对话 / Desk and chat
 
+网页上的周易新局使用三钱法。默认自动连掷六次，取消勾选后点「掷初爻」，再逐次点「再掷一爻」。从历史或 JSON 打开的两数旧局保留原方法和体用，点「再问一事」会回到三钱法。
+
+New Zhouyi readings on the desk use three coins. Leave **Throw all six in sequence** checked for automatic throws. For manual throws, uncheck it, choose **First throw**, then **Next throw** for each remaining line. Open an earlier two-number reading from History or import its JSON to see the original method and both trigrams (form and function). **New question** returns you to the three-coin method.
+
 在静态网页完成一次，点「复制给 AI」，把内容粘贴到你选择的 AI。复制会带上当前记录已有的原问题。匿名旧局保持匿名。剪贴板不可用时，手动复制选中的同一份文字。复制保留当前语言的提示、时间、方法、卦爻或牌位、当读和参照。点「更多操作」可重温仪式。导出 JSON 时可单独选择是否附上问题，文件保留记录原始语言。等待或收到解读后，复制入口移至「更多操作」。从「本机记录」选「导入 JSON」。导入成功会用新的本机 ID 打开，历史已满 40 条时仅在本页展示。损坏、版本未知或过大的文件不会覆盖记录。历史不可写或另一标签页已修改时，先导出再刷新。
 
 Use **Copy for AI** on the static desk. The copy includes the recorded question. Anonymous readings stay anonymous. If clipboard access fails, copy the same text manually. Copy uses the current language. Open **More actions** to replay or export JSON. Copy moves here while waiting for an interpretation and after receiving one. Export preserves the original language and lets you include or omit your question. Open **History** and choose **Import JSON** to open a fresh local entry. At 40 entries it opens in memory only. If history is unavailable or changed in another tab, export before refreshing. A failed import leaves the current result intact.

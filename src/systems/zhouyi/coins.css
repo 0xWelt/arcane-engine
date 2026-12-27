@@ -60,14 +60,6 @@
     opacity: 0.2;
   }
 }
-.number-preview {
-  padding: 18px;
-  background: #061c1cb8;
-  box-shadow: 0 0 50px 24px #061c1cb8;
-}
-.number-preview .hex-figure {
-  width: min(20cqh, 24cqw);
-}
 .line-table {
   display: flex;
   width: 92%;
@@ -207,9 +199,6 @@
 @container (height < 355px) {
   .bronze {
     --coin: min(21cqw, 34cqh);
-  }
-  .number-preview .hex-figure {
-    width: 30cqh;
   }
 }
 @container (width < 350px) {

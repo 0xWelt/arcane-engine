@@ -8,7 +8,7 @@ import { LINE_PLACES, VALUE_EN } from '../../i18n/glossary.ts';
 import type { CastProps } from '../types.ts';
 import { castZhouyi, draftFieldsFromRecord } from './cast.ts';
 import { CashCoin } from './Coins.tsx';
-import { castFromNumbers, changedBits, isMoving, VALUE_NAME, type CoinFace } from './engine.ts';
+import { changedBits, isMoving, VALUE_NAME, type CoinFace } from './engine.ts';
 import { HexFigure } from './Figures.tsx';
 import { settledAt } from './flight.ts';
 import { coinLegend, physicalCoin, type ConventionId, type ZhouyiDetail } from './present.ts';
@@ -180,38 +180,23 @@ export function ZhouyiCast(props: CastProps) {
   const en = locale === 'en';
   const copy = deskCopy(locale);
   const still = useStill();
-  const [mode, setMode] = useState<'coins' | 'numbers'>('coins');
-  const [numbers, setNumbers] = useState(['', '']);
-  const [error, setError] = useState<'needQuestion' | 'needIntegers' | null>(null);
+  const [missingQuestion, setMissingQuestion] = useState(false);
   const [auto, setAuto] = useState(true);
   const [draft, setDraft] = useState<ReturnType<typeof draftFieldsFromRecord> | null>(null);
   const [step, setStep] = useState(firstThrow);
   const detail = (record?.detail as ZhouyiDetail | undefined) ?? draft?.detail;
-  const [a, b] = numbers.map(Number);
-  const preview = [a, b].every((n) => Number.isSafeInteger(n) && n > 0)
-    ? castFromNumbers(a, b)
-    : null;
 
   function begin() {
     if (detail) return;
     if (!question.trim()) {
-      setError('needQuestion');
+      setMissingQuestion(true);
       document.getElementById('question')?.focus();
       return;
     }
-    if (mode === 'numbers' && !preview) {
-      setError('needIntegers');
-      return;
-    }
     attempt.begin(() => {
-      const cast = castZhouyi({
-        question,
-        method: mode,
-        numbers: mode === 'numbers' ? { a, b } : undefined,
-        locale,
-      });
+      const cast = castZhouyi({ question, method: 'coins', locale });
       setDraft(draftFieldsFromRecord(cast));
-      setError(null);
+      setMissingQuestion(false);
     });
   }
 
@@ -230,7 +215,6 @@ export function ZhouyiCast(props: CastProps) {
   const delay = detail ? cueDelay(detail, step, continuous, still) : null;
   useCue(step, delay, next);
   const changing = step.phase === 'change';
-  const coins = mode === 'coins';
   const status = detail
     ? changing
       ? detail.values.some(isMoving)
@@ -245,11 +229,7 @@ export function ZhouyiCast(props: CastProps) {
             ? (detail.coinFaces ? 'Casting the ' : 'Drawing the ') + LINE_PLACES[step.count].en
             : '取' + LINE_PLACES[step.count].zh
           : copy.gotLines(step.count)
-    : coins
-      ? coinLegend('back-three', locale)
-      : preview
-        ? copy.previewNumbers(preview.upper.xian, preview.lower.xian, preview.moving)
-        : copy.numbersOrder;
+    : coinLegend('back-three', locale);
 
   return (
     <Table
@@ -262,7 +242,7 @@ export function ZhouyiCast(props: CastProps) {
       }}
       live={!!detail}
       finishIn={changing ? delay : null}
-      error={error ? copy[error] : undefined}
+      error={missingQuestion ? copy.needQuestion : undefined}
       status={
         detail?.conventionId === 'character-back' && detail.coinFaces && !changing
           ? coinLegend(detail.conventionId, locale) + '　' + status
@@ -270,30 +250,12 @@ export function ZhouyiCast(props: CastProps) {
       }
       onSkip={finish}
       onStart={begin}
-      objects={
-        detail ? (
-          <LineTable detail={detail} step={step} />
-        ) : coins ? (
-          <Bronze tossing={false} />
-        ) : (
-          <div className="number-preview">
-            <HexFigure
-              values={preview?.values}
-              guides
-              label={preview ? copy.previewFigure : copy.previewEmpty}
-            />
-          </div>
-        )
-      }
+      objects={detail ? <LineTable detail={detail} step={step} /> : <Bronze tossing={false} />}
       note={
         !detail && (
           <details>
-            <summary>
-              {coins ? (en ? 'About the coins' : '三钱法') : en ? 'About the numbers' : '先天数'}
-            </summary>
-            {coins
-              ? copy.coinIntro + ' ' + copy.coinSteps
-              : copy.numbersIntro + ' ' + copy.xianList}
+            <summary>{en ? 'Three-coin method' : '三钱法'}</summary>
+            {copy.coinIntro} {copy.coinSteps}
           </details>
         )
       }
@@ -314,45 +276,11 @@ export function ZhouyiCast(props: CastProps) {
         </>
       ) : (
         <>
-          <div className="choices" role="group" aria-label={copy.castMode}>
-            {(['coins', 'numbers'] as const).map((id) => (
-              <button
-                type="button"
-                key={id}
-                aria-pressed={mode === id}
-                onClick={() => {
-                  setMode(id);
-                  setError(null);
-                }}
-              >
-                {id === 'coins' ? copy.threeCoinsShort : copy.twoNumbersShort}
-              </button>
-            ))}
-          </div>
-          {coins ? (
-            <label className="toggle">
-              <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
-              {en ? 'Throw all six in sequence' : '自动连掷六次'}
-            </label>
-          ) : (
-            <div className="number-fields">
-              {[copy.firstNumber, copy.secondNumber].map((label, i) => (
-                <label key={i}>
-                  {label}
-                  <input
-                    inputMode="numeric"
-                    value={numbers[i]}
-                    onChange={(e) =>
-                      setNumbers(numbers.map((n, j) => (j === i ? e.target.value.trim() : n)))
-                    }
-                  />
-                </label>
-              ))}
-            </div>
-          )}
-          <Begin>
-            {coins ? (auto ? copy.throwSix : en ? 'First throw' : '掷初爻') : copy.castNumbers}
-          </Begin>
+          <label className="toggle">
+            <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
+            {en ? 'Throw all six in sequence' : '自动连掷六次'}
+          </label>
+          <Begin>{auto ? copy.throwSix : en ? 'First throw' : '掷初爻'}</Begin>
         </>
       )}
     </Table>

@@ -193,7 +193,7 @@
   font: 13px var(--ui);
   color: var(--muted);
 }
-.invocation :is(textarea, input:not([type='checkbox']), select) {
+.invocation :is(textarea, select) {
   background: color-mix(in srgb, var(--paper) 68%, transparent);
   border: 1px solid var(--line);
   padding: 10px 14px;
@@ -249,13 +249,10 @@
   height: 17px;
   accent-color: var(--metal);
 }
-.number-fields {
-  display: flex;
-  gap: 12px;
-  font-size: 14px;
-}
-.number-fields input {
-  margin-top: 6px;
+.stage-zhouyi .toggle {
+  min-height: 44px;
+  margin-block: -8px;
+  cursor: pointer;
 }
 .btn.begin {
   font-size: 18px;
