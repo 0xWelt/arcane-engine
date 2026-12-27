@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdirSync, rmSync } from 'node:fs';
 import { createServer, type ServerResponse, type IncomingMessage } from 'node:http';
@@ -52,12 +52,15 @@ async function serve(origin: string, seconds: number, invite: string, kind: Agen
   const clean = () => rmSync(dir, { recursive: true, force: true });
   process.once('exit', clean);
   const expires = Date.now() + seconds * 1000;
-  let active = false;
-  let request: { id: string; reading: Reading } | undefined;
+  let activation: string | undefined;
+  let confirmation: ReturnType<typeof setTimeout> | undefined;
+  type Entry = { fingerprint: string; reading?: Reading; answer?: string };
+  // Insertion order is delivery order. Keep a tombstone after ACK so a lost browser
+  // response can never enqueue a duplicate, even after a reply.
+  const records = new Map<string, Entry>();
   let waiter: ServerResponse | undefined;
-  let receipt: string | undefined;
-  let received = false;
-  let answer: string | undefined;
+  let delivery: { entry: Entry; receipt: string } | undefined;
+  let abandoned: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
 
   // Only the Unix socket inside the owner's private directory accepts agent commands.
@@ -67,37 +70,49 @@ async function serve(origin: string, seconds: number, invite: string, kind: Agen
     if (closed || Date.now() >= expires) return respond(res, 410);
     switch (req.url) {
       case '/wait':
-        if (waiter || receipt || received) return respond(res, 409);
+        if (waiter || body?.scope !== READING_SCOPE) return respond(res, 409);
+        clearTimeout(abandoned);
         waiter = res;
+        res.writeHead(200, { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store' });
+        res.flushHeaders();
         res.once('close', () => {
-          if (waiter === res) {
-            waiter = undefined;
-            receipt = undefined;
-          }
+          if (waiter !== res) return;
+          waiter = undefined;
+          delivery = undefined;
+          // Allow a broken pipe to be repaired without holding the port indefinitely.
+          if (!closed) abandoned = setTimeout(close, 90000);
         });
         return deliver();
       case '/nack':
-      case '/ack':
-        if (!waiter || !receipt || body.receipt !== receipt || received) return respond(res, 409);
-        received = req.url === '/ack';
-        waiter.end();
-        waiter = undefined;
-        receipt = undefined;
+      case '/ack': {
+        if (!waiter || !delivery || body.receipt !== delivery.receipt) return respond(res, 409);
+        const received = req.url === '/ack';
+        if (received) delete delivery.entry.reading;
+        delivery = undefined;
+        if (received) deliver();
+        else waiter.end();
         return respond(res, 200, { received });
+      }
       case '/status':
-        if (!request || request.id !== body.id) return respond(res, 409);
-        return respond(res, 200, { id: request.id, received, answered: answer !== undefined });
-      case '/reply':
-        if (!received || !request || request.id !== body.id || answer !== undefined)
-          return respond(res, 409);
+      case '/reply': {
+        const entry = records.get(body.id);
+        if (!entry) return respond(res, 409);
+        if (req.url === '/status')
+          return respond(res, 200, {
+            id: body.id,
+            received: !entry.reading,
+            answered: entry.answer !== undefined,
+          });
+        if (entry.reading || entry.answer !== undefined) return respond(res, 409);
         if (
           typeof body.text !== 'string' ||
           !body.text.trim() ||
           Buffer.byteLength(body.text) > 32768
         )
           return respond(res, 400);
-        answer = body.text;
-        return respond(res, 200, { accepted: request.id });
+        entry.answer = body.text;
+        return respond(res, 200, { accepted: body.id });
+      }
       case '/cancel':
         return cancel(res);
       default:
@@ -105,12 +120,18 @@ async function serve(origin: string, seconds: number, invite: string, kind: Agen
     }
   });
   function deliver() {
-    if (!request || !waiter) return;
-    receipt = secret();
-    // The client's live socket owns this delivery until ACK, NACK, disconnect or session
-    // expiry. A slow consumer can take longer than a fixed receipt timeout.
-    waiter.writeHead(200, { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store' });
-    waiter.write(JSON.stringify({ request, receipt }) + '\n');
+    if (!waiter || !listening() || delivery) return;
+    for (const [id, entry] of records) {
+      if (!entry.reading) continue;
+      // Only one frame can be in flight. Its live stream and unique receipt own the ACK.
+      delivery = { entry, receipt: secret() };
+      const request = { id, reading: entry.reading };
+      waiter.write(JSON.stringify({ request, receipt: delivery.receipt }) + '\n');
+      return;
+    }
+  }
+  function listening() {
+    return !!waiter && !waiter.destroyed && !waiter.writableEnded;
   }
 
   // No files, redirects, AI credentials or reply-writing endpoint on the browser port.
@@ -142,9 +163,13 @@ async function serve(origin: string, seconds: number, invite: string, kind: Agen
     if (req.method !== 'POST') return respond(res, 405);
     if (req.url === '/hello') {
       const { nonce } = await jsonBody(req, 128);
-      if (active || typeof nonce !== 'string' || !/^[a-f0-9-]{36}$/.test(nonce))
+      if (activation || typeof nonce !== 'string' || !/^[a-f0-9-]{36}$/.test(nonce))
         return respond(res, 409);
-      const proof = await seal(key, 'hello ' + nonce, { expires, agent: kind, waiting: !!waiter });
+      const proof = await seal(key, 'hello ' + nonce, {
+        expires,
+        agent: kind,
+        waiting: listening(),
+      });
       return respond(res, 200, { publicKey: identity.publicKey, proof });
     }
     const packet: Box = await jsonBody(req, req.url === '/reading' ? 2 * MAX_BYTES : 512);
@@ -155,25 +180,40 @@ async function serve(origin: string, seconds: number, invite: string, kind: Agen
       respond(res, 200, box);
     };
     if (req.url === '/activate') {
-      // Never reinterpret an older tab's { include: false } as consent to send a question.
-      if (active || !waiter || body?.scope !== READING_SCOPE || Object.keys(body).length !== 1)
+      // Neither the old inclusion flag nor a single-reading grant covers a session.
+      if (
+        activation ||
+        !listening() ||
+        body?.scope !== READING_SCOPE ||
+        Object.keys(body).length !== 1
+      )
         return respond(res, 409);
-      active = true;
+      activation = packet.iv;
+      // A keepalive release may arrive before activation or never leave the tab.
+      // Allow the initial 4s poll and its 90s permission prompt, then free the port.
+      confirmation = setTimeout(close, 100000);
       return success({ ready: true, scope: READING_SCOPE });
     }
-    if (!active) return respond(res, 403);
-    if (req.url === '/disconnect' && body === null) {
+    if (!activation) return respond(res, 403);
+    if (req.url === '/disconnect' && (body === null || body?.activation === activation)) {
       closed = true;
-      res.once('finish', close);
+      res.once('close', close);
       return success({ closed: true });
     }
-    if (req.url === '/status' && body === null)
+    if (req.url === '/status') {
+      if (body === null) {
+        clearTimeout(confirmation);
+        return success({ id: null, waiting: listening() });
+      }
+      const entry = records.get(body?.id);
+      if (!entry) return respond(res, 409);
       return success({
-        id: request?.id ?? null,
-        received,
-        answer: answer ?? null,
-        waiting: !!waiter,
+        id: body.id,
+        received: !entry.reading,
+        answer: entry.answer ?? null,
+        waiting: listening(),
       });
+    }
     if (
       req.url !== '/reading' ||
       typeof body?.id !== 'string' ||
@@ -184,24 +224,28 @@ async function serve(origin: string, seconds: number, invite: string, kind: Agen
       return respond(res, 400);
     const reading = importReading(body.reading);
     if (!reading.question.trim()) return respond(res, 422);
-    if (request) {
-      if (request.id !== body.id || JSON.stringify(request.reading) !== JSON.stringify(reading))
-        return respond(res, 409);
+    clearTimeout(confirmation);
+    const fingerprint = createHash('sha256').update(JSON.stringify(reading)).digest('hex');
+    const prior = records.get(body.id);
+    if (prior) {
+      if (prior.fingerprint !== fingerprint) return respond(res, 409);
     } else {
-      if (!waiter) return respond(res, 409);
-      request = { id: body.id, reading };
+      if (!listening()) return success({ waiting: false });
+      records.set(body.id, { fingerprint, reading });
       deliver();
     }
-    return success({ accepted: request.id });
+    return success({ accepted: body.id, waiting: listening() });
   });
   function cancel(res: ServerResponse) {
     closed = true;
-    res.once('finish', close);
+    res.once('close', close);
     respond(res, 200, { closed: true });
   }
   function close() {
     closed = true;
     clearTimeout(timer);
+    clearTimeout(confirmation);
+    clearTimeout(abandoned);
     for (const server of [agent, web]) {
       server.close();
       server.closeAllConnections();

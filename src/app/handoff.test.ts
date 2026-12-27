@@ -47,14 +47,16 @@ it('offers pairing without connecting until explicitly requested', async () => {
   expect(pairingInstruction(page, false, invite.publicKey + '; echo bad')).toBeNull();
 });
 
-it('binds the next completed cast, retries the same original payload, and checks disconnect receipts', async () => {
+it('binds each completed cast, retries the same original payload, and checks disconnect receipts', async () => {
   vi.useFakeTimers();
   vi.stubGlobal('location', page);
   const fetch = vi
     .fn()
     .mockResolvedValueOnce(Response.json({ expires: Date.now() + 60000 }))
     .mockRejectedValueOnce(new Error())
-    .mockImplementationOnce((_url, init) => Response.json({ accepted: JSON.parse(init.body).id }))
+    .mockImplementationOnce((_url, init) =>
+      Response.json({ waiting: true, accepted: JSON.parse(init.body).id }),
+    )
     .mockResolvedValueOnce(Response.json({ closed: false }))
     .mockResolvedValueOnce(Response.json({ closed: true }));
   vi.stubGlobal('fetch', fetch);
@@ -66,12 +68,12 @@ it('binds the next completed cast, retries the same original payload, and checks
   link.submit(record, stale);
   expect(fetch).toHaveBeenCalledTimes(1);
   link.submit(record, ready);
-  link.submit({ ...record, id: 'b' }, ready);
+  link.submit(record, ready);
   await vi.advanceTimersByTimeAsync(0);
   expect(link.snapshot().phase).toBe('failed');
   link.retry();
   await vi.advanceTimersByTimeAsync(0);
-  expect(link.snapshot()).toMatchObject({ phase: 'waiting', recordId: 'a' });
+  expect(link.reading('a')).toMatchObject({ phase: 'waiting', recordId: 'a' });
   const payload = fetch.mock.calls[1][1].body;
   expect(payload).toBe(fetch.mock.calls[2][1].body);
   expect(JSON.parse(payload).reading.question).toBe('private');
@@ -102,7 +104,9 @@ it('expires locally and ignores stale status responses for another request', asy
   const fetch = vi
     .fn()
     .mockResolvedValueOnce(Response.json({ expires: Date.now() + 3000 }))
-    .mockImplementationOnce((_url, init) => Response.json({ accepted: JSON.parse(init.body).id }))
+    .mockImplementationOnce((_url, init) =>
+      Response.json({ waiting: true, accepted: JSON.parse(init.body).id }),
+    )
     .mockResolvedValueOnce(Response.json({ id: 'wrong', received: true, answer: 'wrong reading' }));
   vi.stubGlobal('fetch', fetch);
   const link = new AgentLink();
@@ -110,11 +114,12 @@ it('expires locally and ignores stale status responses for another request', asy
   link.submit({ ...castTarot({ question: 'test' }), id: 'a' }, link.snapshot());
   await vi.advanceTimersByTimeAsync(1300);
   expect(link.snapshot().phase).toBe('failed');
-  expect(link.snapshot().answer).toBeUndefined();
+  expect(link.reading('a')?.answer).toBeUndefined();
   await vi.advanceTimersByTimeAsync(2000);
+  expect(link.reading('a')).toBeUndefined();
   expect(link.snapshot().phase).toBe('expired');
   await link.disconnect();
-  expect(fetch).toHaveBeenCalledTimes(3);
+  expect(fetch).toHaveBeenCalledTimes(4);
 });
 
 it('gives the exact developer command only on valid loopback desk routes', () => {
@@ -130,6 +135,7 @@ it('gives the exact developer command only on valid loopback desk routes', () =>
         /raw\.|codeload|\bmain\b|\bmaster\b|revision|commit|[a-f0-9]{40}|Mac|Linux|Windows/,
       );
       expect(official).not.toContain('--dev-port');
+      expect(official).toContain(en ? 'until disconnect or expiry' : '直到断开或到期');
     }
     for (const [port, path] of [
       [43817, '/arcane-engine/tarot'],
@@ -212,22 +218,19 @@ it('keeps the first coin reading after the four-second status failure', async ()
     .fn()
     .mockResolvedValueOnce(Response.json({ expires: Date.now() + 60000 }))
     .mockRejectedValueOnce(new Error('offline'))
-    .mockImplementationOnce((_url, init) => Response.json({ accepted: JSON.parse(init.body).id }));
+    .mockImplementationOnce((_url, init) =>
+      Response.json({ waiting: true, accepted: JSON.parse(init.body).id }),
+    );
   vi.stubGlobal('fetch', fetch);
   const link = new AgentLink();
   await link.connect(invite);
   const start = link.snapshot();
   const a = { ...castZhouyi({ question: 'first-private', rng: () => 0 }), id: 'a' };
-  const b = { ...castZhouyi({ question: 'second-private', rng: () => 1 }), id: 'b' };
   await vi.advanceTimersByTimeAsync(4000);
   expect(link.snapshot().phase).toBe('failed');
-  await vi.advanceTimersByTimeAsync(1640);
   link.submit(a, start);
-  expect(link.snapshot()).toMatchObject({ phase: 'failed', recordId: 'a' });
-  link.retry();
-  link.submit(b, link.snapshot());
   await vi.advanceTimersByTimeAsync(0);
-  expect(link.snapshot()).toMatchObject({ phase: 'waiting', recordId: 'a' });
+  expect(link.reading('a')).toMatchObject({ phase: 'waiting', recordId: 'a' });
   expect(fetch).toHaveBeenCalledTimes(3);
   const payload = fetch.mock.calls[2][1].body;
   expect(JSON.parse(payload).reading).toMatchObject({
@@ -237,7 +240,7 @@ it('keeps the first coin reading after the four-second status failure', async ()
   expect(payload).not.toContain('second-private');
 });
 
-it('does not transfer permission on interruption, disconnection, expiry or re-pairing', async () => {
+it('does not transfer permission on disconnection, expiry or re-pairing', async () => {
   vi.useFakeTimers();
   vi.stubGlobal('location', page);
   const fetch = vi.fn(async (url: string) =>
@@ -249,18 +252,11 @@ it('does not transfer permission on interruption, disconnection, expiry or re-pa
   const link = new AgentLink();
   const record = { ...castZhouyi({ question: 'private' }), id: 'aborted' };
   await link.connect(invite);
-  const interrupted = link.snapshot();
-  link.abortCast(interrupted);
-  link.submit(record, interrupted);
-  await vi.advanceTimersByTimeAsync(0);
-  expect(link.snapshot().phase).toBe('off');
-  await link.connect(invite);
   const old = link.snapshot();
   await link.disconnect();
   await link.connect(invite);
   const current = link.snapshot();
   link.submit(record, old);
-  link.abortCast(old);
   expect(link.snapshot()).toBe(current);
   await vi.advanceTimersByTimeAsync(1001);
   link.submit(record, current);
@@ -343,7 +339,7 @@ it.each(['cancel', 'timeout'])(
   },
 );
 
-it('queues exactly one cast behind a slow permission prompt and restores the 10s polling bound', async () => {
+it('queues both casts behind a slow permission prompt and restores the 10s polling bound', async () => {
   vi.useFakeTimers();
   vi.stubGlobal('location', page);
   const timeout = vi.spyOn(AbortSignal, 'timeout');
@@ -356,8 +352,8 @@ it('queues exactly one cast behind a slow permission prompt and restores the 10s
     await new Promise<void>((done) => waiting.push(done));
     if (path === '/reading') {
       const body = JSON.parse(init.body as string);
-      expect(body.reading.question).toBe('first');
-      return Response.json({ accepted: body.id });
+      expect(body.reading.question).toBe(paths.length === 3 ? 'first' : 'next');
+      return Response.json({ waiting: true, accepted: body.id });
     }
     return Response.json({ id: null, waiting: true });
   });
@@ -370,17 +366,21 @@ it('queues exactly one cast behind a slow permission prompt and restores the 10s
     link.submit({ ...castTarot({ question: 'first' }), id: 'a' }, ticket);
     link.submit({ ...castTarot({ question: 'next' }), id: 'b' }, ticket);
     expect(paths).toEqual(['/hello', '/status']);
-    expect(link.snapshot()).toMatchObject({ phase: 'sending', recordId: 'a' });
+    expect(link.reading('a')).toMatchObject({ phase: 'sending', recordId: 'a' });
     waiting.shift()!();
     await vi.advanceTimersByTimeAsync(50000);
     expect(paths).toEqual(['/hello', '/status', '/reading']);
     waiting.shift()!();
     await vi.advanceTimersByTimeAsync(1200);
-    expect(link.snapshot().phase).toBe('waiting');
-    expect(timeout.mock.calls.map(([n]) => n)).toEqual([90000, 90000, 10000]);
+    expect(link.reading('a')?.phase).toBe('waiting');
+    expect(link.reading('b')?.phase).toBe('sending');
+    waiting.shift()!();
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(link.reading('b')?.phase).toBe('waiting');
+    expect(timeout.mock.calls.map(([n]) => n)).toEqual([90000, 90000, 90000, 10000]);
     await vi.advanceTimersByTimeAsync(50000);
     expect(link.snapshot().phase).toBe('expired');
-    expect(fetch.mock.calls[3][1].signal?.aborted).toBe(true);
+    expect(fetch.mock.calls[4][1].signal?.aborted).toBe(true);
   } finally {
     timeout.mockRestore();
   }
@@ -414,25 +414,17 @@ it('aborts a slow status check on disconnect and ignores its late reply', async 
 it('localizes all connection statuses, tool labels and accessible button names', () => {
   vi.stubGlobal('location', page);
   const link = new AgentLink();
-  const inactive = ['off', 'pairing', 'invalid', 'timeout', 'expired'] as const;
-  const phases = [
-    ...inactive,
-    'ready',
-    'checking',
-    'sending',
-    'waiting',
-    'unclaimed',
-    'received',
-    'answered',
-    'failed',
-    'closing',
-    'uncertain',
-  ] as const;
+  const inactive = ['off', 'pairing', 'invalid', 'timeout', 'expired', 'stopped'] as const;
+  const phases = [...inactive, 'ready', 'unclaimed', 'failed', 'closing', 'uncertain'] as const;
   for (const phase of phases) {
-    const connected = !inactive.some((item) => item === phase);
+    const connected = phase === 'ready';
     for (const agent of ['codex', 'claude-code', 'local'] as const) {
       for (const initial of ['zh-Hans', 'en'] as const) {
-        const state = { phase, agent, generation: connected ? Symbol() : undefined };
+        const state = {
+          phase,
+          agent,
+          generation: inactive.some((item) => item === phase) ? undefined : Symbol(),
+        };
         const html = renderToStaticMarkup(
           createElement(LocaleProvider, { initial }, createElement(AgentPanel, { link, state })),
         );
@@ -452,7 +444,7 @@ it('localizes all connection statuses, tool labels and accessible button names',
         if (en) expect(html).not.toMatch(/[\u4e00-\u9fff]/);
         expect(html).toContain(`data-connected="${connected}"`);
         if (!connected) {
-          expect(html).not.toMatch(/Codex|Claude Code/);
+          expect(html.split('</button>')[0]).not.toMatch(/Codex|Claude Code/);
           expect(html).toContain(`aria-description="${en ? 'Not connected' : '未连接'}"`);
         }
       }
@@ -506,9 +498,11 @@ it('detects a dropped wait and resumes only the accepted reading without resubmi
     if (path === '/hello') return Response.json({ expires: Date.now() + 60000 });
     if (path === '/reading') {
       id = JSON.parse(init.body as string).id;
-      return Response.json({ accepted: id });
+      return Response.json({ waiting: true, accepted: id });
     }
-    return Response.json({ id, waiting, received, answer });
+    return Response.json(
+      init.body === 'null' ? { id: null, waiting } : { id, waiting, received, answer },
+    );
   });
   const link = new AgentLink();
   await link.connect(invite);
@@ -516,9 +510,9 @@ it('detects a dropped wait and resumes only the accepted reading without resubmi
   const first = { ...castTarot({ question: 'first' }), id: 'first' };
   link.submit(first, ticket);
   await vi.advanceTimersByTimeAsync(1200);
-  expect(link.snapshot()).toMatchObject({ phase: 'unclaimed', recordId: 'first' });
+  expect(link.reading('first')).toMatchObject({ phase: 'unclaimed', recordId: 'first' });
   for (const initial of ['zh-Hans', 'en'] as const) {
-    const state = link.snapshot();
+    const state = link.reading('first')!;
     const html = renderToStaticMarkup(
       createElement(
         LocaleProvider,
@@ -530,18 +524,25 @@ it('detects a dropped wait and resumes only the accepted reading without resubmi
     expect(html).not.toMatch(/Delivered|已送达|first/);
   }
   link.submit({ ...first, id: 'other', question: 'unrelated' }, link.snapshot());
-  link.retry();
+  expect(link.reading('other')).toBeUndefined();
   waiting = true;
   await vi.advanceTimersByTimeAsync(1200);
-  expect(link.snapshot().phase).toBe('waiting');
+  expect(link.reading('first')?.phase).toBe('waiting');
   received = true;
-  waiting = false;
   await vi.advanceTimersByTimeAsync(1200);
-  expect(link.snapshot().phase).toBe('received');
+  expect(link.reading('first')?.phase).toBe('received');
   answer = 'read this one only';
   await vi.advanceTimersByTimeAsync(1200);
-  expect(link.snapshot()).toMatchObject({ phase: 'answered', recordId: 'first', answer });
-  expect(paths).toEqual(['/hello', '/reading', '/status', '/status', '/status', '/status']);
+  expect(link.reading('first')).toMatchObject({ phase: 'answered', recordId: 'first', answer });
+  expect(paths).toEqual([
+    '/hello',
+    '/reading',
+    '/status',
+    '/status',
+    '/status',
+    '/status',
+    '/status',
+  ]);
 });
 
 it('only checks status on retry after the local service accepted a record', async () => {
@@ -553,10 +554,16 @@ it('only checks status on retry after the local service accepted a record', asyn
     .mockResolvedValueOnce(Response.json({ expires: Date.now() + 60000 }))
     .mockImplementationOnce((_url, init) => {
       accepted = JSON.parse(init.body).id;
-      return Response.json({ accepted });
+      return Response.json({ waiting: true, accepted });
     })
     .mockRejectedValueOnce(new Error('network interrupted'))
-    .mockImplementation(() => Response.json({ id: accepted, received: false, waiting: false }));
+    .mockImplementation((_url, init) =>
+      Response.json({
+        id: init.body === 'null' ? null : accepted,
+        received: false,
+        waiting: false,
+      }),
+    );
   vi.stubGlobal('fetch', fetch);
   const link = new AgentLink();
   await link.connect(invite);
@@ -565,7 +572,7 @@ it('only checks status on retry after the local service accepted a record', asyn
   expect(link.snapshot().phase).toBe('failed');
   link.retry();
   await vi.advanceTimersByTimeAsync(0);
-  expect(link.snapshot()).toMatchObject({ phase: 'unclaimed', recordId: 'original' });
+  expect(link.reading('original')).toMatchObject({ phase: 'unclaimed', recordId: 'original' });
   expect(fetch.mock.calls.map(([url]) => new URL(url).pathname)).toEqual([
     '/hello',
     '/reading',
@@ -574,4 +581,111 @@ it('only checks status on retry after the local service accepted a record', asyn
   ]);
   await vi.advanceTimersByTimeAsync(60000);
   expect(link.snapshot().phase).toBe('expired');
+});
+
+it('discards a deleted record during polling without disrupting the next delivery', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('location', page);
+  let finish!: () => void;
+  const uploads: string[] = [];
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (url.endsWith('/hello')) return Response.json({ expires: Date.now() + 60000 });
+    const { id } = JSON.parse(init.body as string);
+    if (url.endsWith('/reading')) {
+      uploads.push(id);
+      return Response.json({ accepted: id, waiting: true });
+    }
+    if (id === uploads[0])
+      await new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+    return Response.json({
+      id,
+      received: true,
+      waiting: true,
+      answer: id === uploads[0] ? 'deleted' : 'current',
+    });
+  });
+  const link = new AgentLink();
+  await link.connect(invite);
+  const ticket = link.snapshot();
+  const cast = castTarot({ question: 'same question' });
+  link.submit({ ...cast, id: 'first' }, ticket);
+  await vi.advanceTimersByTimeAsync(1200);
+  link.removeRecord('first');
+  link.submit({ ...cast, id: 'second' }, ticket);
+  finish();
+  await vi.advanceTimersByTimeAsync(1200);
+  expect(link.reading('first')).toBeUndefined();
+  expect(link.reading('second')?.answer).toBe('current');
+  expect(new Set(uploads).size).toBe(2);
+  link.leave();
+  link.submit({ ...cast, id: 'late' }, ticket);
+  expect(link.reading('second')).toBeUndefined();
+  expect(link.snapshot().phase).toBe('off');
+  expect(uploads).toHaveLength(2);
+});
+
+it.each(['failed', 'unclaimed'])(
+  'bounds retries after %s and retires all pending tickets',
+  async (reason) => {
+    vi.useFakeTimers();
+    vi.stubGlobal('location', page);
+    let connected = false;
+    const uploads: string[] = [];
+    const fetch = vi.fn(async (url: string, init: RequestInit) => {
+      if (url.endsWith('/hello')) return Response.json({ expires: Date.now() + 300000 });
+      const body = JSON.parse(init.body as string);
+      if (url.endsWith('/reading')) {
+        uploads.push(body.reading.question);
+        return Response.json({ accepted: body.id, waiting: true });
+      }
+      if (!connected && reason === 'failed') throw new TypeError('No listener');
+      return Response.json({ id: body?.id ?? null, waiting: connected, received: false });
+    });
+    vi.stubGlobal('fetch', fetch);
+    const link = new AgentLink();
+    await link.connect(invite);
+    const ticket = link.snapshot();
+    const record = { ...castTarot({ question: 'private' }), id: 'first' };
+    link.submit(record, ticket);
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(link.snapshot().phase).toBe(reason);
+    if (reason === 'unclaimed') {
+      await vi.advanceTimersByTimeAsync(90000);
+      expect(link.snapshot().generation).toBe(ticket.generation);
+    }
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(link.snapshot()).toEqual({ phase: 'stopped' });
+    expect(link.reading('first')).toBeUndefined();
+    const calls = fetch.mock.calls.length;
+    link.retry();
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(fetch).toHaveBeenCalledTimes(calls);
+    connected = true;
+    expect(await link.connect(invite)).toBe(true);
+    link.submit({ ...record, id: 'stale' }, ticket);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(uploads).toEqual(['private']);
+    expect(link.snapshot().generation).not.toBe(ticket.generation);
+  },
+);
+
+it('cancels the recovery deadline after the same waiter returns', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('location', page);
+  let waiting = false;
+  vi.stubGlobal('fetch', async (url: string) =>
+    url.endsWith('/hello')
+      ? Response.json({ expires: Date.now() + 300000 })
+      : Response.json({ id: null, waiting }),
+  );
+  const link = new AgentLink();
+  await link.connect(invite);
+  const ticket = link.snapshot();
+  await vi.advanceTimersByTimeAsync(4000);
+  expect(link.snapshot().phase).toBe('unclaimed');
+  waiting = true;
+  await vi.advanceTimersByTimeAsync(100000);
+  expect(link.snapshot()).toEqual(ticket);
 });

@@ -32,15 +32,11 @@ function interruptedWait(en: boolean) {
 export function AgentPanel({
   link,
   state,
-  linkedSystem,
   onExpanded,
   busy,
-  sharingNow,
 }: {
   link: AgentLink;
-  sharingNow?: boolean;
   state: AgentState;
-  linkedSystem?: string;
   onExpanded?: (open: boolean) => void;
   busy?: boolean;
 }) {
@@ -61,30 +57,20 @@ export function AgentPanel({
     timeout: en
       ? 'No connection after five minutes. Ask your agent to cancel the old session and copy fresh instructions.'
       : '五分钟内未连接。请让 Agent 取消旧会话，再复制新指令。',
-    checking: en ? 'Checking whether your agent is ready…' : '正在确认 Agent 是否就绪…',
-    ready: sharingNow
-      ? en
-        ? 'Connected · This reading only'
-        : '已连接 · 仅本局'
-      : en
-        ? 'Connected · Next reading only'
-        : '已连接 · 仅下一局',
+    ready: '',
     sending: '',
     waiting: '',
-    unclaimed: '',
+    unclaimed: en ? 'Waiting for the agent to resume.' : '正在等待 Agent 恢复接收。',
     received: '',
     answered: '',
     closing: en ? 'Disconnecting…' : '正在断开…',
     uncertain: en
       ? 'Disconnect unconfirmed. Retry or ask your agent to run cancel.'
       : '断开未确认。请重试，或让 Agent 运行 cancel。',
-    failed: state.recordId
-      ? en
-        ? 'Check the address bar for an access prompt. Retry applies only to the original reading linked to this connection.'
-        : '请留意地址栏的访问提示。重试仅针对本次连接绑定的原记录。'
-      : en
-        ? 'Check the address bar for an access prompt. Retry or copy your result manually.'
-        : '尚未确认连接，请留意地址栏的访问提示。可重试或手动复制结果。',
+    failed: en ? 'Connection interrupted. Retrying automatically.' : '连接中断，正在自动重试。',
+    stopped: en
+      ? 'This tab stopped retrying. Disconnect unconfirmed. If the port is busy, ask your agent to cancel the old session.'
+      : '本页已停止重试，未确认旧会话断开。若端口仍被占用，请让 Agent 取消旧会话。',
     expired: en
       ? 'Session expired. Copy fresh instructions to reconnect. Use manual copy for an existing result.'
       : '会话已过期。请重新复制启动指令。已有结果可手动复制。',
@@ -92,14 +78,15 @@ export function AgentPanel({
       ? 'Session or version mismatch, or port busy. Nothing sent. Cancel the old session, refresh the page and copy new instructions.'
       : '会话或版本不匹配，或端口被占用。未发送记录，请取消旧会话，刷新页面后重新复制指令连接。',
   };
-  const connected = !!state.generation;
+  const session = !!state.generation;
+  const connected = session && phase === 'ready';
   const title = en ? 'Connect agent' : '连接 Agent';
   const label = connected
     ? (en ? 'Connected · ' : '已连接 · ') + name
     : en
       ? 'Connect local agent'
       : '连接本地 Agent';
-  const available = !!supported || connected;
+  const available = !!supported || session;
   // A phase change can replace the focused action while the dialog stays open.
   useLayoutEffect(() => {
     const dialog = modal.current;
@@ -183,7 +170,7 @@ export function AgentPanel({
           <header>
             <h2 id="pair-heading">
               <Star />
-              {connected ? name : title}
+              {session ? name : title}
             </h2>
             <button
               ref={dismiss}
@@ -195,41 +182,20 @@ export function AgentPanel({
               <Icon name="close" />
             </button>
           </header>
-          {expanded && connected && messages[phase] && (
+          {expanded && session && messages[phase] && (
             <strong role="status">{messages[phase]}</strong>
           )}
           {expanded &&
-            (connected ? (
+            (session ? (
               <div className="pair-state">
-                <p>
-                  {state.recordId
-                    ? en
-                      ? 'This connection covers one reading. Disconnect and reconnect before starting another.'
-                      : '本次连接仅限一局。新局开始前，请先断开再连接。'
-                    : en
-                      ? 'The question goes with the completed reading.'
-                      : '完成后，原问题随记录一起发送。'}
-                </p>
+                {connected && (
+                  <p>
+                    {en
+                      ? 'Each new reading and its question are shared until you disconnect or the session expires.'
+                      : '每局完成后自动发送原问题和结果，直到断开或到期。'}
+                  </p>
+                )}
                 <div className="actions">
-                  {phase === 'failed' && (
-                    <button
-                      type="button"
-                      className="btn"
-                      onClick={() => {
-                        link.retry();
-                        modal.current?.close();
-                      }}
-                    >
-                      {state.recordId
-                        ? en
-                          ? 'Retry linked reading'
-                          : '重试关联局'
-                        : en
-                          ? 'Retry'
-                          : '重试'}
-                      {linkedSystem && ' · ' + linkedSystem}
-                    </button>
-                  )}
                   <button
                     className="btn"
                     type="button"
@@ -247,6 +213,11 @@ export function AgentPanel({
                         ? 'Disconnect'
                         : '断开连接'}
                   </button>
+                  {(phase === 'failed' || phase === 'unclaimed') && (
+                    <button className="btn" type="button" onClick={() => link.stopRetry()}>
+                      {en ? 'Stop retrying and reconnect' : '停止重试并重新连接'}
+                    </button>
+                  )}
                   {phase === 'uncertain' && (
                     <button className="btn" type="button" onClick={() => link.forget()}>
                       {en ? 'Forget on this page' : '仅在本页忘记连接'}
@@ -370,8 +341,8 @@ function PairGuide({
       {!pairing && (
         <p className="pair-help">
           {en
-            ? 'Paste the instructions below into your agent. Allow local access if your browser asks.'
-            : '打开你的 Agent，粘贴下方指令。浏览器若提示访问本机，请点允许。'}
+            ? 'Paste into your agent. Allow local access if prompted. This tab shares each new question and result until disconnect or expiry.'
+            : '粘贴给 Agent，浏览器提示访问本机时请点允许。本页每局完成后发送原问题和结果，直到断开或到期。'}
         </p>
       )}
       {message && (

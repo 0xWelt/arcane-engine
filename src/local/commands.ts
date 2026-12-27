@@ -1,7 +1,7 @@
 import { fork } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { request, type IncomingMessage } from 'node:http';
-import { isAgent, validPublicKey, type AgentKind } from '../lib/channel.ts';
+import { READING_SCOPE, isAgent, validPublicKey, type AgentKind } from '../lib/channel.ts';
 import { MAX_BYTES } from '../lib/record.ts';
 import { socketPath, officialOrigin, requestId, readLimited } from './protocol.ts';
 
@@ -66,22 +66,20 @@ async function call(session: string, path: string, data: unknown = null) {
   return JSON.parse(await readLimited(response));
 }
 
-async function readDelivery(response: IncomingMessage) {
+async function waitForReadings(session: string, write: (text: string) => unknown) {
+  const response = await openResponse(session, '/wait', { scope: READING_SCOPE });
+  // The server sends just one NDJSON frame at a time, waiting for the stdout ACK
+  // before writing more. Do not end this socket between readings.
   let length = 0;
   const chunks: Buffer[] = [];
-  for await (const chunk of response.iterator({ destroyOnReturn: false })) {
+  for await (const chunk of response) {
     length += chunk.length;
     if (length > MAX_BYTES + 1024) throw new Error('Oversized delivery');
     chunks.push(chunk);
-    if (chunk.includes(10)) return JSON.parse(Buffer.concat(chunks).toString('utf8'));
-  }
-  throw new Error('Missing delivery');
-}
-
-async function waitForReading(session: string, write: (text: string) => unknown) {
-  const response = await openResponse(session, '/wait', null);
-  try {
-    const { request, receipt } = await readDelivery(response);
+    if (chunk.at(-1) !== 10) continue;
+    const { request, receipt } = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    chunks.length = 0;
+    length = 0;
     try {
       await write(JSON.stringify(request) + '\n');
     } catch (error) {
@@ -94,9 +92,8 @@ async function waitForReading(session: string, write: (text: string) => unknown)
     } catch {
       throw Object.assign(new Error('Receipt unconfirmed'), { code: 'ACK_UNKNOWN' });
     }
-  } finally {
-    response.destroy();
   }
+  throw new Error('Stream ended');
 }
 
 export async function agentCommand(args: string[], write: (text: string) => unknown) {
@@ -140,7 +137,7 @@ export async function agentCommand(args: string[], write: (text: string) => unkn
   }
   if (args.length !== (command === 'reply' || command === 'status' ? 3 : 2)) throw new Error();
   if (command === 'wait') {
-    await waitForReading(id, write);
+    await waitForReadings(id, write);
   } else if (command === 'status') {
     if (!requestId.test(request)) throw new Error();
     await write(JSON.stringify(await call(id, '/status', { id: request })) + '\n');

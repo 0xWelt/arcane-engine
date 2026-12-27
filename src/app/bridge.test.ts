@@ -45,13 +45,13 @@ it.each(['codex', 'claude-code', 'local', 'arbitrary name', null])(
       }
       expect(url).toBe('http://127.0.0.1:' + PORT + '/activate');
       expect(await openBox(key, 'request /activate', packet)).toEqual({
-        scope: 'next-with-question',
+        scope: 'session-with-questions',
       });
       changes++;
       return json(
         await seal(key, 'response /activate ' + packet.iv, {
           ready: true,
-          scope: 'next-with-question',
+          scope: 'session-with-questions',
         }),
       );
     });
@@ -118,7 +118,7 @@ it('never announces a connection if the authenticated activation arrives at expi
       }
       const reply = await seal(key, 'response /activate ' + packet.iv, {
         ready: true,
-        scope: 'next-with-question',
+        scope: 'session-with-questions',
       });
       clock.mockReturnValue(now + 5000);
       return json(reply);
@@ -151,7 +151,10 @@ it('rejects a legacy activation receipt before sending any reading', async () =>
       return json({ proof, publicKey: peer.publicKey });
     }
     return json(
-      await seal(key, 'response /activate ' + packet.iv, { ready: true, include: false }),
+      await seal(key, 'response /activate ' + packet.iv, {
+        ready: true,
+        scope: 'next-with-question',
+      }),
     );
   });
   const link = new AgentLink();
@@ -159,3 +162,55 @@ it('rejects a legacy activation receipt before sending any reading', async () =>
   expect(link.snapshot()).toEqual({ phase: 'invalid' });
   expect(paths).toEqual(['/hello', '/activate']);
 });
+
+it.each(['pagehide', 'network'])(
+  'releases only its own pending activation on %s',
+  async (reason) => {
+    vi.stubGlobal('location', new URL(origin + '/arcane-engine/tarot'));
+    const tab = await createInvitation();
+    const peer = await createInvitation();
+    const key = await sharedKey(peer, tab.publicKey, origin);
+    const link = new AgentLink();
+    let activation = '';
+    let synchronous = false;
+    const releases: RequestInit[] = [];
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      const packet = JSON.parse(init.body as string);
+      switch (new URL(url).pathname) {
+        case '/hello':
+          return json({
+            publicKey: peer.publicKey,
+            proof: await seal(key, 'hello ' + packet.nonce, {
+              agent: 'codex',
+              waiting: true,
+              expires: Date.now() + 60000,
+            }),
+          });
+        case '/activate':
+          activation = packet.iv;
+          if (reason === 'pagehide') {
+            link.leave();
+            // The request must start synchronously, even before fetch rejects.
+            synchronous = releases.length === 1;
+            throw new DOMException('Stopped', 'AbortError');
+          }
+          throw new TypeError('Response lost');
+        case '/disconnect':
+          releases.push(init);
+          throw new TypeError('Release dropped');
+        default:
+          throw new Error('Unexpected request');
+      }
+    });
+    expect(await link.connect(tab)).toBe(false);
+    expect(link.snapshot()).toEqual({ phase: reason === 'pagehide' ? 'off' : 'invalid' });
+    if (reason === 'pagehide') expect(synchronous).toBe(true);
+    expect(releases).toHaveLength(1);
+    expect(releases[0]).toMatchObject({ keepalive: true, credentials: 'omit', redirect: 'error' });
+    expect(releases[0].signal).toBeUndefined();
+    expect(activation).toBeTruthy();
+    expect(
+      await openBox(key, 'request /disconnect', JSON.parse(releases[0].body as string)),
+    ).toEqual({ activation });
+  },
+);
