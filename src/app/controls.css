@@ -121,15 +121,29 @@
   max-width: 100%;
   padding: 4px 0;
 }
-.agent-trigger::before {
+.agent-trigger[data-connected='false'] {
+  padding-inline: clamp(10px, 1.3vw, 18px);
+  border-radius: 6px;
+  color: var(--metal);
+  border: 1px solid color-mix(in srgb, currentColor 65%, transparent);
+  background: var(--tint);
+  transition:
+    background 0.2s,
+    border-color 0.2s;
+}
+.agent-trigger[data-connected='false']:is(:hover, :focus-visible, [aria-expanded='true']) {
+  border-color: currentColor;
+  background: color-mix(in srgb, var(--metal) 16%, transparent);
+}
+.agent-trigger .compact {
+  display: none;
+}
+.agent-trigger[data-connected='true']::before {
   content: '';
   width: 7px;
   height: 7px;
   border-radius: 50%;
   flex: none;
-  background: currentColor;
-}
-.agent-trigger[data-connected='true']::before {
   background: light-dark(#38705a, #9fd4ad);
   box-shadow: 0 0 0 3px light-dark(#35745b17, #b4f1c31f);
 }
@@ -302,6 +316,12 @@ dialog.tool-panel::backdrop {
   }
 }
 @media (max-width: 800px) {
+  .agent-trigger[data-connected='false'] span:not(.compact) {
+    display: none;
+  }
+  .agent-trigger .compact {
+    display: inline;
+  }
   :root {
     --bar: 60px;
   }

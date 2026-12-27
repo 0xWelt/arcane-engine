@@ -8,6 +8,8 @@ import {
   type AgentState,
 } from './agent.ts';
 import { createInvitation } from './bridge.ts';
+import { Star } from './Engraving.tsx';
+import { Icon } from './ToolPanel.tsx';
 import type { Invitation, AgentKind } from '../lib/channel.ts';
 import './handoff.css';
 
@@ -44,6 +46,7 @@ export function AgentPanel({
 }) {
   const en = useLocale() === 'en';
   const modal = useRef<HTMLDialogElement>(null);
+  const dismiss = useRef<HTMLButtonElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [expanded, setExpanded] = useState(false);
   const page = currentPage();
@@ -94,9 +97,18 @@ export function AgentPanel({
   const label = connected
     ? (en ? 'Connected · ' : '已连接 · ') + name
     : en
-      ? 'Not connected'
-      : '未连接';
+      ? 'Connect local agent'
+      : '连接本地 Agent';
   const available = !!supported || connected;
+  // A phase change can replace the focused action while the dialog stays open.
+  useLayoutEffect(() => {
+    const dialog = modal.current;
+    if (!expanded || !dialog?.open) return;
+    if (phase === 'pairing' || !dialog.contains(document.activeElement)) {
+      dismiss.current?.focus({ preventScroll: true });
+      dialog.scrollTop = 0;
+    }
+  }, [expanded, phase]);
   // A route change may remove a modal without dispatching its native close event.
   useLayoutEffect(() => {
     if (!expanded || !available) return;
@@ -130,13 +142,29 @@ export function AgentPanel({
         type="button"
         aria-haspopup="dialog"
         aria-label={label}
-        title={connected ? (en ? 'Manage connection' : '管理连接') : title}
+        aria-description={connected ? undefined : en ? 'Not connected' : '未连接'}
+        title={connected ? (en ? 'Manage connection' : '管理连接') : label}
         onClick={() => {
           setExpanded(true);
           modal.current?.showModal();
         }}
       >
+        {!connected && (
+          <svg
+            className="line-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" />
+            <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
+          </svg>
+        )}
         <span>{label}</span>
+        {!connected && <span className="compact">{title}</span>}
       </button>
       <dialog
         ref={modal}
@@ -153,14 +181,18 @@ export function AgentPanel({
       >
         <div className="agent-body">
           <header>
-            <h2 id="pair-heading">{connected ? name : title}</h2>
+            <h2 id="pair-heading">
+              <Star />
+              {connected ? name : title}
+            </h2>
             <button
+              ref={dismiss}
               type="button"
-              className="close"
+              className="dismiss"
               aria-label={en ? 'Close' : '关闭'}
               onClick={closePanel}
             >
-              ×
+              <Icon name="close" />
             </button>
           </header>
           {expanded && connected && messages[phase] && (
@@ -285,13 +317,31 @@ function PairGuide({
       active = false;
     };
   }, [pairing]);
-  useLayoutEffect(() => {
-    if (manual) {
-      text.current?.focus();
-      text.current?.select();
-    }
-  }, [manual]);
   const instruction = invite && pairingInstruction(currentPage(), en, invite.publicKey);
+  // Keep native text selection and let the dialog be the only scroll container.
+  useLayoutEffect(() => {
+    const field = text.current;
+    if (!field || !instruction || CSS.supports('field-sizing', 'content')) return;
+    const fit = () => {
+      // Collapsing the field may hide the dialog scrollbar. Preserve the wrapping width.
+      field.style.width = field.getBoundingClientRect().width + 'px';
+      field.style.height = '0';
+      field.style.height = field.scrollHeight + 1 + 'px';
+      field.style.width = '';
+    };
+    fit();
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      if (field.scrollHeight > field.clientHeight) frame = requestAnimationFrame(fit);
+    });
+    observer.observe(field);
+    window.addEventListener('resize', fit);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      window.removeEventListener('resize', fit);
+    };
+  }, [instruction]);
   function start() {
     if (!live.current || !isOpen() || !invite || !instruction || pairing) return;
     void link.connect(invite).then((ready) => {
@@ -301,31 +351,35 @@ function PairGuide({
   async function copy() {
     if (!instruction || copying) return;
     setCopying(true);
+    setManual(false);
     try {
       await navigator.clipboard.writeText(instruction);
       start();
     } catch {
+      if (!live.current || !isOpen()) return;
       setManual(true);
+      text.current?.focus({ preventScroll: true });
+      text.current?.select();
     } finally {
       setCopying(false);
     }
   }
   return (
     <div className="pair-guide">
+      {busy && <p>{en ? 'This reading has already started.' : '本局已开始。'}</p>}
       {!pairing && (
-        <p>
+        <p className="pair-help">
           {en
             ? 'Paste the instructions below into your agent. Allow local access if your browser asks.'
             : '打开你的 Agent，粘贴下方指令。浏览器若提示访问本机，请点允许。'}
         </p>
       )}
-      <p className="pair-notice">
-        {busy && (en ? 'This reading has already started. ' : '本局已开始。')}
-        {en
-          ? 'Only the next question and its result are shared. Your agent may use a cloud model.'
-          : '仅发送下一局的问题和结果。Agent 可能使用云端模型。'}
-      </p>
-      {message && <strong role="status">{message}</strong>}
+      {message && (
+        <strong role="status">
+          {pairing && <Icon name="check" />}
+          {message}
+        </strong>
+      )}
       {slow && (
         <p role="status">
           {en
@@ -345,19 +399,38 @@ function PairGuide({
         </p>
       ) : (
         <>
+          <div className="pair-tools">
+            <label htmlFor="pair-text">{en ? 'Agent instructions' : '启动指令'}</label>
+            <button
+              type="button"
+              className="btn"
+              aria-label={en ? 'Copy instructions' : '复制指令'}
+              disabled={!instruction || copying}
+              onClick={copy}
+            >
+              <Icon name="copy" />
+              {en ? (
+                <span>
+                  Copy<span className="copy-detail"> instructions</span>
+                </span>
+              ) : (
+                '复制指令'
+              )}
+            </button>
+          </div>
           {manual && (
             <p role="status">
-              {en ? 'Copy the selected text manually.' : '请手动复制选中的指令。'}
+              {en
+                ? 'Copy failed. Copy the selected text manually.'
+                : '复制失败，请手动复制选中的指令。'}
             </p>
           )}
           <textarea
+            id="pair-text"
             ref={text}
             readOnly
-            rows={8}
             value={instruction ?? ''}
-            aria-label={en ? 'Agent instructions' : '启动指令'}
             spellCheck={false}
-            onFocus={(e) => e.currentTarget.select()}
             onCopy={(event) => {
               if (
                 instruction &&
@@ -371,15 +444,6 @@ function PairGuide({
               }
             }}
           />
-
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={!instruction || copying}
-            onClick={copy}
-          >
-            {en ? 'Copy instructions' : '复制指令'}
-          </button>
         </>
       )}
     </div>

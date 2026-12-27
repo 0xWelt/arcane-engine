@@ -405,7 +405,11 @@ it.each([
     localStorage.setItem(LOCALE_KEY, locale);
     open();
     const en = locale === 'en';
-    const trigger = button(en ? 'Not connected' : '未连接');
+    const trigger = button(en ? 'Connect local agent' : '连接本地 Agent');
+    expect(trigger.querySelector('svg')).toBeTruthy();
+    expect(trigger.querySelector('.compact')?.textContent).toBe(
+      en ? 'Connect agent' : '连接 Agent',
+    );
     expect(getComputedStyle(trigger).minHeight).toBe('44px');
     expect(getComputedStyle(document.querySelector('.topbar')!).gridTemplateColumns).toBe(
       'auto 1fr',
@@ -419,7 +423,16 @@ it.each([
     const guide = panel.querySelector('textarea')!;
     expect(guide.readOnly).toBe(true);
     expect(getComputedStyle(guide).overflowWrap).toBe('anywhere');
-    expect(getComputedStyle(guide).maxHeight).toBe('36dvh');
+    expect(getComputedStyle(guide).resize).toBe('none');
+    expect(getComputedStyle(guide).overflow).toBe('hidden');
+    expect(getComputedStyle(panel).overflowY).toBe('auto');
+    const copy = button(en ? 'Copy instructions' : '复制指令');
+    expect(copy.querySelector('svg')).toBeTruthy();
+    if (en) {
+      const detail = copy.querySelector('.copy-detail')!;
+      expect(getComputedStyle(detail).display === 'none').toBe(width === 320);
+    }
+    expect(copy.compareDocumentPosition(guide) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await click(button(en ? 'Close' : '关闭'));
     expect(document.activeElement).toBe(trigger);
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
