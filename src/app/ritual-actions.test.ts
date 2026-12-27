@@ -317,7 +317,7 @@ describe.each([
     await elapse(0);
     expect(service.paths).toEqual(['/hello', '/status', '/disconnect']);
     expect(loadHistory()).toHaveLength(0);
-    expect(button('未连接')).toBeTruthy();
+    expect(button('连接本地 Agent')).toBeTruthy();
   });
 });
 
@@ -434,7 +434,7 @@ async function elapse(ms: number) {
 }
 
 async function pair() {
-  await click('未连接');
+  await click('连接本地 Agent');
   await click('复制指令');
   await elapse(0);
   expect(button('已连接 · Codex')).toBeTruthy();
@@ -527,16 +527,20 @@ it('guides first pairing in English and lets the user cancel or retry a timed ou
   vi.stubGlobal('fetch', fetch);
   render(createElement(App));
   await click('English');
-  await click('Not connected');
+  await click('Connect local agent');
   expect(document.body.textContent).toContain('Allow local access');
-  expect(document.body.textContent).toContain('cloud model');
+  expect(document.body.textContent).not.toMatch(/cloud model|Only the next question/);
   expect(fetch).not.toHaveBeenCalled();
   const submit = () => click('Copy instructions');
   await submit();
+  expect(document.body.textContent).toContain('Copied.');
+  expect(document.activeElement).toBe(button('Close'));
+  expect(button('Connect local agent').dataset.connected).toBe('false');
   expect(document.body.textContent).not.toContain('cancel the old session');
   await elapse(21000);
   expect(document.body.textContent).toContain('Still waiting');
   await click('Cancel connection');
+  expect(document.activeElement).toBe(button('Close'));
   expect(fetch.mock.calls[0][1].signal?.aborted).toBe(true);
   await submit();
   await elapse(300000);
@@ -593,7 +597,7 @@ it('leaves no paused cue or pending pairing after navigating back to an unsuppor
   );
   vi.stubGlobal('fetch', fetch);
   render(createElement(App));
-  await click('未连接');
+  await click('连接本地 Agent');
   await click('复制指令');
   act(() => {
     window.history.pushState(null, '', '/unavailable');
@@ -604,7 +608,7 @@ it('leaves no paused cue or pending pairing after navigating back to an unsuppor
   await act(async () => {
     respond(Response.json({ expires: Date.now() + 60000 }));
   });
-  expect(button('未连接')).toBeTruthy();
+  expect(button('连接本地 Agent')).toBeTruthy();
   await act(() => user.type(getByRole(document.body, 'textbox', { name: /所问/ }), '继续'));
   await click('洗牌选牌');
   tick();
@@ -621,7 +625,7 @@ it.each(['zh-Hans', 'en'])(
       user.type(getByRole(document.body, 'textbox', { name: /所问/ }), 'NeverShareThisDraft'),
     );
     if (en) await click('English');
-    await click(en ? 'Not connected' : '未连接');
+    await click(en ? 'Connect local agent' : '连接本地 Agent');
     const copy = en ? 'Copy instructions' : '复制指令';
     const instructions = en ? 'Agent instructions' : '启动指令';
     const clipboard = vi
@@ -646,9 +650,12 @@ it.each(['zh-Hans', 'en'])(
     expect(document.activeElement === text).toBe(true);
     expect(text.value.slice(text.selectionStart, text.selectionEnd)).toBe(command);
     expect(document.querySelector('.agent-panel input')).toBeNull();
-    expect(document.querySelector('.agent-panel')?.textContent).toContain(
-      en ? 'next question' : '下一局的问题',
+    const panel = getByRole(document.body, 'dialog');
+    expect(panel.textContent).not.toMatch(
+      /cloud model|Only the next question|云端模型|仅发送下一局/,
     );
+    expect(panel.textContent).toContain(en ? 'Allow local access' : '请点允许');
+    expect(panel.textContent).toContain(en ? 'Copy failed' : '复制失败');
     expect(command).not.toContain('NeverShareThisDraft');
     expect(location.href).not.toContain('NeverShareThisDraft');
 
@@ -682,7 +689,7 @@ it.each([true, false])(
   async (en) => {
     const service = pairedDesk(tarotSystem, false);
     if (en) await click('English');
-    await click(en ? 'Not connected' : '未连接');
+    await click(en ? 'Connect local agent' : '连接本地 Agent');
     const text = getByRole(document.body, 'textbox', {
       name: en ? 'Agent instructions' : '启动指令',
     }) as HTMLTextAreaElement;
@@ -694,7 +701,9 @@ it.each([true, false])(
     });
     await act(() => user.copy());
     expect(service.paths).toEqual([]);
-    act(() => text.select());
+    await act(() => user.keyboard('{Control>}a{/Control}'));
+    expect(text.selectionEnd - text.selectionStart).toBe(text.value.length);
+    expect(service.paths).toEqual([]);
     const guide = text.value;
     let copied = '';
     await act(async () => {
@@ -711,9 +720,29 @@ it.each([true, false])(
     );
     await click(en ? '断开连接' : 'Disconnect');
     expect(service.paths).toEqual(['/hello', '/disconnect']);
-    expect(button(en ? '未连接' : 'Not connected')).toBeTruthy();
+    expect(button(en ? '连接本地 Agent' : 'Connect local agent')).toBeTruthy();
   },
 );
+
+it('refits the instructions on resize without native content sizing or a connection', async () => {
+  const service = pairedDesk(zhouyiSystem);
+  vi.stubGlobal('CSS', { supports: () => false, escape: CSS.escape });
+  const height = vi
+    .spyOn(HTMLTextAreaElement.prototype, 'scrollHeight', 'get')
+    .mockReturnValue(280);
+  await click('连接本地 Agent');
+  const guide = getByRole(document.body, 'textbox', { name: '启动指令' });
+  expect(parseFloat(guide.style.height)).toBeGreaterThanOrEqual(280);
+  for (const size of [640, 320]) {
+    height.mockReturnValue(size);
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    expect(parseFloat(guide.style.height)).toBe(size + 1);
+    expect(guide.style.width).toBe('');
+  }
+  expect(service.paths).toEqual([]);
+});
 
 it('never starts a delayed clipboard request after the user closes the guide', async () => {
   const service = pairedDesk(zhouyiSystem);
@@ -724,7 +753,7 @@ it('never starts a delayed clipboard request after the user closes the guide', a
         finish = resolve;
       }),
   );
-  await click('未连接');
+  await click('连接本地 Agent');
   await click('复制指令');
   await click('关闭');
   await act(async () => {
@@ -743,7 +772,7 @@ it.each([true, false])(
     );
     render(createElement(App));
     if (en) await click('English');
-    await click(en ? 'Not connected' : '未连接');
+    await click(en ? 'Connect local agent' : '连接本地 Agent');
     const copy = en ? 'Copy instructions' : '复制指令';
     await click(copy);
     await elapse(0);
@@ -805,7 +834,7 @@ it.each([
     expect(document.querySelector('.agent-reading')?.textContent).toContain('仅原局可见');
     expect(service.readings.map((r) => r.question)).toEqual(['虚构原问题']);
     await elapse(61000);
-    expect(button('未连接')).toBeTruthy();
+    expect(button('连接本地 Agent')).toBeTruthy();
     expect(document.querySelector('.agent-reading')?.textContent).toContain('仅原局可见');
   },
 );
@@ -873,7 +902,7 @@ it.each(['zh-Hans', 'en'])(
     const bridge = await import('./bridge.ts');
     const created = vi.spyOn(bridge, 'createInvitation');
     const clipboard = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
-    await click(en ? 'Not connected' : '未连接');
+    await click(en ? 'Connect local agent' : '连接本地 Agent');
     const field = getByRole(document.body, 'textbox', {
       name: en ? 'Agent instructions' : '启动指令',
     }) as HTMLTextAreaElement;

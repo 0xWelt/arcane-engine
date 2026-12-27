@@ -1,16 +1,24 @@
 .agent-panel {
-  width: min(560px, 93vw);
-  max-height: min(94dvh, calc(100svh - 20px));
+  width: min(640px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
   color: var(--ink);
-  font: 14px/1.5 var(--ui);
+  font: 400 15px/1.65 var(--ui);
   overflow-wrap: anywhere;
-  background: url('./paper.svg'), var(--paper);
+  background:
+    linear-gradient(135deg, var(--tint), transparent 50%), url('./paper.svg'), var(--paper);
   border: 1px solid var(--line);
+  border-radius: 9px;
+  box-shadow:
+    inset 0 1px 0 #fff2,
+    0 18px 50px #10090938;
 }
 .agent-body {
-  padding: 0 clamp(15px, 4vw, 30px) clamp(16px, 3vw, 24px);
+  padding: clamp(12px, 3vw, 24px) clamp(16px, 5vw, 34px) clamp(20px, 4vw, 32px);
 }
 .agent-body header,
 .actions,
@@ -21,41 +29,111 @@
   flex-wrap: wrap;
 }
 .agent-body header {
+  flex-wrap: nowrap;
   justify-content: space-between;
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  padding-block: 10px;
-  background: var(--paper);
-  border-bottom: 1px solid var(--line);
+  margin-bottom: 8px;
 }
 .agent-body h2 {
-  font-size: clamp(19px, 4vw, 26px);
+  display: flex;
+  gap: 0.42em;
+  align-items: center;
+  font-size: clamp(23px, 4vw, 29px);
+  letter-spacing: 0.035em;
+}
+.agent-body .star {
+  flex: none;
   color: var(--metal);
 }
-.agent-body .close {
-  font-size: 24px;
+.agent-body .dismiss {
+  flex: none;
   width: 44px;
   height: 44px;
+  margin-right: -10px;
+  border-radius: 50%;
 }
-.agent-body strong {
-  display: block;
-  margin-top: 16px;
+.agent-body .dismiss:is(:hover, :focus-visible) {
+  background: var(--tint);
   color: var(--metal);
 }
-.pair-guide p,
-.pair-state p {
-  margin: 12px 0 8px;
+.agent-body strong {
+  display: flex;
+  gap: 8px;
+  color: var(--metal);
+  font-weight: 500;
 }
-.pair-guide .pair-notice {
+.agent-body strong svg {
+  margin-top: 0.18em;
+}
+.pair-guide,
+.pair-state {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.pair-state {
+  margin-top: 12px;
+}
+.pair-help {
   color: var(--muted);
-  font-size: 13px;
-  margin: 8px 0 14px;
 }
-.pair-guide strong {
-  margin: 4px 0 8px;
+.pair-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
 }
-.pair-guide textarea,
+.pair-tools label {
+  flex: auto;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font: 500 16px/1.4 var(--book);
+  letter-spacing: 0.05em;
+  color: var(--metal);
+}
+.pair-tools label::after {
+  content: '';
+  height: 1px;
+  flex: auto;
+  background: linear-gradient(90deg, var(--line), transparent);
+}
+.agent-panel .btn {
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 5px;
+  margin-left: auto;
+  max-width: 100%;
+}
+.pair-tools .btn {
+  background: var(--tint);
+  border-color: color-mix(in srgb, var(--metal) 60%, transparent);
+  font: 550 14px/1.4 var(--ui);
+}
+.pair-tools .btn:enabled:is(:hover, :focus-visible) {
+  border-color: currentColor;
+  background: color-mix(in srgb, var(--metal) 16%, transparent);
+}
+.pair-guide textarea {
+  display: block;
+  field-sizing: content;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: var(--ink);
+  font: 400 15px/1.75 var(--ui);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+.pair-guide textarea:focus-visible {
+  outline: 1px solid var(--line);
+  outline-offset: 6px;
+}
 .copy-manual textarea {
   display: block;
   width: 100%;
@@ -66,19 +144,6 @@
   padding: 10px 14px;
   font: 16px/1.5 var(--ui);
   resize: vertical;
-}
-.pair-guide textarea {
-  margin-bottom: 14px;
-  max-height: 36dvh;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-size: 14px;
-}
-.pair-guide > .btn {
-  display: flex;
-  width: 100%;
-  min-height: 44px;
-  margin-top: 3px;
 }
 .pair-state .btn {
   flex: 1;
@@ -178,18 +243,26 @@
     flex-wrap: wrap;
   }
 
-  .agent-body header {
-    gap: 4px;
-    padding-block: 6px;
-  }
-  .pair-guide p {
-    margin-top: 10px;
-  }
   .pair-guide textarea {
     font-size: 16px;
   }
 }
+@media (max-width: 390px) {
+  .pair-tools label {
+    font-size: 14px;
+    letter-spacing: normal;
+    gap: 6px;
+  }
+  .pair-tools .btn {
+    padding-inline: 9px;
+    font-size: 13px;
+    gap: 5px;
+  }
+}
 @media (max-width: 360px) {
+  .pair-tools .copy-detail {
+    display: none;
+  }
   .agent-reading h2 {
     font-size: 18px;
     letter-spacing: normal;

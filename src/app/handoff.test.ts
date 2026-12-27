@@ -445,12 +445,16 @@ it('localizes all connection statuses, tool labels and accessible button names',
         const label = connected
           ? (en ? 'Connected · ' : '已连接 · ') + name
           : en
-            ? 'Not connected'
-            : '未连接';
+            ? 'Connect local agent'
+            : '连接本地 Agent';
         expect(html).toContain('aria-label="' + label + '"');
         expect(html).toContain('<span>' + label + '</span>');
         if (en) expect(html).not.toMatch(/[\u4e00-\u9fff]/);
-        if (!connected) expect(html).not.toMatch(/Codex|Claude Code/);
+        expect(html).toContain(`data-connected="${connected}"`);
+        if (!connected) {
+          expect(html).not.toMatch(/Codex|Claude Code/);
+          expect(html).toContain(`aria-description="${en ? 'Not connected' : '未连接'}"`);
+        }
       }
     }
   }
