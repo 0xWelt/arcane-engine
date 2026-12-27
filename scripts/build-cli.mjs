@@ -2,7 +2,7 @@ import * as esbuild from 'esbuild';
 import { chmodSync } from 'node:fs';
 
 await esbuild.build({
-  entryPoints: { cli: 'src/run-cli.ts', server: 'src/local/server.ts' },
+  entryPoints: { cli: 'src/run-cli.ts', server: 'src/local/full.ts' },
   bundle: true,
   platform: 'node',
   format: 'esm',

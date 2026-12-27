@@ -637,13 +637,13 @@ it.each(['zh-Hans', 'en'])(
     const initial = (
       getByRole(document.body, 'textbox', { name: instructions }) as HTMLTextAreaElement
     ).value;
-    expect(initial).toContain('node src/run-cli.ts connect --invite ');
+    expect(initial).toContain('http://127.0.0.1:43268/connect/#');
     expect(document.querySelector('.agent-panel')?.textContent).not.toMatch(/Mac|Linux|Windows/);
     expect(service.paths).toEqual([]);
     await click(copy);
     const command = clipboard.mock.calls[0][0];
     expect(command).toBe(initial);
-    expect(command).toContain('--dev-port 43268');
+    expect(command).toContain('http://127.0.0.1:43268/connect/#');
     const text = getByRole(document.body, 'textbox', { name: instructions }) as HTMLTextAreaElement;
     expect(document.activeElement === text).toBe(true);
     expect(text.value.slice(text.selectionStart, text.selectionEnd)).toBe(command);
@@ -691,7 +691,7 @@ it.each([true, false])(
     const text = getByRole(document.body, 'textbox', {
       name: en ? 'Agent instructions' : '启动指令',
     }) as HTMLTextAreaElement;
-    expect(text.value).toContain('.agents/skills/arcane-engine/SKILL.md');
+    expect(text.value).toContain('http://127.0.0.1:43268/connect/#');
     expect(text.value).not.toMatch(/Pairing code|配对码/);
     act(() => {
       text.focus();
@@ -883,7 +883,7 @@ it('automatically retries the failed upload and never shares a post-disconnect c
 });
 
 it.each(['zh-Hans', 'en'])(
-  'shows and copies one official default-branch invitation (%s)',
+  'shows and copies one short official invitation (%s)',
   async (locale) => {
     const en = locale === 'en';
     const service = pairedDesk(tarotSystem, false);
@@ -900,7 +900,9 @@ it.each(['zh-Hans', 'en'])(
       name: en ? 'Agent instructions' : '启动指令',
     }) as HTMLTextAreaElement;
     const shown = field.value;
-    expect(shown.match(/https?:\/\/\S+/g)).toEqual(['https://github.com/0xWelt/arcane-engine']);
+    expect(shown.match(/https?:\/\/\S+/g)).toEqual([
+      'https://0xwelt.github.io/arcane-engine/connect/#' + 'B' + 'a'.repeat(86),
+    ]);
     expect(shown).not.toMatch(/--dev-port|never-copy|ignored|codeload|raw\.githubusercontent/);
     act(() => {
       field.focus();

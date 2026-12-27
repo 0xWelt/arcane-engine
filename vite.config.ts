@@ -1,5 +1,6 @@
 import { copyFileSync, createReadStream, existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { connection } from './scripts/connection.ts';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, lazyPlugins, type Plugin } from 'vite-plus';
@@ -130,6 +131,7 @@ export default defineConfig(({ command, isPreview }) => {
       react(),
       tailwindcss(),
       brandLogo(),
+      connection(),
       pagesSpaFallback(),
       rootRedirect(base),
     ]),

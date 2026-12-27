@@ -19,7 +19,7 @@ Choose **Copy for AI** and paste into your own AI. No skill or account is requir
 
 ## Read the interpretation on the same page
 
-On the [official desk](https://0xwelt.github.io/arcane-engine/), choose **Connect local agent**. Choose **Copy instructions** and paste them into your local agent. It fetches the [repository](https://github.com/0xWelt/arcane-engine) default branch once, reads the [skill](.agents/skills/arcane-engine/SKILL.md) and runs the source with Node.js. No global skills, Git, build or code entry required.
+On the [official desk](https://0xwelt.github.io/arcane-engine/), choose **Connect local agent**. Choose **Copy instructions** and paste them into your local agent. The agent reads the [connection guide](https://0xwelt.github.io/arcane-engine/connect/) and verifies a single self-contained `bridge.js`. It needs a compatible local Node.js runtime. No checkout, package installation or preinstalled skills are needed.
 
 Keep the dialog open, allow local access if you choose and wait for **Connected · Codex** or your agent’s own label. Until disconnect or expiry, this tab sends each new question and result on completion. Switch between Zhouyi and Tarot or start another reading while the agent is working. Open History to see earlier replies in this tab. Replies stay in memory. The instructions contain no question. The agent may use a cloud model. History, imports and replays are never sent automatically.
 

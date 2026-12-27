@@ -25,6 +25,7 @@ it('offers one bilingual copy action without leaking the question into controls'
   }
 });
 
+import { parseInvitation } from '../lib/invitation.ts';
 import { invite } from './bridge.fixture.ts';
 vi.mock('./bridge.ts', () => import('./bridge.fixture.ts'));
 const page = { origin: 'https://0xwelt.github.io', pathname: '/arcane-engine/tarot' };
@@ -122,20 +123,17 @@ it('expires locally and ignores stale status responses for another request', asy
   expect(fetch).toHaveBeenCalledTimes(4);
 });
 
-it('gives the exact developer command only on valid loopback desk routes', () => {
+it('copies just a sentence and a fragment on matching official and preview routes', () => {
   for (const en of [true, false]) {
     for (const path of ['/arcane-engine/', '/arcane-engine/zhouyi', '/arcane-engine/tarot/']) {
       const official = pairingInstruction({ ...page, pathname: path }, en, invite.publicKey);
-      expect(official?.match(/https?:\/\/\S+/g)).toEqual([
-        'https://github.com/0xWelt/arcane-engine',
-      ]);
-      expect(official).toContain('.agents/skills/arcane-engine/SKILL.md');
-      expect(official).toContain(en ? 'default branch' : '默认分支');
-      expect(official?.replace(invite.publicKey, '')).not.toMatch(
-        /raw\.|codeload|\bmain\b|\bmaster\b|revision|commit|[a-f0-9]{40}|Mac|Linux|Windows/,
+      const link = 'https://0xwelt.github.io/arcane-engine/connect/#' + invite.publicKey;
+      expect(official).toBe(
+        (en
+          ? 'Please connect to Arcane Engine and keep interpreting my readings. '
+          : '请连接奥术引擎，持续为我解读 ') + link,
       );
-      expect(official).not.toContain('--dev-port');
-      expect(official).toContain(en ? 'until disconnect or expiry' : '直到断开或到期');
+      expect(parseInvitation(link).invite).toBe(invite.publicKey);
     }
     for (const [port, path] of [
       [43817, '/arcane-engine/tarot'],
@@ -145,10 +143,11 @@ it('gives the exact developer command only on valid loopback desk routes', () =>
     ] as const) {
       const testPage = new URL('http://127.0.0.1:' + port + path + '?test=never-copy#secret');
       const message = pairingInstruction(testPage, en, invite.publicKey);
-      expect(message).toContain(
-        'node src/run-cli.ts connect --invite ' + invite.publicKey + ' --dev-port ' + port,
+      const link = message!.split(' ').at(-1)!;
+      expect(parseInvitation(link)).toEqual({ port, invite: invite.publicKey });
+      expect(message).not.toMatch(
+        /node|--dev-port|github|never-copy|secret|https:|默认分支|default branch/,
       );
-      expect(message).not.toMatch(/官网|github|never-copy|secret|https?:|默认分支|default branch/);
     }
   }
 });
@@ -688,4 +687,25 @@ it('cancels the recovery deadline after the same waiter returns', async () => {
   waiting = true;
   await vi.advanceTimersByTimeAsync(100000);
   expect(link.snapshot()).toEqual(ticket);
+});
+
+it('refuses extra paths, credentials, queries and non-loopback test links', () => {
+  for (const base of [
+    'https://evil.invalid/arcane-engine/connect/',
+    'https://name@0xwelt.github.io/arcane-engine/connect/',
+    'https://0xwelt.github.io/connect/',
+    'http://127.0.0.1:1234/connect/?port=8888',
+    'http://localhost:43123/connect/',
+    'http://127.0.0.1:65536/connect/',
+    'http://127.0.0.1:1023/connect/',
+    'http://127.0.0.1:043123/connect/',
+  ]) {
+    expect(() => parseInvitation(base + '#' + invite.publicKey)).toThrow();
+  }
+  for (const suffix of ['?abc', '#x', '/', '; echo bad', '\n'])
+    expect(() =>
+      parseInvitation(
+        'https://0xwelt.github.io/arcane-engine/connect/#' + invite.publicKey + suffix,
+      ),
+    ).toThrow();
 });

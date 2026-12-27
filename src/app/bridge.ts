@@ -9,6 +9,7 @@ import {
   type Invitation,
 } from '../lib/channel.ts';
 
+declare const __ARCANE_EDITION__: string;
 export { createInvitation };
 const base = 'http://127.0.0.1:' + PORT;
 
@@ -64,9 +65,17 @@ export async function welcome(invite: Invitation, signal: AbortSignal) {
     throw new Error('Invalid session');
   if (proof.expires <= Date.now()) return 'expired' as const;
   if (proof.waiting !== true) return null;
+  // Absence identifies the original full-record CLI. Never downgrade a mismatched bridge.
+  const edition = proof.edition;
+  if (
+    edition !== undefined &&
+    (typeof __ARCANE_EDITION__ === 'undefined' || edition !== __ARCANE_EDITION__)
+  )
+    throw new Error('Edition mismatch');
+  const materials = edition ? new (await import('./materials.ts')).Materials() : undefined;
   // The browser can lose the response after the server has committed activation.
   // Seal its exact release before sending. pagehide cannot wait for Web Crypto.
-  const activation = await seal(key, 'request /activate', { scope: READING_SCOPE });
+  const activation = await seal(key, 'request /activate', { scope: READING_SCOPE, edition });
   const close = await seal(key, 'request /disconnect', { activation: activation.iv });
   let released = false;
   const release = () => {
@@ -87,8 +96,9 @@ export async function welcome(invite: Invitation, signal: AbortSignal) {
   } finally {
     signal.removeEventListener('abort', release);
   }
-  if (ready.ready !== true || ready.scope !== READING_SCOPE) throw new Error('Activation failed');
+  if (ready.ready !== true || ready.scope !== READING_SCOPE || ready.edition !== edition)
+    throw new Error('Activation failed');
   // A browser permission prompt can outlive even a successful activation.
   if (proof.expires <= Date.now()) return 'expired' as const;
-  return { key, release, agent: proof.agent, expires: proof.expires as number };
+  return { key, release, materials, agent: proof.agent, expires: proof.expires as number };
 }

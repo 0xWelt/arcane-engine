@@ -1,4 +1,4 @@
-import { agentCommand } from './local/commands.ts';
+import { agentCommand, writeOutput } from './local/commands.ts';
 import { readLimited } from './local/protocol.ts';
 import { MAX_QUESTION } from './lib/record.ts';
 import { productName } from './branding.ts';
@@ -114,16 +114,7 @@ export interface CliIo {
 }
 
 const defaultIo: CliIo = {
-  stdout: (text) =>
-    new Promise<void>((resolve, reject) => {
-      // A failed write invokes its callback and then emits an error (e.g. EPIPE).
-      process.stdout.once('error', reject);
-      process.stdout.write(text, (error) => {
-        if (error) return reject(error);
-        process.stdout.off('error', reject);
-        resolve();
-      });
-    }),
+  stdout: writeOutput,
   stderr: (text) => {
     process.stderr.write(text);
   },
