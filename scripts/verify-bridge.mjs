@@ -22,9 +22,11 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as delay } from 'node:timers/promises';
 import { Window } from 'happy-dom';
-import { parseInvitation } from '../src/lib/invitation.ts';
+import { pathToFileURL } from 'node:url';
 import { replayRecord } from '../src/lib/record.ts';
-import { PORT } from '../src/lib/channel.ts';
+import { createInvitation } from '../src/lib/channel.ts';
+const PORT = Number(process.env.ARCANE_PREVIEW_PORT);
+assert(PORT >= 1024 && PORT <= 65535 && PORT !== 43124);
 
 const dist = resolve(process.argv[2] ?? '.', 'dist');
 const port = Number(process.argv[3] ?? 43817);
@@ -34,7 +36,27 @@ const base = origin + '/arcane-engine/';
 const get = globalThis.fetch;
 const hash = (bytes, format = 'hex') => createHash('sha256').update(bytes).digest(format);
 const folder = mkdtempSync(join(tmpdir(), 'ae-test-'));
-const env = { HOME: folder, TMPDIR: folder, PATH: '' };
+const windows = process.platform === 'win32';
+const env = {
+  HOME: folder,
+  TMPDIR: folder,
+  PATH: '',
+  ...(windows ? { SystemRoot: process.env.SystemRoot } : {}),
+};
+let downloads = 0;
+const fixture = process.argv[3]
+  ? null
+  : createServer((req, res) => {
+      if (!/^\/arcane-engine\/connect\/(?:arcane-bridge-[\w-]+(?:\.exe)?)?$/.test(req.url)) {
+        res.writeHead(404).end();
+        return;
+      }
+      res.end(readFileSync(join(dist, 'connect', req.url.split('/').at(-1) || 'index.html')));
+    });
+if (fixture) {
+  fixture.listen(port, '127.0.0.1');
+  await once(fixture, 'listening');
+}
 const win = new Window({
   url: base + 'zhouyi',
   settings: {
@@ -111,6 +133,7 @@ async function click(name, role = 'button') {
 }
 
 async function download(relative) {
+  if (relative) downloads++;
   const response = await get(base + 'connect/' + relative, {
     redirect: 'error',
     credentials: 'omit',
@@ -122,36 +145,45 @@ async function download(relative) {
 }
 function trusted(file, expected) {
   const parent = lstatSync(cwd);
-  if (!parent.isDirectory() || parent.uid !== process.getuid() || parent.mode & 0o077) return false;
+  if (
+    !parent.isDirectory() ||
+    (!windows && (parent.uid !== process.getuid() || parent.mode & 0o077))
+  )
+    return false;
   const stat = lstatSync(file);
   return (
     stat.isFile() &&
-    stat.uid === process.getuid() &&
-    !(stat.mode & 0o077) &&
+    stat.nlink === 1 &&
+    (windows || (stat.uid === process.getuid() && !(stat.mode & 0o077))) &&
     hash(readFileSync(file)) === expected
   );
 }
-let session, cwd, waiter, exit;
+let session, cwd, waiter, file, digest;
+let exit = Promise.resolve([]);
+const config = ['local', '--preview', String(port), String(PORT), '180'];
 const stream = [];
 function start(args, input = '') {
-  waiter = spawn(process.execPath, ['bridge.js', ...args], {
+  assert(trusted(file, digest));
+  waiter = spawn(file, [...args, ...config], {
     cwd,
     env,
     stdio: ['pipe', 'pipe', 'pipe'],
   });
-  waiter.stdin.end(input);
-  exit = once(waiter, 'close');
+  waiter.stdin.end(args[0] === 'connect' ? input : session + '\n' + input);
+  exit = once(waiter, 'exit');
+  waiter.stderr.on('data', (bytes) => console.error(bytes.toString().trim()));
   createInterface({ input: waiter.stdout }).on('line', (line) => stream.push(JSON.parse(line)));
 }
 function cli(args, input = '') {
-  const r = spawnSync(process.execPath, ['bridge.js', ...args], {
+  assert(trusted(file, digest));
+  const r = spawnSync(file, [...args, ...config], {
     cwd,
     env,
-    input,
+    input: session + '\n' + input,
     encoding: 'utf8',
     timeout: 5000,
   });
-  assert.equal(r.status, 0);
+  assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stderr, '');
   return JSON.parse(r.stdout);
 }
@@ -165,77 +197,82 @@ async function exercise(cold) {
   await click('连接本地 Agent');
   assert.equal(paths.length, 0);
   await click('复制指令');
-  const startTime = performance.now();
+  let startTime = performance.now();
   const link = clipboard.split(' ').at(-1);
-  assert.equal(parseInvitation(link).port, port);
-  assert.equal(link.split('#')[0], base + 'connect/');
+  assert.equal(link, base + 'connect/');
   const html = await download('');
-  const digest = html.toString().match(/SHA-256: ([a-f0-9]{64})/)[1];
+  const [, sha, asset] = html.toString().match(/^([a-f0-9]{64})  \.\/(arcane-bridge-[\w.-]+)$/m);
+  digest = sha;
   cwd = join(folder, digest);
-  const file = join(cwd, 'bridge.js');
+  file = join(cwd, asset);
   assert.equal(existsSync(file), !cold);
-  let size = 0;
   if (cold) {
     mkdirSync(cwd, { mode: 0o700 });
-    const bytes = await download('bridge.js');
+    const bytes = await download(asset);
     assert.equal(hash(bytes), digest);
-    assert(bytes.length < 100000);
-    assert(!/大哉乾元|The Two of Cups principal|react-dom|# 连续解读/.test(bytes.toString()));
-    size = bytes.length;
-    writeFileSync(file, bytes, { flag: 'wx', mode: 0o600 });
+    writeFileSync(file, bytes, { flag: 'wx', mode: 0o700 });
   }
   assert(trusted(file, digest));
-  assert.deepEqual(readdirSync(cwd), ['bridge.js']);
-  const connect = ['connect', '--stdin', '--agent', 'local'];
-  start(connect, link);
-  await until(() => stream.length, 'session');
-  const info = stream.shift();
-  session = info.session;
-  assert.match(session, /^[a-f0-9]{16}$/);
-  const boot = Math.round(performance.now() - startTime);
-  await until(() => el('.agent-trigger')?.dataset.connected === 'true', 'connection');
-  assert.deepEqual(cli(connect, link + '\r\n'), {
-    reused: true,
-    waiting: true,
-    expires: info.expires,
-  });
-  for (const [args, input] of [
-    [connect, link.replace(':' + port + '/', ':1025/')],
-    [[...connect.slice(0, -1), 'codex'], link],
-  ]) {
-    const other = spawnSync(process.execPath, ['bridge.js', ...args], {
-      cwd,
-      env,
-      input,
-      encoding: 'utf8',
-      timeout: 3000,
+  const version = JSON.parse(spawnSync(file, ['--version'], { cwd, env, encoding: 'utf8' }).stdout);
+  assert(html.toString().includes('Bridge ' + version.version + ' · ' + version.edition));
+  assert(asset.includes(version.os + '-' + version.arch));
+  const connect = ['connect'];
+  async function ready() {
+    const info = await until(() => stream.shift(), 'session');
+    session = info.session;
+    assert.equal(info.waiting, true);
+    assert.equal(info.edition, version.edition);
+    assert.match(session, /^[\w-]{43}$/);
+    const boot = Math.round(performance.now() - startTime);
+    const proof = await until(() => stream.shift(), 'ready before asking');
+    assert.equal(proof.stream, 'ready');
+    assert(!paths.includes('/reading'));
+    await until(() => el('.agent-trigger')?.dataset.connected === 'true', 'connection');
+    assert.deepEqual(cli(['reuse']), {
+      reused: true,
+      waiting: true,
+      expires: info.expires,
     });
-    assert.equal(other.status, 1);
-    assert.equal(other.stdout, '');
-    assert.equal(other.stderr.trim(), 'OTHER_SESSION');
+    assert.equal(stream.length, 0);
+    console.log({
+      cold,
+      downloads,
+      boot,
+      readyBeforeQuestionMs: Math.round(performance.now() - startTime),
+      exeBytes: lstatSync(file).size,
+    });
+    return info;
   }
-  const full = spawnSync(
-    process.execPath,
-    [
-      join(dist, 'cli.js'),
-      'connect',
-      '--invite',
-      parseInvitation(link).invite,
-      '--dev-port',
-      String(port),
-    ],
-    { env, encoding: 'utf8', timeout: 3000 },
-  );
-  assert.equal(full.status, 1);
-  assert.match(full.stderr, /INCOMPATIBLE/);
-  assert.equal(full.stdout, '');
-  console.log({
-    cold,
-    htmlBytes: html.length,
-    bridgeBytes: size,
-    sessionMs: boot,
-    pairedMs: Math.round(performance.now() - startTime),
-  });
+  start(connect);
+  const info = await ready();
+  const other = (args, input = '') =>
+    spawnSync(file, args, { cwd, env, input, encoding: 'utf8', timeout: 5000 });
+  for (const [args, input, expected] of [
+    [['connect', ...config], '', 'EADDRINUSE'],
+    [['reuse', 'codex', ...config.slice(1)], session, 'OTHER_SESSION'],
+    [['wait', ...config], session, 'BUSY'],
+    [['reuse', ...config], 'A'.repeat(43), 'BAD_SERVICE'],
+  ]) {
+    const result = other(args, input);
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, '');
+    assert.equal(result.stderr.trim(), expected);
+  }
+  const post = (body, site = origin) =>
+    get('http://127.0.0.1:' + PORT + '/hello', {
+      method: 'POST',
+      headers: { Origin: site, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  const hello = {
+    nonce: crypto.randomUUID(),
+    publicKey: (await createInvitation()).publicKey,
+    version: 'arcane-native-v1',
+    edition: version.edition,
+  };
+  assert.equal((await post(hello, origin + '.invalid')).status, 403);
+  assert.equal((await (await post({ ...hello, edition: 'old' })).json()).error, 'INCOMPATIBLE');
+  assert.equal((await (await post(hello)).json()).error, 'OTHER_SESSION');
   const records = [];
   async function cast(kind) {
     const field = await until(() => el('#question'), 'question');
@@ -259,7 +296,7 @@ async function exercise(cold) {
     for (const [name, body] of Object.entries(guidance)) {
       const path =
         name === 'general' ? 'arcane-engine/references/interpretation.md' : name + '/SKILL.md';
-      assert.equal(body, readFileSync('.agents/skills/' + path, 'utf8'));
+      assert.equal(body, readFileSync('.agents/skills/' + path, 'utf8').replaceAll('\r\n', '\n'));
       seen.add(name);
     }
     const saved = JSON.parse(localStorage.getItem('arcane-engine.history.v1'))[0];
@@ -276,7 +313,9 @@ async function exercise(cold) {
       }
     }
     assert.deepEqual(reading, original);
-    assert.equal(cli(['status', session, id]).received, true);
+    await until(() => cli(['status', id]).received, 'delivery ack');
+    assert.equal(downloads, 1);
+    if (!records.length) console.log('First reading delivered, no additional executable fetch');
     records.push(id);
   }
   if (cold) {
@@ -284,8 +323,9 @@ async function exercise(cold) {
     waiter.stdout.destroy();
     const closed = exit;
     const recovery = closed.then(([code]) => {
+      console.log('Original stream exited after simulated EPIPE, resuming on the same session');
       assert.equal(code, 1);
-      start(['wait', session]);
+      start(['wait']);
     });
     await cast('zhouyi');
     await recovery;
@@ -298,7 +338,7 @@ async function exercise(cold) {
   assert.equal(waiter.exitCode, null);
   for (const n of [2, 3, 1]) {
     const id = records[n - 1];
-    assert.equal(cli(['reply', session, id], 'fixture reply ' + n).accepted, id);
+    assert.equal(cli(['reply', id], 'fixture reply ' + n).accepted, id);
   }
   const answer = (n) => el('.agent-reading p')?.textContent === 'fixture reply ' + n;
   await until(() => answer(3), 'reply 3');
@@ -334,17 +374,17 @@ async function exercise(cold) {
     await until(() => el('.agent-trigger').dataset.connected === 'true', 'original restored');
     assert.equal(copies, 1);
     assert.equal(paths.filter((p) => p === '/activate').length, 1);
-    assert.equal(cli(['reply', session, pending], 'fixture reply 4').accepted, pending);
+    assert.equal(cli(['reply', pending], 'fixture reply 4').accepted, pending);
     await until(() => answer(4), 'restored pending reply');
   }
-  cli(['cancel', session]);
-  await exit;
+  cli(['cancel']);
+  assert.equal((await exit)[0], 0);
   session = undefined;
   await interrupted();
   assert.equal(paths.filter((p) => p === '/reading').length, 4);
   const fresh = el('#pair-text');
   const instruction = fresh.value;
-  assert(instruction.split(' ').at(-1) !== link);
+  assert.equal(instruction.split(' ').at(-1), link);
   paths = [];
   if (cold) {
     await click('复制指令');
@@ -364,14 +404,13 @@ async function exercise(cold) {
     assert.equal(copies, 1);
   }
   assert(clipboard === instruction);
-  start(connect, clipboard.split(' ').at(-1));
-  await until(() => stream.length, 'replacement session');
-  session = stream.shift().session;
+  startTime = performance.now();
+  start(connect);
+  await ready();
   assert(session && session !== info.session);
-  await until(() => el('.agent-trigger').dataset.connected === 'true', 'fresh connection');
   await delay(1400);
   assert.equal(paths.filter((p) => p === '/activate').length, 1);
-  assert(!paths.includes('/status') && !paths.includes('/reading'));
+  assert(paths.includes('/status') && !paths.includes('/reading'));
   assert.equal(stream.length, 0);
   assert(!document.body.textContent.includes('fixture reply 1'));
   await click('再问一事');
@@ -380,12 +419,12 @@ async function exercise(cold) {
   await cast('zhouyi');
   assert.equal(paths.filter((p) => p === '/reading').length, 1);
   const newId = records.at(-1);
-  assert.equal(cli(['reply', session, newId], 'fixture reply 5').accepted, newId);
+  assert.equal(cli(['reply', newId], 'fixture reply 5').accepted, newId);
   await until(() => answer(5), 'fresh reply');
   el('.agent-trigger').click();
   await delay(60);
   await click('断开连接');
-  await exit;
+  assert.equal((await exit)[0], 0);
   assert(answer(5));
   assert.equal(el('.agent-trigger').dataset.connected, 'false');
   assert.equal(paths.filter((p) => p === '/disconnect').length, 1);
@@ -396,18 +435,22 @@ async function exercise(cold) {
       .flatMap((n) => readdirSync(join(folder, n))),
     [],
   );
-  assert.deepEqual(readdirSync(cwd), ['bridge.js']);
+  assert.deepEqual(readdirSync(cwd), [asset]);
   assert(trusted(file, digest));
-  if (!cold) {
+  if (!cold && !windows) {
     chmodSync(file, 0o644);
     assert(!trusted(file, digest));
-    chmodSync(file, 0o600);
+    chmodSync(file, 0o700);
     const symlink = join(cwd, 'link.js');
-    symlinkSync('bridge.js', symlink);
+    symlinkSync(asset, symlink);
     assert(!trusted(symlink, digest));
     unlinkSync(symlink);
-    writeFileSync(file, 'tampered');
-    assert(!trusted(file, digest));
+  }
+  if (!cold) {
+    const damaged = join(cwd, 'tampered');
+    writeFileSync(damaged, 'tampered', { flag: 'wx', mode: 0o700 });
+    assert(!trusted(damaged, digest));
+    unlinkSync(damaged);
   }
   console.log(
     'Verified materials, out-of-order replies, no history replay, clean replacement after cancel via ' +
@@ -418,9 +461,42 @@ try {
   const entry = readFileSync(join(dist, 'index.html'), 'utf8').match(
     /src="\/arcane-engine\/(assets\/index-[\w-]+\.js)"/,
   )[1];
-  await import(join(dist, entry));
+  await import(pathToFileURL(join(dist, entry)).href);
   await exercise(true);
   await exercise(false);
+  // A restored tab cannot claim a new process. Competing initial greetings
+  // must retire the candidate instead of accepting either user's readings.
+  config[config.length - 1] = '10';
+  start(['connect']);
+  const candidate = await until(() => stream.shift(), 'candidate session');
+  session = candidate.session;
+  const greet = async (resume) => {
+    const response = await get('http://127.0.0.1:' + PORT + '/hello', {
+      method: 'POST',
+      headers: { Origin: origin, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        nonce: crypto.randomUUID(),
+        publicKey: (await createInvitation()).publicKey,
+        version: 'arcane-native-v1',
+        edition: candidate.edition,
+        resume,
+      }),
+    });
+    return response.json();
+  };
+  assert.equal((await greet('old')).error, 'OTHER_SESSION');
+  assert((await greet()).proof);
+  assert.equal((await greet()).error, 'OTHER_SESSION');
+  assert.equal((await exit)[0], 0);
+  session = undefined;
+  assert(stream.every((line) => line.stream === 'ready'));
+  stream.length = 0;
+  config[config.length - 1] = '1';
+  start(['connect']);
+  assert((await until(() => stream.shift(), 'expiry session')).waiting);
+  assert.equal((await exit)[0], 0);
+  assert.equal(stream.length, 0);
+  console.log('Rejected competing candidates, isolated a stale resume, expired and released port.');
   const unrelated = createServer((_req, res) => {
     res.writeHead(409, { 'Content-Type': 'text/plain', 'Access-Control-Allow-Origin': origin });
     res.end('busy');
@@ -443,9 +519,13 @@ try {
     await once(unrelated, 'close');
   }
 } finally {
-  if (session && waiter?.exitCode === null) cli(['cancel', session]);
+  if (session && waiter?.exitCode === null) {
+    cli(['cancel']);
+    await exit;
+  }
   // End the synthetic page lifecycle, including an unpaired invitation's expiry timer.
   win.dispatchEvent(new win.Event('pagehide'));
   await win.happyDOM.abort();
-  rmSync(folder, { recursive: true, force: true });
+  fixture?.close();
+  rmSync(folder, { recursive: true, maxRetries: 8, retryDelay: 150 });
 }

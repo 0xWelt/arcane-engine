@@ -1,5 +1,5 @@
-// Shared by the browser and the dependency-free Node CLI. Only the public invitation travels
-// through the agent prompt. Each side keeps its non-exportable private key in memory.
+// The native bridge receives the ephemeral public key in the greeting. The developer CLI
+// receives its invitation separately. Neither exports the browser's private key.
 export const READING_SCOPE = 'session-with-questions';
 export const BRIDGE_VERSION = 'arcane-session-v3';
 export const PORT = 43124;
