@@ -29,7 +29,8 @@ export function Stage({
 }) {
   const locale = useLocale();
   const copy = deskCopy(locale);
-  const [activeQuestion, setActiveQuestion] = useState<string | null>(null);
+  const en = locale === 'en';
+  const [active, setActive] = useState<{ question: string; generation?: symbol } | null>(null);
   const [replaying, setReplaying] = useState<StoredReading | null>(null);
   const replay = record !== null && record === replaying;
   const result = useRef<HTMLElement>(null);
@@ -46,7 +47,7 @@ export function Stage({
       link.abortCast(attempt.current);
       attempt.current = null;
     }
-    setActiveQuestion(busy ? question : null);
+    setActive(busy ? { question, generation: attempt.current?.generation } : null);
     onBusy?.(busy);
   }
 
@@ -90,8 +91,30 @@ export function Stage({
         </section>
       ) : (
         <section className="ritual" aria-label={systemName(system.id, locale)}>
+          {!record &&
+            agent.generation &&
+            !agent.recordId &&
+            (!active || active.generation === agent.generation) &&
+            (agent.phase === 'failed' || agent.phase === 'checking') && (
+              <div className="linked-note" role="status">
+                {agent.phase === 'checking' ? (
+                  en ? (
+                    'Checking the connection…'
+                  ) : (
+                    '正在检查连接…'
+                  )
+                ) : (
+                  <>
+                    {en ? 'Agent connection interrupted.' : 'Agent 连接中断。'}
+                    <button type="button" onClick={() => link.retry()}>
+                      {en ? 'Retry' : '重试'}
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
           <system.Cast
-            question={record?.question ?? activeQuestion ?? question}
+            question={record?.question ?? active?.question ?? question}
             onQuestion={onQuestion}
             record={record}
             onBusy={record ? undefined : markBusy}

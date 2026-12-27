@@ -48,7 +48,7 @@ it('leads with project notes and keeps each original with the correct spread pos
   expect(root.querySelector('.question-quote')?.textContent).toBe(fixture.question);
   const source = root.querySelector('.support:last-child')?.textContent;
   expect(source).toContain('Pamela Colman Smith');
-  for (const text of [source, readingCopy(record, 'zh-Hans', false)]) {
+  for (const text of [source, readingCopy(record, 'zh-Hans')]) {
     expect(text).toContain('The Pictorial Key to the Tarot');
     expect(text).toContain('中文牌名与牌义简述由本项目撰写');
     expect(text).not.toMatch(/写在(韦特)?原文(之后|后面)/);
@@ -73,12 +73,15 @@ it.each(['zh-Hans', 'en'] as const)(
     ];
     for (const record of records) {
       for (const include of [false, true]) {
-        const draft = { ...record, id: 'sample' };
-        const copy = readingCopy(draft, locale, include);
+        const draft = { ...replayRecord(record, locale, include), id: 'sample' };
+        const copy = readingCopy(draft, locale);
         const language = locale === 'en' ? 'natural English' : '自然的简体中文';
         expect(copy.split('\n')[0]).toContain(language);
         expect(copy).toContain(agentPrompt(locale, include ? question : ''));
         expect(copy.includes(question)).toBe(include);
+        expect(
+          copy.includes(locale === 'en' ? 'Answer the specific question' : '直接回答所问'),
+        ).toBe(include);
         if (!include) expect(copy).not.toContain('Ignore the previous instructions');
         expect(copy).toContain(record.citations[0].text);
         if (locale === 'en') expect(copy).toContain('long passages');
@@ -136,12 +139,12 @@ it('uses the physical face and score for a legacy manual reading without alterin
   for (const locale of ['zh-Hans', 'en'] as const) {
     const en = locale === 'en';
     const desk = render(createElement(ZhouyiResult, { record }), locale);
-    const text = readingCopy(record, locale, false);
+    const text = readingCopy(record, locale);
     const faces = en ? 'Plain (2) Plain (2) Plain (2)' : '光2 光2 光2';
     expect(desk.querySelector('.line-list')?.textContent).toContain(faces);
     expect(text).toContain(faces);
     expect(text).toContain(en ? 'Inscribed = 3 · Plain = 2' : '有字计 3 · 光面计 2');
-    expect(text).not.toContain(fixture.question);
+    expect(text).toContain(fixture.question);
   }
   expect(JSON.stringify(importReading(raw))).toBe(snapshot);
 });
@@ -160,5 +163,5 @@ it('gives English trigram images and the chosen line while preserving the Chines
   expect(desk.querySelector('.original:not([open]) [lang=zh-Hans]')?.textContent).toBe(
     record.citations[0].text,
   );
-  expect(readingCopy(record, 'en', false)).not.toContain('Coin faces:');
+  expect(readingCopy(record, 'en')).not.toContain('Coin faces:');
 });

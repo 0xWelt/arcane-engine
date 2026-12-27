@@ -121,26 +121,17 @@
   max-width: 100%;
   padding: 4px 0;
 }
-.agent-trigger .line-icon {
-  transition: transform 0.22s;
-}
-.agent-trigger:hover .line-icon {
-  transform: rotate(-12deg);
-}
-.agent-trigger:is([data-phase='ready'], [data-phase='answered'])::before {
+.agent-trigger::before {
   content: '';
   width: 7px;
   height: 7px;
   border-radius: 50%;
   flex: none;
+  background: currentColor;
+}
+.agent-trigger[data-connected='true']::before {
   background: light-dark(#38705a, #9fd4ad);
   box-shadow: 0 0 0 3px light-dark(#35745b17, #b4f1c31f);
-}
-.agent-trigger:is([data-phase='ready'], [data-phase='answered']) .line-icon {
-  display: none;
-}
-.agent-trigger:is([data-phase='failed'], [data-phase='uncertain'], [data-phase='invalid']) {
-  color: var(--danger);
 }
 .unavailable {
   font-size: 12px;
@@ -374,8 +365,8 @@ dialog.tool-panel::backdrop {
   .top-tools {
     gap: 4px;
   }
-  .agent-trigger .line-icon {
-    display: none;
+  .agent-trigger {
+    font-size: 12px;
   }
   .tool-content {
     padding-inline: 14px;

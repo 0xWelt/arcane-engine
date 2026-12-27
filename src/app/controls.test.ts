@@ -319,7 +319,7 @@ it('centers a single card across the spread with content-sized caption rows', as
   expect(getComputedStyle(plates).gridTemplateRows).toBe('repeat(4, auto)');
 });
 
-it('scopes each disclosure to one click and shows short, precise feedback', async () => {
+it('copies the current question and keeps each JSON export independent', async () => {
   await reading();
   expect(queryByRole(document.body, 'checkbox')).toBeNull();
   expect(queryByRole(document.body, 'button', { name: /导出/ })).toBeNull();
@@ -327,14 +327,9 @@ it('scopes each disclosure to one click and shows short, precise feedback', asyn
   const downloads = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:fixture');
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
   const more = button('更多操作');
-  await click(more);
-  await click(button('复制给 AI · 含问题'));
-  expect(clipboard.mock.calls[0][0]).toContain(question);
-  expect(document.activeElement).toBe(more);
-  expect(document.querySelector('.copy-feedback')?.textContent).toContain('已复制 · 含问题');
   await click(button('复制给 AI'));
-  expect(clipboard.mock.calls[1][0]).not.toContain(question);
-  expect(document.querySelector('.copy-feedback')?.textContent).toContain('已复制 · 不含问题');
+  expect(clipboard.mock.calls[0][0]).toContain(question);
+  expect(document.querySelector('.copy-feedback')?.textContent).toBe('已复制');
   advance(3000);
   expect(document.querySelector('.copy-feedback')?.textContent).toBe('');
   for (const label of ['含问题', '不含问题']) {
@@ -352,6 +347,10 @@ it('scopes each disclosure to one click and shows short, precise feedback', asyn
 });
 it('offers no inclusion options on an anonymous import', async () => {
   await reading(true);
+  const clipboard = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+  await click(button('复制给 AI'));
+  expect(clipboard.mock.calls[0][0]).not.toContain(question);
+  expect(clipboard.mock.calls[0][0]).toContain('不要猜测');
   await click(button('更多操作'));
   expect(queryByRole(document.body, 'button', { name: /· 含问题/ })).toBeNull();
   expect(button('导出 JSON · 不含问题')).toBeTruthy();
@@ -365,8 +364,7 @@ it('never opens an old manual fallback after starting another question', async (
         fail = () => reject(new Error('denied'));
       }),
   );
-  await click(button('更多操作'));
-  await click(button('复制给 AI · 含问题'));
+  await click(button('复制给 AI'));
   await click(button('再问一事'));
   await act(async () => fail());
   expect(document.querySelector('.copy-manual')).toBeNull();
@@ -374,16 +372,56 @@ it('never opens an old manual fallback after starting another question', async (
 });
 it('selects manual copy text after denial and discards it on dismissal', async () => {
   await reading();
-  vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'));
-  await click(button('更多操作'));
-  await click(button('复制给 AI · 含问题'));
+  const clipboard = vi
+    .spyOn(navigator.clipboard, 'writeText')
+    .mockRejectedValue(new Error('denied'));
+  await click(button('复制给 AI'));
   const field = getByRole(document.body, 'textbox') as HTMLTextAreaElement;
+  expect(field.value).toBe(clipboard.mock.calls[0][0]);
   expect(field.value).toContain(question);
   expect(field.selectionEnd).toBe(field.value.length);
   await press('{Escape}');
   expect(document.querySelector('.copy-manual')).toBeNull();
   await click(button('复制给 AI'));
-  expect((getByRole(document.body, 'textbox') as HTMLTextAreaElement).value).not.toContain(
-    question,
-  );
+  expect((getByRole(document.body, 'textbox') as HTMLTextAreaElement).value).toContain(question);
 });
+
+it.each([
+  [320, 'en'],
+  [390, 'en'],
+  [320, 'zh-Hans'],
+  [390, 'zh-Hans'],
+] as const)(
+  'keeps the connection control keyboard accessible at %i px in %s',
+  async (width, locale) => {
+    const { happyDOM } = window as typeof window & { happyDOM: DetachedWindowAPI };
+    const original = window.innerWidth;
+    happyDOM.setViewport({ width });
+    onTestFinished(() => happyDOM.setViewport({ width: original }));
+    const style = document.createElement('style');
+    style.textContent =
+      readFileSync('src/app/controls.css', 'utf8') + readFileSync('src/app/handoff.css', 'utf8');
+    document.body.appendChild(style);
+    localStorage.setItem(LOCALE_KEY, locale);
+    open();
+    const en = locale === 'en';
+    const trigger = button(en ? 'Not connected' : '未连接');
+    expect(getComputedStyle(trigger).minHeight).toBe('44px');
+    expect(getComputedStyle(document.querySelector('.topbar')!).gridTemplateColumns).toBe(
+      'auto 1fr',
+    );
+    trigger.focus();
+    await press('{Enter}');
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    const panel = getByRole(document.body, 'dialog');
+    expect(panel.querySelector('input')).toBeNull();
+    expect(panel.querySelectorAll('button')).toHaveLength(2);
+    const guide = panel.querySelector('textarea')!;
+    expect(guide.readOnly).toBe(true);
+    expect(getComputedStyle(guide).overflowWrap).toBe('anywhere');
+    expect(getComputedStyle(guide).maxHeight).toBe('36dvh');
+    await click(button(en ? 'Close' : '关闭'));
+    expect(document.activeElement).toBe(trigger);
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  },
+);

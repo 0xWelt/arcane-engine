@@ -1,5 +1,6 @@
 import {
   PORT,
+  READING_SCOPE,
   createInvitation,
   sharedKey,
   openBox,
@@ -41,7 +42,7 @@ export async function send(
   return openBox(key, 'response ' + path + ' ' + message.iv, response);
 }
 
-export async function welcome(invite: Invitation, include: boolean, signal: AbortSignal) {
+export async function welcome(invite: Invitation, signal: AbortSignal) {
   const nonce = crypto.randomUUID();
   let raw;
   try {
@@ -62,8 +63,8 @@ export async function welcome(invite: Invitation, include: boolean, signal: Abor
     throw new Error('Invalid session');
   if (proof.expires <= Date.now()) return 'expired' as const;
   if (proof.waiting !== true) return null;
-  const ready = await send(key, '/activate', { include }, signal);
-  if (ready.ready !== true || ready.include !== include) throw new Error('Activation failed');
+  const ready = await send(key, '/activate', { scope: READING_SCOPE }, signal);
+  if (ready.ready !== true || ready.scope !== READING_SCOPE) throw new Error('Activation failed');
   // A browser permission prompt can outlive even a successful activation.
   if (proof.expires <= Date.now()) return 'expired' as const;
   return { key, agent: proof.agent, expires: proof.expires as number };

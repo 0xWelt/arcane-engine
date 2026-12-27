@@ -225,7 +225,7 @@ it.each([tarot, zhouyi])(
     await click('button', en ? 'Copy for AI' : '复制给 AI');
     const copied = clipboard.mock.calls[0][0];
     expect(copied).toContain(en ? 'Arcane Engine · Tarot' : '奥术引擎 · 周易');
-    expect(copied).not.toContain(question);
+    expect(copied).toContain(question);
     const download = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:fixture');
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     await click('button', en ? 'More actions' : '更多操作');

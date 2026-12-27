@@ -6,7 +6,7 @@ import { existsSync, statSync, readdirSync } from 'node:fs';
 import { request } from 'node:http';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { PORT, createInvitation, seal } from '../src/lib/channel.ts';
+import { PORT, createInvitation, seal, sharedKey } from '../src/lib/channel.ts';
 import { welcome, send } from '../src/app/bridge.ts';
 import { AgentLink, pairingInstruction } from '../src/app/agent.ts';
 import { agentCommand } from '../src/local/commands.ts';
@@ -26,7 +26,7 @@ function cli(args, input = '', ok = true) {
     timeout: 5000,
   });
   assert.equal(run.status, ok ? 0 : 1);
-  assert(!run.stderr.includes(question));
+  for (const line of question.split('\n')) assert(!run.stderr.includes(line));
   if (ok) assert.equal(run.stderr, '');
   else assert.equal(run.stdout, '');
   return run.stdout;
@@ -42,8 +42,9 @@ async function start(dev = false, timeout = 40) {
   const page = new URL((dev ? local : origin) + '/arcane-engine/tarot');
   globalThis.location = page;
   const invite = await createInvitation();
-  const guide = pairingInstruction(page, false, invite.publicKey, 'a'.repeat(40));
+  const guide = pairingInstruction(page, false, invite.publicKey);
   const command = guide.split('\n').find((line) => line.startsWith('node src/run-cli.ts connect '));
+  assert(!guide.includes(question));
   assert.equal(command.includes('--dev-port ' + page.port), dev);
   const args = [...command.split(' ').slice(2), '--agent', 'codex', '--timeout', String(timeout)];
   const { session } = JSON.parse(cli(args));
@@ -63,7 +64,7 @@ async function start(dev = false, timeout = 40) {
     });
   async function activate() {
     for (let i = 0; i < 50; i++) {
-      const ready = await welcome(invite, false, AbortSignal.timeout(3000));
+      const ready = await welcome(invite, AbortSignal.timeout(3000));
       if (ready) {
         assert.equal(ready.agent, 'codex');
         return ready.key;
@@ -132,9 +133,13 @@ try {
   assert.equal((await post('/hello', 'x'.repeat(400))).status, 400);
   const hello = await (await post('/hello', greeting)).json();
   assert(!JSON.stringify(hello).includes(one.invite.publicKey));
-  assert.equal(await welcome(one.invite, false, AbortSignal.timeout(2000)), null);
+  assert.equal(await welcome(one.invite, AbortSignal.timeout(2000)), null);
   const broken = wait(session, true);
-  await assert.rejects(welcome(await createInvitation(), true, AbortSignal.timeout(2000)));
+  await assert.rejects(welcome(await createInvitation(), AbortSignal.timeout(2000)));
+  const legacyKey = await sharedKey(one.invite, hello.publicKey, origin);
+  for (const include of [false, true]) {
+    await assert.rejects(send(legacyKey, '/activate', { include }, AbortSignal.timeout(2000)));
+  }
   const key = await one.activate();
   assert.equal((await post('/hello', greeting)).status, 409);
   const status = () => send(key, '/status', null, AbortSignal.timeout(2000));
@@ -151,10 +156,10 @@ try {
   }
   assert.equal((await post('/status')).status, 400);
   const id = 'a'.repeat(32);
-  const raw = JSON.parse(cli(['cast', '--question-stdin', '--locale', 'en'], question));
-  const reading = replayRecord(raw, 'en', false);
+  const reading = JSON.parse(cli(['cast', '--question-stdin', '--locale', 'en'], question));
+
   const submit = async (body) => post('/reading', await seal(key, 'request /reading', body));
-  assert.equal((await submit({ id, reading: raw })).status, 422);
+  assert.equal((await submit({ id, reading: replayRecord(reading, 'en', false) })).status, 422);
   assert.equal((await submit({ id, reading: { ...reading, citations: [] } })).status, 400);
   assert.equal((await submit('x'.repeat(131073))).status, 400);
 
@@ -166,7 +171,7 @@ try {
   assert.equal((await submit({ id: 'b'.repeat(32), reading })).status, 409);
   const result = JSON.parse(cli(['wait', session]));
   assert.deepEqual(result, { id, reading });
-  assert(!JSON.stringify(result).includes(question));
+  assert.equal(result.reading.question, question);
   assert.equal((await status()).received, true);
   cli(['wait', session], '', false);
   cli(['reply', session, 'b'.repeat(32)], 'wrong', false);
@@ -190,7 +195,7 @@ try {
   };
   for (const flags of [
     [],
-    ['--numbers', '8,4'],
+    ['--numbers', '8,4', '--locale', 'en'],
     ['--system', 'tarot', '--locale', 'en'],
     ['--system', 'tarot', '--spread', 'single'],
   ]) {
@@ -201,7 +206,7 @@ try {
     const brokenOutput = flags.includes('single');
     const waiting = wait(dev.session, brokenOutput);
     await delay(300);
-    await link.connect(dev.invite, true);
+    await link.connect(dev.invite);
     assert.equal(link.snapshot().phase, 'ready');
     const ticket = link.snapshot();
     if (flags.length === 0) {
@@ -228,7 +233,9 @@ try {
     assert.equal(received.status, 0);
     const packet = JSON.parse(received.result);
     assert.deepEqual(packet.reading, input);
-    cli(['reply', dev.session, packet.id], 'transport fixture');
+    assert.equal(packet.reading.question, question);
+    const reply = JSON.parse(cli(['reply', dev.session, packet.id], 'transport fixture'));
+    assert.equal(reply.accepted, packet.id);
     await until(() => link.snapshot().phase === 'answered');
     assert.equal(link.snapshot().answer, 'transport fixture');
     await link.disconnect();
@@ -277,7 +284,7 @@ try {
   assert.equal((await wait(expired.session)).status, 1);
   await expired.cleaned();
   console.log(
-    'Passed agent transport, four methods, pairing, redaction, CORS, invalid input, automatic same-session EPIPE recovery, slow output, ACK loss, cancel and expiry.',
+    'Passed agent transport, four methods, pairing, question handoff, legacy refusal, CORS, invalid input, automatic same-session EPIPE recovery, slow output, ACK loss, cancel and expiry.',
   );
 } finally {
   globalThis.fetch = nativeFetch;
