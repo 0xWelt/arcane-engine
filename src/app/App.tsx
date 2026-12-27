@@ -64,10 +64,28 @@ export function App() {
       resetVisit();
     };
     window.addEventListener('popstate', onPop);
-    window.addEventListener('pagehide', link.leave);
+    const restore = new AbortController();
+    queueMicrotask(
+      () =>
+        void link.restore(restore.signal, (id) =>
+          currentHistory.current.some((item) => item.id === id),
+        ),
+    );
+    const hide = () => {
+      restore.abort();
+      link.hide();
+    };
+    window.addEventListener('pagehide', hide);
+    window.addEventListener('focus', link.checkExpiry);
+    window.addEventListener('pageshow', link.checkExpiry);
+    document.addEventListener('visibilitychange', link.checkExpiry);
     return () => {
       window.removeEventListener('popstate', onPop);
-      window.removeEventListener('pagehide', link.leave);
+      restore.abort();
+      window.removeEventListener('pagehide', hide);
+      window.removeEventListener('focus', link.checkExpiry);
+      window.removeEventListener('pageshow', link.checkExpiry);
+      document.removeEventListener('visibilitychange', link.checkExpiry);
       link.leave();
     };
   }, [base, link]);

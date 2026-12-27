@@ -51,12 +51,16 @@ export function AgentPanel({
   const { phase } = state;
   const messages = {
     off: '',
-    pairing: en
-      ? 'Copied. Paste once into your agent and keep this window open. The page will try to connect automatically for up to five minutes.'
-      : '已复制。粘贴给 Agent 后保持窗口打开，网页会自动连接，最多等待五分钟。',
+    pairing: state.retrying
+      ? en
+        ? 'Retrying the original connection. Keep this window open.'
+        : '正在重试原连接，请保持窗口打开。'
+      : en
+        ? 'Copied. Paste once into your agent and keep this window open. The page will try to connect automatically for up to five minutes.'
+        : '已复制。粘贴给 Agent 后保持窗口打开，网页会自动连接，最多等待五分钟。',
     timeout: en
-      ? 'No connection after five minutes. Ask your agent to cancel the old session and copy fresh instructions.'
-      : '五分钟内未连接。请让 Agent 取消旧会话，再复制新指令。',
+      ? 'Connection timed out. Check local access and try again here.'
+      : '连接超时。请检查本机访问权限，在这里重试。',
     ready: '',
     sending: '',
     waiting: '',
@@ -68,15 +72,25 @@ export function AgentPanel({
       ? 'Disconnect unconfirmed. Retry or ask your agent to run cancel.'
       : '断开未确认。请重试，或让 Agent 运行 cancel。',
     failed: en ? 'Connection interrupted. Retrying automatically.' : '连接中断，正在自动重试。',
-    stopped: en
-      ? 'This tab stopped retrying. Disconnect unconfirmed. If the port is busy, ask your agent to cancel the old session.'
-      : '本页已停止重试，未确认旧会话断开。若端口仍被占用，请让 Agent 取消旧会话。',
+    stopped: link.canRetryPair()
+      ? en
+        ? 'Disconnect unconfirmed. Retry if the original agent is still running. If it stopped, copy the new instructions below.'
+        : '未确认旧会话断开。原 Agent 仍在运行时可原地重试。若已停止，请复制下方新指令。'
+      : en
+        ? 'Disconnect unconfirmed. Copy the new instructions once the previous session has ended.'
+        : '未确认旧会话断开。请在旧会话结束后复制下方新指令。',
     expired: en
       ? 'Session expired. Copy fresh instructions to reconnect. Use manual copy for an existing result.'
       : '会话已过期。请重新复制启动指令。已有结果可手动复制。',
     invalid: en
-      ? 'Session or version mismatch, or port busy. Nothing sent. Cancel the old session, refresh the page and copy new instructions.'
-      : '会话或版本不匹配，或端口被占用。未发送记录，请取消旧会话，刷新页面后重新复制指令连接。',
+      ? 'Unrecognized local response. No reading sent. Leave unknown programs running and retry here or use Copy for AI.'
+      : '无法确认本机服务，未发送记录。请勿停止未知程序，可在此重试或复制给 AI。',
+    incompatible: en
+      ? 'Incompatible bridge. Have your agent verify the current file and retry here after the old session ends.'
+      : '桥接版本不兼容。请让 Agent 校验当前文件，旧会话结束后在此重试。',
+    occupied: en
+      ? 'Could not verify this invitation with the responding bridge. Check the original connection before retrying.'
+      : '当前邀请无法验证响应的桥接程序。请核对原连接后重试。',
   };
   const session = !!state.generation;
   const connected = session && phase === 'ready';
@@ -132,6 +146,7 @@ export function AgentPanel({
         aria-description={connected ? undefined : en ? 'Not connected' : '未连接'}
         title={connected ? (en ? 'Manage connection' : '管理连接') : label}
         onClick={() => {
+          link.checkExpiry();
           setExpanded(true);
           modal.current?.showModal();
         }}
@@ -228,7 +243,10 @@ export function AgentPanel({
             ) : (
               supported && (
                 <PairGuide
-                  key={phase}
+                  // Expiry of the old bridge must not interrupt a fresh clipboard write.
+                  key={
+                    phase === 'pairing' ? 'pairing' : link.invitationForCopy() ? 'copied' : 'new'
+                  }
                   link={link}
                   isOpen={() => !!modal.current?.open}
                   busy={busy}
@@ -267,12 +285,14 @@ function PairGuide({
   const [invite, setInvite] = useState<Invitation | null>();
   const [slow, setSlow] = useState(false);
   const live = useRef(false);
+  const writing = useRef(false);
   useLayoutEffect(() => {
     live.current = true;
     let active = true;
     const timer = pairing ? setTimeout(() => setSlow(true), 20000) : undefined;
     if (!pairing) {
-      invitation.current ??= createInvitation();
+      const previous = link.invitationForCopy();
+      invitation.current ??= previous ? Promise.resolve(previous) : createInvitation();
       void invitation.current.then(
         (value) => {
           if (active) setInvite(value);
@@ -287,7 +307,7 @@ function PairGuide({
       live.current = false;
       active = false;
     };
-  }, [pairing]);
+  }, [pairing, link]);
   const instruction = invite && pairingInstruction(currentPage(), en, invite.publicKey);
   // Keep native text selection and let the dialog be the only scroll container.
   useLayoutEffect(() => {
@@ -313,14 +333,17 @@ function PairGuide({
       window.removeEventListener('resize', fit);
     };
   }, [instruction]);
-  function start() {
-    if (!live.current || !isOpen() || !invite || !instruction || pairing) return;
-    void link.connect(invite).then((ready) => {
-      if (ready) onPaired();
-    });
+  function start(retry = false) {
+    if (!live.current || !isOpen() || pairing) return;
+    const attempt = retry ? link.retryPair() : invite && instruction && link.connect(invite);
+    if (attempt)
+      void attempt.then((ready) => {
+        if (ready) onPaired();
+      });
   }
   async function copy() {
-    if (!instruction || copying) return;
+    if (!instruction || writing.current) return;
+    writing.current = true;
     setCopying(true);
     setManual(false);
     try {
@@ -332,6 +355,7 @@ function PairGuide({
       text.current?.focus({ preventScroll: true });
       text.current?.select();
     } finally {
+      writing.current = false;
       setCopying(false);
     }
   }
@@ -341,8 +365,8 @@ function PairGuide({
       {!pairing && (
         <p className="pair-help">
           {en
-            ? 'Paste into your agent. Allow local access if prompted. This tab shares each new question and result until disconnect or expiry.'
-            : '粘贴给 Agent，浏览器提示访问本机时请点允许。本页每局完成后发送原问题和结果，直到断开或到期。'}
+            ? 'Paste into your agent. Allow local access if prompted. This tab tries to reconnect on reload and shares each new question and result until disconnect or expiry.'
+            : '粘贴给 Agent，浏览器提示访问本机时请点允许。刷新本页会尝试恢复连接，每局完成后发送原问题和结果，直到断开或到期。'}
         </p>
       )}
       {message && (
@@ -357,6 +381,30 @@ function PairGuide({
             ? 'Still waiting for your agent. If access is blocked or the port is busy, you can cancel and copy your result instead.'
             : '仍在等待 Agent 就绪。若无法授权或端口被占用，可中止连接并手动复制结果。'}
         </p>
+      )}
+      {!pairing && link.canRetryPair() && (
+        <div className="actions">
+          <button
+            type="button"
+            className="btn"
+            disabled={copying}
+            onClick={() => {
+              if (!writing.current) start(true);
+            }}
+          >
+            {en ? 'Retry without copying' : '原地重试，无需复制'}
+          </button>
+          {invite && link.invitationForCopy() === invite && link.snapshot().phase !== 'off' && (
+            <button
+              type="button"
+              className="btn"
+              disabled={copying}
+              onClick={() => link.freshInvitation()}
+            >
+              {en ? 'New invitation' : '换新邀请'}
+            </button>
+          )}
+        </div>
       )}
       {pairing ? (
         <button type="button" className="btn" onClick={() => link.cancelPair()}>
@@ -405,13 +453,17 @@ function PairGuide({
             onCopy={(event) => {
               if (
                 instruction &&
-                !copying &&
                 event.currentTarget.selectionStart === 0 &&
                 event.currentTarget.selectionEnd === instruction.length
               ) {
                 event.preventDefault();
-                event.clipboardData.setData('text/plain', instruction);
-                start();
+                if (writing.current) return;
+                try {
+                  event.clipboardData.setData('text/plain', instruction);
+                  start();
+                } catch {
+                  setManual(true);
+                }
               }
             }}
           />
@@ -470,8 +522,8 @@ export function Interpretation({
       {answer && (
         <small>
           {en
-            ? 'Saved only until you leave this page. Copy the reply before reloading.'
-            : '解读仅保留在本页内存中，请在刷新前自行保存。'}
+            ? 'Held in memory only. A reload can recover this reply while the same session is active. Copy it to keep it.'
+            : '解读只保留在内存中。刷新后若恢复原连接，可再次查看。需要留存请自行复制。'}
         </small>
       )}
       {phase === 'failed' && link && (

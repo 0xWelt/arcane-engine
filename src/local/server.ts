@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import { mkdirSync, rmSync } from 'node:fs';
 import { createServer, type ServerResponse, type IncomingMessage } from 'node:http';
 import {
+  BRIDGE_VERSION,
   PORT,
   READING_SCOPE,
   createInvitation,
@@ -14,7 +15,15 @@ import {
   type Box,
 } from '../lib/channel.ts';
 import { type Reading, MAX_BYTES } from '../lib/record.ts';
-import { directory, socketPath, requestId, jsonBody, officialOrigin } from './protocol.ts';
+import {
+  invitationTag,
+  prepareRoot,
+  directory,
+  socketPath,
+  requestId,
+  jsonBody,
+  officialOrigin,
+} from './protocol.ts';
 
 function respond(res: ServerResponse, status: number, body: unknown = null) {
   const text = status === 204 ? '' : JSON.stringify(body);
@@ -59,6 +68,7 @@ async function serve(
     throw new Error('Invalid lifetime');
   const session = randomBytes(8).toString('hex');
   const dir = directory(session);
+  prepareRoot();
   mkdirSync(dir, { mode: 0o700 });
   const clean = () => rmSync(dir, { recursive: true, force: true });
   process.once('exit', clean);
@@ -80,6 +90,12 @@ async function serve(
     const body = await jsonBody(req);
     if (closed || Date.now() >= expires) return respond(res, 410);
     switch (req.url) {
+      case '/reuse':
+        if (body?.origin !== origin || body.tag !== invitationTag(invite) || body.agent !== kind)
+          return respond(res, 200, { error: 'OTHER_SESSION' });
+        if (body.version !== BRIDGE_VERSION || body.edition !== receiver.edition)
+          return respond(res, 200, { error: 'INCOMPATIBLE' });
+        return respond(res, 200, { reused: true, expires, waiting: listening() });
       case '/wait':
         if (waiter || body?.scope !== READING_SCOPE) return respond(res, 409);
         clearTimeout(abandoned);
@@ -178,9 +194,10 @@ async function serve(
     if (req.method !== 'POST') return respond(res, 405);
     if (req.url === '/hello') {
       const { nonce } = await jsonBody(req, 128);
-      if (activation || typeof nonce !== 'string' || !/^[a-f0-9-]{36}$/.test(nonce))
-        return respond(res, 409);
+      if (typeof nonce !== 'string' || !/^[a-f0-9-]{36}$/.test(nonce)) return respond(res, 409);
       const proof = await seal(key, 'hello ' + nonce, {
+        version: BRIDGE_VERSION,
+        active: !!activation,
         expires,
         agent: kind,
         edition: receiver.edition,
@@ -201,15 +218,19 @@ async function serve(
         activation ||
         !listening() ||
         body?.scope !== READING_SCOPE ||
+        body.version !== BRIDGE_VERSION ||
         body.edition !== receiver.edition ||
-        Object.keys(body).length !== (receiver.edition ? 2 : 1)
+        Object.keys(body).length !== (receiver.edition ? 3 : 2)
       )
         return respond(res, 409);
       activation = packet.iv;
-      // A keepalive release may arrive before activation or never leave the tab.
-      // Allow the initial 4s poll and its 90s permission prompt, then free the port.
-      confirmation = setTimeout(close, 100000);
-      return success({ ready: true, scope: READING_SCOPE, edition: receiver.edition });
+      confirm();
+      return success({
+        ready: true,
+        version: BRIDGE_VERSION,
+        scope: READING_SCOPE,
+        edition: receiver.edition,
+      });
     }
     if (!activation) return respond(res, 403);
     if (req.url === '/disconnect' && (body === null || body?.activation === activation)) {
@@ -218,8 +239,8 @@ async function serve(
       return success({ closed: true });
     }
     if (req.url === '/status') {
+      confirm();
       if (body === null) {
-        clearTimeout(confirmation);
         return success({ id: null, waiting: listening() });
       }
       const entry = records.get(body?.id);
@@ -241,7 +262,7 @@ async function serve(
       return respond(res, 400);
     const reading = receiver.read(body.reading);
     if (!reading.question.trim()) return respond(res, 422);
-    clearTimeout(confirmation);
+    confirm();
     const fingerprint = createHash('sha256').update(JSON.stringify(reading)).digest('hex');
     const prior = records.get(body.id);
     if (prior) {
@@ -253,6 +274,11 @@ async function serve(
     }
     return success({ accepted: body.id, waiting: listening() });
   });
+  // Bound orphaned listeners after a reload, closed tab or dropped release.
+  function confirm() {
+    clearTimeout(confirmation);
+    confirmation = setTimeout(close, 100000);
+  }
   function cancel(res: ServerResponse) {
     closed = true;
     res.once('close', close);
@@ -273,10 +299,11 @@ async function serve(
   process.once('SIGINT', close);
   process.once('SIGTERM', close);
   if (Buffer.byteLength(socketPath(session)) >= 104) throw new Error('Temporary path too long');
-  agent.listen(socketPath(session));
-  await once(agent, 'listening');
   web.listen({ port: PORT, host: '127.0.0.1', exclusive: true });
   await once(web, 'listening');
+  agent.listen(socketPath(session));
+  await once(agent, 'listening');
+  confirm();
   return { session, expires, close };
 }
 

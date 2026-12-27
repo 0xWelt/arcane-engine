@@ -130,8 +130,9 @@ it('copies just a sentence and a fragment on matching official and preview route
       const link = 'https://0xwelt.github.io/arcane-engine/connect/#' + invite.publicKey;
       expect(official).toBe(
         (en
-          ? 'Please connect to Arcane Engine and keep interpreting my readings. '
-          : '请连接奥术引擎，持续为我解读 ') + link,
+          ? 'Read this guide in a local terminal. Fetch and verify just the bridge, reuse or connect, then keep interpreting. No search, other apps or repo. '
+          : '请用本机终端直读此说明，只取并校验所需文件，复用或连接后持续解读。勿搜索、查其他应用或下载仓库。 ') +
+          link,
       );
       expect(parseInvitation(link).invite).toBe(invite.publicKey);
     }
@@ -413,7 +414,16 @@ it('aborts a slow status check on disconnect and ignores its late reply', async 
 it('localizes all connection statuses, tool labels and accessible button names', () => {
   vi.stubGlobal('location', page);
   const link = new AgentLink();
-  const inactive = ['off', 'pairing', 'invalid', 'timeout', 'expired', 'stopped'] as const;
+  const inactive = [
+    'off',
+    'pairing',
+    'invalid',
+    'timeout',
+    'expired',
+    'stopped',
+    'occupied',
+    'incompatible',
+  ] as const;
   const phases = [...inactive, 'ready', 'unclaimed', 'failed', 'closing', 'uncertain'] as const;
   for (const phase of phases) {
     const connected = phase === 'ready';
@@ -708,4 +718,91 @@ it('refuses extra paths, credentials, queries and non-loopback test links', () =
         'https://0xwelt.github.io/arcane-engine/connect/#' + invite.publicKey + suffix,
       ),
     ).toThrow();
+});
+
+it('ignores a cancelled late recovery and never carries its accepted IDs into a fresh grant', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('location', page);
+  const link = new AgentLink();
+  let hellos = 0;
+  let finish!: () => void;
+  const release = vi.fn();
+  const paths: string[] = [];
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    const path = new URL(url).pathname;
+    paths.push(path);
+    const body = JSON.parse(init.body as string);
+    if (path === '/hello') {
+      const attempt = ++hellos;
+      if (attempt === 2)
+        await new Promise<void>((resolve) => {
+          finish = resolve;
+        });
+      return {
+        json: async () => ({
+          peer: attempt === 3 ? 'new' : 'old',
+          expires: Date.now() + 60000,
+          release,
+        }),
+      };
+    }
+    if (path === '/reading') return Response.json({ accepted: body.id, waiting: true });
+    throw new Error('offline');
+  });
+  await link.connect(invite);
+  const previous = link.snapshot();
+  link.submit({ ...castTarot({ question: 'earlier' }), id: 'old' }, previous);
+  await vi.advanceTimersByTimeAsync(6200);
+  expect(link.snapshot().phase).toBe('stopped');
+  expect(link.invitationForCopy()).toBeUndefined();
+  const late = link.retryPair();
+  expect(await link.retryPair()).toBe(false);
+  link.cancelPair();
+  const fresh = { ...invite, publicKey: 'B' + 'x'.repeat(86) };
+  expect(await link.connect(fresh)).toBe(true);
+  const ready = link.snapshot();
+  finish();
+  expect(await late).toBe(false);
+  link.submit({ ...castTarot({ question: 'started earlier' }), id: 'skipped' }, previous);
+  await vi.advanceTimersByTimeAsync(1600);
+  expect(release).not.toHaveBeenCalled();
+  expect(link.snapshot()).toBe(ready);
+  expect(link.reading('old')).toBeUndefined();
+  expect(paths.slice(-2)).toEqual(['/hello', '/hello']);
+  expect(paths.filter((path) => path === '/reading')).toHaveLength(1);
+  link.leave();
+});
+
+it('expires a stalled recovery and ignores its late result after a fresh pairing', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('location', page);
+  const link = new AgentLink();
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ peer: 'old', expires: Date.now() + 12000 }))
+    .mockRejectedValue(new Error('offline'));
+  vi.stubGlobal('fetch', fetch);
+  expect(await link.connect(invite)).toBe(true);
+  await vi.advanceTimersByTimeAsync(9000);
+  expect(link.snapshot().phase).toBe('stopped');
+  let resolve!: (response: Response) => void;
+  fetch.mockImplementationOnce(
+    () =>
+      new Promise<Response>((done) => {
+        resolve = done;
+      }),
+  );
+  const stale = link.retryPair();
+  const signal = fetch.mock.calls.at(-1)![1].signal;
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(signal.aborted).toBe(true);
+  expect(link.snapshot()).toEqual({ phase: 'expired' });
+  expect(await link.retryPair()).toBe(false);
+  fetch.mockResolvedValueOnce(Response.json({ peer: 'fresh', expires: Date.now() + 60000 }));
+  expect(await link.connect({ ...invite, publicKey: 'B' + 'x'.repeat(86) })).toBe(true);
+  const fresh = link.snapshot();
+  resolve(Response.json({ peer: 'old', expires: Date.now() + 90000 }));
+  expect(await stale).toBe(false);
+  expect(link.snapshot()).toBe(fresh);
+  link.leave();
 });

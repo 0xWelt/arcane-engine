@@ -11,6 +11,7 @@ import { tarotSystem } from '../systems/tarot/index.ts';
 import { zhouyiSystem } from '../systems/zhouyi/index.ts';
 import type { DivinationSystem, ReadingDraft, StoredReading } from '../systems/types.ts';
 import { AgentLink } from './agent.ts';
+import * as reload from './reload.ts';
 import { App } from './App.tsx';
 import { Stage } from './Stage.tsx';
 import { CuePaused } from './useCue.ts';
@@ -542,12 +543,100 @@ it('guides first pairing in English and lets the user cancel or retry a timed ou
   expect(fetch.mock.calls[0][1].signal?.aborted).toBe(true);
   await submit();
   await elapse(300000);
-  expect(document.body.textContent).toContain('after five minutes');
+  expect(document.body.textContent).toContain('Connection timed out');
 
   await submit();
   await click('Close');
   expect(fetch.mock.calls[2][1].signal?.aborted).toBe(true);
 });
+
+it.each([false, true])(
+  'retries the copied invitation in place without a second copy (en=%s)',
+  async (en) => {
+    const service = pairedDesk(tarotSystem);
+    if (en) await click('English');
+    const clipboard = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    const connect = en ? 'Connect local agent' : '连接本地 Agent';
+    await click(connect);
+    const receiver = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(new Error('Not recognized')));
+    await click(en ? 'Copy instructions' : '复制指令');
+    await elapse(0);
+    expect(document.body.textContent).toContain(
+      en ? 'Unrecognized local response' : '无法确认本机服务',
+    );
+    await click(en ? 'Close' : '关闭');
+    await click(connect);
+    vi.stubGlobal('fetch', receiver);
+    await click(en ? 'Retry without copying' : '原地重试，无需复制');
+    await elapse(0);
+    expect(clipboard).toHaveBeenCalledTimes(1);
+    expect(service.paths).toEqual(['/hello']);
+    expect(button(en ? 'Connected · Codex' : '已连接 · Codex')).toBeTruthy();
+  },
+);
+
+it.each(['button', 'manual', 'retry', 'late'] as const)(
+  'keeps recovery pinned until a complete new copy after five failures (%s)',
+  async (action) => {
+    const bridge = await import('./bridge.ts');
+    const first = await bridge.createInvitation();
+    const replacement = { ...first, publicKey: 'B' + 'b'.repeat(86) };
+    vi.spyOn(bridge, 'createInvitation')
+      .mockResolvedValueOnce(first)
+      .mockResolvedValue(replacement);
+    const welcome = vi.spyOn(bridge, 'welcome');
+    const service = pairedDesk(tarotSystem);
+    const clipboard = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    vi.mocked(fetch).mockResolvedValueOnce(
+      Response.json({ expires: Date.now() + 60000, peer: 'original' }),
+    );
+    await pair();
+    await elapse(9000);
+    await click('连接本地 Agent');
+    const field = getByRole(document.body, 'textbox', { name: '启动指令' }) as HTMLTextAreaElement;
+    expect(field.value).toContain(replacement.publicKey);
+    expect(field.value).not.toBe(clipboard.mock.calls[0][0]);
+    expect(welcome).toHaveBeenCalledTimes(1);
+    if (action === 'late') {
+      let resolve!: () => void;
+      clipboard.mockImplementationOnce(
+        () =>
+          new Promise<void>((done) => {
+            resolve = done;
+          }),
+      );
+      await click('复制指令');
+      expect(button('原地重试，无需复制').hasAttribute('disabled')).toBe(true);
+      await click('复制指令');
+      await click('关闭');
+      await click('连接本地 Agent');
+      await act(async () => resolve());
+      expect(welcome).toHaveBeenCalledTimes(1);
+      expect(clipboard).toHaveBeenCalledTimes(2);
+    } else if (action !== 'button') {
+      clipboard.mockRejectedValueOnce(new Error('denied'));
+      await click('复制指令');
+      expect(field.value.slice(field.selectionStart, field.selectionEnd)).toBe(field.value);
+      expect(welcome).toHaveBeenCalledTimes(1);
+    }
+    if (action === 'button') await click('复制指令');
+    else if (action === 'manual') {
+      act(() => field.setSelectionRange(1, 5));
+      await act(() => user.copy());
+      expect(welcome).toHaveBeenCalledTimes(1);
+      act(() => field.select());
+      await act(() => user.copy());
+    } else await click('原地重试，无需复制');
+    await elapse(0);
+    expect(welcome).toHaveBeenCalledTimes(2);
+    const resuming = action === 'retry' || action === 'late';
+    expect(welcome.mock.calls[1][0]).toBe(resuming ? first : replacement);
+    expect(welcome.mock.calls[1][2]).toBe(resuming ? 'original' : undefined);
+    expect(button('已连接 · Codex')).toBeTruthy();
+    expect(service.readings).toEqual([]);
+  },
+);
 
 it('pairs mid-cast for the next fresh reading only, never the open cast, export, import or replay', async () => {
   const service = pairedDesk(tarotSystem);
@@ -850,6 +939,73 @@ it.each([
   },
 );
 
+it('looks up answered and pending IDs after same-tab reload without replaying or restoring deletions', async () => {
+  let handoff: reload.Grant | undefined;
+  vi.spyOn(reload, 'handoff').mockImplementation((_worker, grant) => {
+    handoff = structuredClone(grant);
+    return true;
+  });
+  vi.spyOn(reload, 'takeHandoff').mockImplementation(async () => {
+    const grant = handoff;
+    handoff = undefined;
+    return grant;
+  });
+  let secondReady = false;
+  const service = pairedDesk(zhouyiSystem, false, (index) => ({
+    received: true,
+    answer: index === 0 ? '解读甲' : secondReady ? '解读乙' : undefined,
+  }));
+  async function refresh() {
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+      root.unmount();
+    });
+    expect(JSON.stringify(handoff)).not.toMatch(/虚构问题|解读甲|解读乙/);
+    document.body.replaceChildren();
+    root = createRoot(document.body.appendChild(document.createElement('div')));
+    render(createElement(App));
+    await elapse(1200);
+    expect(button('已连接 · Codex')).toBeTruthy();
+    expect(document.querySelector('.agent-reading')).toBeNull();
+  }
+  async function cast(question: string, action: string) {
+    await act(() => user.type(getByRole(document.body, 'textbox', { name: /所问/ }), question));
+    await click(action);
+    await click('跳过演出');
+    await elapse(1200);
+  }
+  await pair();
+  await cast('虚构问题甲', '六次摇爻');
+  const answer = () => document.querySelector('.agent-reading p')?.textContent;
+  expect(answer()).toBe('解读甲');
+  await refresh();
+  await act(() => user.click(getByRole(document.body, 'link', { name: '塔罗' })));
+  await cast('虚构问题乙', '洗牌选牌');
+  expect(answer()).toContain('等待解读');
+  await click('本机记录');
+  await click(/^周易.*虚构问题甲/);
+  expect(answer()).toBe('解读甲');
+  await refresh();
+  await click('本机记录');
+  await click(/^塔罗.*虚构问题乙/);
+  expect(answer()).toContain('等待解读');
+  secondReady = true;
+  await elapse(1200);
+  expect(answer()).toBe('解读乙');
+  await click('本机记录');
+  await click(/^删除.*虚构问题甲/);
+  await click('关闭');
+  const before = service.paths.filter((p) => p === '/status').length;
+  await refresh();
+  expect(service.paths.filter((p) => p === '/status')).toHaveLength(before + 1);
+  expect(loadHistory().map((r) => r.question)).toEqual(['虚构问题乙']);
+  await click('本机记录');
+  await click(/^塔罗.*虚构问题乙/);
+  expect(answer()).toBe('解读乙');
+  expect(service.readings.map((r) => r.question)).toEqual(['虚构问题甲', '虚构问题乙']);
+  expect(localStorage.getItem('arcane-engine.history.v1')).not.toMatch(/解读甲|解读乙/);
+});
+
 it('automatically retries the failed upload and never shares a post-disconnect cast', async () => {
   const service = pairedDesk(tarotSystem, false);
   await pair();
@@ -938,5 +1094,76 @@ it.each([false, true])(
     await elapse(0);
     expect(service.paths).toEqual(['/hello', '/status', '/hello']);
     expect(button(en ? 'Connected · Codex' : '已连接 · Codex')).toBeTruthy();
+  },
+);
+
+it.each(['timer', 'focus', 'pageshow', 'visibilitychange', 'click', 'rebuild', 'copying'] as const)(
+  'expires the recovery offer without affecting a fresh invitation (%s)',
+  async (event) => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    const bridge = await import('./bridge.ts');
+    const first = await bridge.createInvitation();
+    const fresh = { ...first, publicKey: 'B' + 'b'.repeat(86) };
+    vi.spyOn(bridge, 'createInvitation').mockResolvedValueOnce(first).mockResolvedValue(fresh);
+    const welcome = vi.spyOn(bridge, 'welcome');
+    const clipboard = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    const service = pairedDesk(tarotSystem);
+    const en = event === 'focus' || event === 'pageshow';
+    if (en) await click('English');
+    const trigger = en ? 'Connect local agent' : '连接本地 Agent';
+    const copy = en ? 'Copy instructions' : '复制指令';
+    const retry = en ? 'Retry without copying' : '原地重试，无需复制';
+    vi.mocked(fetch).mockResolvedValueOnce(
+      Response.json({ expires: Date.now() + 12000, peer: 'original' }),
+    );
+    await click(trigger);
+    await click(copy);
+    await elapse(9000);
+    expect(service.paths.filter((path) => path === '/status')).toHaveLength(5);
+    await click(trigger);
+    expect(button(retry)).toBeTruthy();
+    const field = () => document.querySelector<HTMLTextAreaElement>('#pair-text')!;
+    expect(field().value).toContain(fresh.publicKey);
+    const candidate = field().value;
+    let resolve!: () => void;
+    if (event === 'copying') {
+      clipboard.mockImplementationOnce(
+        () =>
+          new Promise<void>((done) => {
+            resolve = done;
+          }),
+      );
+      await click(copy);
+    }
+    if (event === 'rebuild') {
+      await click(copy);
+      await elapse(3500);
+    } else {
+      if (event === 'timer' || event === 'copying') {
+        await elapse(4000);
+      } else {
+        vi.setSystemTime(Date.now() + 4000);
+        if (event === 'click') await click(retry);
+        else
+          act(() => {
+            (event === 'visibilitychange' ? document : window).dispatchEvent(new Event(event));
+          });
+      }
+      expect(queryByRole(document.body, 'button', { name: retry }) === null).toBe(true);
+      expect(getByRole(document.body, 'dialog').textContent).toContain(
+        en ? 'Session expired' : '会话已过期',
+      );
+      expect(field().value).toBe(candidate);
+      expect(welcome).toHaveBeenCalledTimes(1);
+      if (event === 'copying') await act(async () => resolve());
+      else await click(copy);
+      await elapse(0);
+    }
+    expect(button(en ? 'Connected · Codex' : '已连接 · Codex')).toBeTruthy();
+    expect(welcome).toHaveBeenCalledTimes(2);
+    expect(welcome.mock.calls[1][0]).toBe(fresh);
+    expect(welcome.mock.calls[1][2]).toBeUndefined();
+    expect(clipboard).toHaveBeenCalledTimes(2);
   },
 );

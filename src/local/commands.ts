@@ -1,9 +1,22 @@
 import { fork } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { request, type IncomingMessage } from 'node:http';
-import { READING_SCOPE, isAgent, validPublicKey, type AgentKind } from '../lib/channel.ts';
+import {
+  BRIDGE_VERSION,
+  READING_SCOPE,
+  isAgent,
+  validPublicKey,
+  type AgentKind,
+} from '../lib/channel.ts';
 import { MAX_BYTES } from '../lib/record.ts';
-import { socketPath, officialOrigin, requestId, readLimited } from './protocol.ts';
+import {
+  sessions,
+  invitationTag,
+  socketPath,
+  officialOrigin,
+  requestId,
+  readLimited,
+} from './protocol.ts';
 
 function start(
   origin: string,
@@ -56,11 +69,33 @@ async function openResponse(session: string, path: string, data: unknown) {
         resolve(res);
       },
     );
+    if (path === '/reuse') req.setTimeout(1000, () => req.destroy(new Error('Timeout')));
     req.on('error', reject);
     req.end(payload);
   });
 }
 
+// A duplicate launcher never receives the live session handle and never opens a second wait.
+async function reuse(origin: string, invite: string, agent: AgentKind, edition?: string) {
+  for (const session of sessions()) {
+    const reply = await call(session, '/reuse', {
+      origin,
+      tag: invitationTag(invite),
+      agent,
+      edition,
+      version: BRIDGE_VERSION,
+    }).catch(() => null);
+    if (!reply) continue; // A crashed service may leave a stale socket behind.
+    if (reply.error === 'OTHER_SESSION' || reply.error === 'INCOMPATIBLE')
+      throw Object.assign(new Error('In use'), { code: reply.error });
+    if (
+      reply.reused === true &&
+      typeof reply.waiting === 'boolean' &&
+      Number.isSafeInteger(reply.expires)
+    )
+      return { reused: true, waiting: reply.waiting, expires: reply.expires };
+  }
+}
 async function call(session: string, path: string, data: unknown = null) {
   const response = await openResponse(session, path, data);
   return JSON.parse(await readLimited(response));
@@ -100,6 +135,7 @@ export async function agentCommand(
   args: string[],
   write: (text: string) => unknown,
   standalone?: URL,
+  edition?: string,
 ) {
   const [command, id, request] = args;
   if (command === 'connect') {
@@ -130,7 +166,28 @@ export async function agentCommand(
       else throw new Error();
     }
     if (!invite) throw new Error('Invitation required');
-    const info = await start(origin, seconds, invite, agent, standalone);
+    const duplicate = () => reuse(origin, invite, agent, edition);
+    const existing = await duplicate();
+    if (existing) {
+      await write(JSON.stringify(existing) + '\n');
+      return;
+    }
+    let info;
+    try {
+      info = await start(origin, seconds, invite, agent, standalone);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error;
+      // Simultaneous starts may race between listen() and the private socket becoming ready.
+      for (const ms of [30, 100, 250]) {
+        await new Promise((resolve) => setTimeout(resolve, ms));
+        const active = await duplicate();
+        if (active) {
+          await write(JSON.stringify(active) + '\n');
+          return;
+        }
+      }
+      throw error;
+    }
     try {
       await write(JSON.stringify(info) + '\n');
     } catch (error) {
