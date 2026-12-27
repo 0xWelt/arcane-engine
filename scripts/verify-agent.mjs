@@ -2,9 +2,10 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, statSync, readdirSync } from 'node:fs';
+import { readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
 import { createInterface } from 'node:readline';
-import { request } from 'node:http';
+import { createServer, request } from 'node:http';
+import { runInNewContext } from 'node:vm';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { PORT, createInvitation, seal, sharedKey } from '../src/lib/channel.ts';
@@ -62,7 +63,7 @@ async function start(dev = false, timeout = 40) {
   const { session } = JSON.parse(cli(args));
   pending.add(session);
   assert.equal(statSync(directory(session)).mode & 0o077, 0);
-  assert.deepEqual(readdirSync(directory(session)), ['agent.sock']);
+  assert.deepEqual(readdirSync(directory(session)), ['a']);
   const base = 'http://127.0.0.1:' + PORT;
   const post = (path, body = null, headers = {}) =>
     nativeFetch(base + path, {
@@ -117,8 +118,37 @@ function fromPage(url, init) {
 }
 try {
   globalThis.fetch = fromPage;
+  // Occupy only the configured test port ourselves. Launch must not probe or
+  // modify a listener just because it owns the port.
+  let requests = 0;
+  const unrelated = createServer((_req, response) => {
+    requests++;
+    response.end();
+  });
+  unrelated.listen(PORT, '127.0.0.1');
+  await once(unrelated, 'listening');
+  try {
+    const conflict = spawnSync(
+      process.execPath,
+      [bin, 'connect', '--invite', (await createInvitation()).publicKey],
+      { encoding: 'utf8', timeout: 5000 },
+    );
+    assert.equal(conflict.status, 1);
+    assert.match(conflict.stderr, /EADDRINUSE/);
+    assert.equal(conflict.stdout, '');
+    assert.equal(unrelated.listening, true);
+  } finally {
+    unrelated.close();
+    await once(unrelated, 'close');
+  }
+  assert.equal(requests, 0);
   const one = await start();
-  cli(one.args, '', false); // busy fixed port
+  assert.deepEqual(Object.keys(JSON.parse(cli(one.args))).sort(), ['expires', 'reused', 'waiting']);
+  cli(
+    [...one.args.slice(0, 2), (await createInvitation()).publicKey, ...one.args.slice(3)],
+    '',
+    false,
+  );
   cli(['connect', '--agent', 'anonymous', '--invite', one.invite.publicKey], '', false);
   cli(['connect', '--invite', 'invalid'], '', false);
   const { session, base, post } = one;
@@ -160,12 +190,21 @@ try {
   await assert.rejects(
     send(legacyKey, '/activate', { scope: 'next-with-question' }, AbortSignal.timeout(2000)),
   );
+  await assert.rejects(
+    send(legacyKey, '/activate', { scope: 'session-with-questions' }, AbortSignal.timeout(2000)),
+  );
   const key = await one.activate();
   // Even a release encrypted for this same peer must refer to the accepted activation.
   await assert.rejects(
     send(key, '/disconnect', { activation: 'other-activation' }, AbortSignal.timeout(2000)),
   );
-  assert.equal((await post('/hello', greeting)).status, 409);
+  assert.equal((await post('/hello', greeting)).status, 200);
+  const resumedTab = await welcome(one.invite, AbortSignal.timeout(2000), hello.publicKey);
+  assert.equal(resumedTab.peer, hello.publicKey);
+  assert.equal(JSON.parse(cli(one.args)).waiting, true);
+  await assert.rejects(welcome(await createInvitation(), AbortSignal.timeout(2000)));
+  await assert.rejects(welcome(one.invite, AbortSignal.timeout(2000), 'unrecognized'));
+  assert.equal((await post('/reuse')).status, 404);
   const status = () => send(key, '/status', { id }, AbortSignal.timeout(2000));
   for (const path of [
     '/',
@@ -222,7 +261,50 @@ try {
   globalThis.location = new URL(local + '/arcane-engine/');
   const dev = await start(true);
   assert.equal((await dev.post('/hello', { include: true }, { Origin: origin })).status, 403);
-  const link = new AgentLink();
+  // Simulate only the browser lifecycle and the service worker event dispatcher.
+  // Use the real relay script, structured clones, encrypted loopback and CLI.
+  const storage = new Map();
+  globalThis.sessionStorage = {
+    setItem: (k, v) => storage.set(k, v),
+    removeItem: (k) => storage.delete(k),
+    getItem: (k) => storage.get(k),
+  };
+  let message;
+  let client = 'original';
+  runInNewContext(readFileSync('public/connect/relay.js', 'utf8'), {
+    self: {
+      location,
+      addEventListener: (_event, fn) => {
+        message = fn;
+      },
+    },
+    clearTimeout,
+    setTimeout,
+  });
+  const registration = {
+    active: {
+      state: 'activated',
+      scriptURL: local + '/arcane-engine/connect/relay.js',
+      postMessage(data, ports = []) {
+        message({
+          source: { id: client, type: 'window', frameType: 'top-level' },
+          origin: local,
+          data: structuredClone(data),
+          ports,
+          waitUntil: () => {},
+        });
+      },
+    },
+  };
+  Object.defineProperty(navigator, 'serviceWorker', {
+    configurable: true,
+    value: {
+      register: async () => registration,
+      getRegistration: async () => registration,
+    },
+  });
+  performance.getEntriesByType = () => [{ type: 'reload' }];
+  let link = new AgentLink();
   const offline = link.snapshot();
   const waiting = wait(dev.session);
   await delay(300);
@@ -235,7 +317,9 @@ try {
     ['--numbers', '8,4', '--locale', 'en'],
   ].map((flags, i) => JSON.parse(cli(['cast', '--question-stdin', ...flags], question + i)));
   let lostReceipt = true;
+  let uploads = 0;
   globalThis.fetch = async (url, init) => {
+    if (url.endsWith('/reading')) uploads++;
     const response = await fromPage(url, init);
     if (lostReceipt && url.endsWith('/reading')) {
       lostReceipt = false;
@@ -255,13 +339,43 @@ try {
   assert.equal(link.reading('offline'), undefined);
   assert.equal(waiting.child.exitCode, null);
   await until(() => link.reading('0').phase === 'received');
-  for (const i of [2, 1, 3, 0]) {
+  assert.equal(storage.size, 0);
+  const duplicateTab = new AgentLink();
+  const inHistory = (id) => inputs.some((_, i) => String(i) === id);
+  await duplicateTab.restore(AbortSignal.timeout(1000), inHistory);
+  assert.equal(duplicateTab.snapshot().phase, 'off');
+  // Reload after the first answer has left the pending queue, while three
+  // later replies are outstanding. The earlier answer must remain discoverable.
+  assert.equal(
+    JSON.parse(cli(['reply', dev.session, ids[0]], 'transport fixture 0')).accepted,
+    ids[0],
+  );
+  await until(() => link.reading('0').answer === 'transport fixture 0');
+  link.hide();
+  assert.equal(link.snapshot().phase, 'off');
+  assert.equal(storage.size, 1);
+  assert.match([...storage.values()][0], /^[a-f0-9-]{36}$/);
+  client = 'reloaded';
+  link = new AgentLink();
+  await link.restore(AbortSignal.timeout(2000), inHistory);
+  await until(() => link.reading('0')?.answer === 'transport fixture 0');
+  assert.equal(link.reading('1').answer, undefined);
+  assert.equal(link.snapshot().phase, 'ready');
+  assert.notEqual(link.snapshot().generation, ticket.generation);
+  assert.equal(storage.size, 0);
+  link.submit({ ...inputs[0], id: 'stale' }, ticket);
+  assert.equal(link.reading('stale'), undefined);
+  delete performance.getEntriesByType;
+  delete navigator.serviceWorker;
+  delete globalThis.sessionStorage;
+  for (const i of [2, 1, 3]) {
     const reply = JSON.parse(cli(['reply', dev.session, ids[i]], 'transport fixture ' + i));
     assert.equal(reply.accepted, ids[i]);
   }
   await until(() =>
     inputs.every((_, i) => link.reading(String(i)).answer === 'transport fixture ' + i),
   );
+  assert.equal(uploads, inputs.length + 1); // only the intentionally lost upload receipt
   waiting.child.kill();
   await waiting.exit;
   assert.deepEqual(waiting.packets, []);
@@ -377,7 +491,7 @@ try {
   assert.equal(await wait(expired.session).exit, 1);
   await expired.cleaned();
   console.log(
-    'Passed agent continuous transport, four methods, out-of-order replies, retry, restart, pairing, question handoff, legacy refusal, CORS, invalid input, automatic same-session EPIPE recovery, slow output, ACK loss, aborted activation, stale release, cancel, reconnect and expiry.',
+    'Passed port conflict, duplicate launch, simulated tab reload, agent continuous transport, four methods, out-of-order replies, retry, restart, pairing, question handoff, legacy refusal, CORS, invalid input, automatic same-session EPIPE recovery, slow output, ACK loss, aborted activation, stale release, cancel, reconnect and expiry.',
   );
 } finally {
   globalThis.fetch = nativeFetch;

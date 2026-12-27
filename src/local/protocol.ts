@@ -1,16 +1,45 @@
 import type { IncomingMessage } from 'node:http';
+import { lstatSync, mkdirSync, readdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { PORT } from '../lib/channel.ts';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MAX_BYTES } from '../lib/record.ts';
 
 export const officialOrigin = 'https://0xwelt.github.io';
 export const requestId = /^[0-9a-f]{32}$/;
+// Only the process holding the exclusive web listener may publish a new session.
+// Discovery is local to this uid, temp directory and port. No invitation is stored.
+const root = join(tmpdir(), 'ae' + process.getuid?.() + '-' + PORT);
+const sessionId = /^[0-9a-f]{16}$/;
+function privateDir(path: string) {
+  const stat = lstatSync(path);
+  if (!stat.isDirectory() || stat.uid !== process.getuid!() || stat.mode & 0o077)
+    throw new Error('Unsafe socket directory');
+}
+export function prepareRoot() {
+  mkdirSync(root, { recursive: true, mode: 0o700 });
+  privateDir(root);
+}
+export function sessions() {
+  try {
+    privateDir(root);
+    return readdirSync(root).filter((name) => sessionId.test(name));
+  } catch {
+    return [];
+  }
+}
+export function invitationTag(invite: string) {
+  return createHash('sha256').update(invite).digest('hex');
+}
 export function directory(id: string) {
-  if (!/^[0-9a-f]{16}$/.test(id)) throw new Error('Bad session');
-  return join(tmpdir(), 'ae-' + id);
+  if (!sessionId.test(id)) throw new Error('Bad session');
+  return join(root, id);
 }
 export function socketPath(id: string) {
-  return join(directory(id), 'agent.sock');
+  privateDir(root);
+  privateDir(directory(id));
+  return join(directory(id), 'a');
 }
 export async function readLimited(input: AsyncIterable<Buffer>, limit = MAX_BYTES) {
   const chunks: Buffer[] = [];

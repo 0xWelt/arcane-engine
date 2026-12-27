@@ -480,8 +480,9 @@ export async function main(
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code;
       const diagnostics: Record<string, string> = {
-        EADDRINUSE:
-          '43124 已占用。请先关闭原会话。 Port busy. Close your existing session or use manual copy.',
+        EADDRINUSE: '端口有未知监听程序。 Unknown listener. Leave it running and use manual copy.',
+        OTHER_SESSION: '其他会话正在使用本机连接。 Return to the original tab or wait for expiry.',
+        INCOMPATIBLE: '桥接版本不同。 Use a matching bridge after the current session ends.',
         EACCES: '本机通信权限被拒绝。 Local communication denied.',
         EPERM: '当前环境不允许本机通信。 Local communication blocked.',
         ENOENT: '未找到会话。 Check the session ID, account and temporary directory.',

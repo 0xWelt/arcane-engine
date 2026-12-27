@@ -1,6 +1,7 @@
 // Shared by the browser and the dependency-free Node CLI. Only the public invitation travels
 // through the agent prompt. Each side keeps its non-exportable private key in memory.
 export const READING_SCOPE = 'session-with-questions';
+export const BRIDGE_VERSION = 'arcane-session-v3';
 export const PORT = 43124;
 export const agents = ['codex', 'claude-code', 'local'] as const;
 export type AgentKind = (typeof agents)[number];

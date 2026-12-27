@@ -1,6 +1,7 @@
 import { replayRecord, type Reading } from '../lib/record.ts';
 import type { StoredReading } from '../systems/types.ts';
 import { validPublicKey, type Invitation, type AgentKind } from '../lib/channel.ts';
+import { handoff, prepareReload, takeHandoff, type Grant } from './reload.ts';
 import { welcome, send } from './bridge.ts';
 import { parseInvitation } from '../lib/invitation.ts';
 import type { Materials } from './materials.ts';
@@ -10,6 +11,8 @@ type Phase =
   | 'pairing'
   | 'timeout'
   | 'invalid'
+  | 'incompatible'
+  | 'occupied'
   | 'ready'
   | 'sending'
   | 'waiting'
@@ -23,6 +26,7 @@ type Phase =
   | 'expired';
 export interface AgentState {
   phase: Phase;
+  retrying?: boolean;
   agent?: AgentKind;
   generation?: symbol;
   recordId?: string;
@@ -71,14 +75,85 @@ export function pairingInstruction(
   parseInvitation(link);
   return (
     (en
-      ? 'Please connect to Arcane Engine and keep interpreting my readings. '
-      : '请连接奥术引擎，持续为我解读 ') + link
+      ? 'Read this guide in a local terminal. Fetch and verify just the bridge, reuse or connect, then keep interpreting. No search, other apps or repo. '
+      : '请用本机终端直读此说明，只取并校验所需文件，复用或连接后持续解读。勿搜索、查其他应用或下载仓库。 ') +
+    link
   );
 }
 
 // One instance per page. The capability is never placed in React props, storage or navigation.
 export class AgentLink {
   private channel?: Channel;
+  private copied?: Grant;
+  private relay?: ServiceWorkerRegistration;
+  canRetryPair() {
+    return !!this.recoveryGrant();
+  }
+  // An unpaired invitation can be copied again while the agent is starting.
+  // Never put an invitation pinned to a previous bridge back on the clipboard.
+  invitationForCopy() {
+    const grant = this.recoveryGrant();
+    return grant?.peer ? undefined : grant?.invite;
+  }
+  async retryPair() {
+    this.checkExpiry();
+    const grant = this.recoveryGrant();
+    if (!grant) return false;
+    return this.pair(grant, true);
+  }
+  async restore(signal: AbortSignal, inHistory: (id: string) => boolean) {
+    const page = currentPage();
+    if (!page || !target(page) || signal.aborted) return;
+    const grant = await takeHandoff();
+    if (
+      !grant ||
+      signal.aborted ||
+      grant.expires <= Date.now() ||
+      this.state.phase !== 'off' ||
+      this.copied
+    )
+      return;
+    grant.accepted = grant.accepted.filter(([id]) => inHistory(id));
+    await this.pair(grant, true);
+  }
+  private recoveryGrant() {
+    if (!this.copied || this.copied.expires <= Date.now()) return;
+    return this.copied;
+  }
+  // Timers can be suspended while the page is in the background.
+  checkExpiry = () => {
+    const expires = this.channel?.expires ?? this.copied?.expires;
+    if (expires !== undefined && Date.now() >= expires) this.expire();
+  };
+  private expire() {
+    const pending = this.pending;
+    this.pending = undefined;
+    pending?.abort();
+    this.clear(this.channel || this.copied?.peer ? 'expired' : 'timeout');
+  }
+  private remember(grant?: Grant) {
+    clearTimeout(this.expiry);
+    this.expiry = undefined;
+    this.copied = grant;
+    if (!grant) return;
+    // Retaining a grant after a polling failure retains its original deadline.
+    // A replacement or a new activation owns a different timer.
+    const timer = setTimeout(() => {
+      if (this.expiry === timer) this.expire();
+    }, grant.expires - Date.now());
+    this.expiry = timer;
+  }
+  hide() {
+    const grant = this.recoveryGrant();
+    if (grant && (this.channel || this.pending) && handoff(this.relay, grant))
+      this.channel = undefined;
+    this.leave();
+  }
+  freshInvitation() {
+    if (this.pending || this.channel) return;
+    this.remember();
+    this.update({ phase: 'off' });
+  }
   // These local IDs never cross the wire. Only answered entries survive disconnect.
   private readings = new Map<string, AgentState>();
   reading(id: string) {
@@ -106,12 +181,12 @@ export class AgentLink {
     this.request?.abort();
     this.request = undefined;
   }
-  private clear(phase: 'off' | 'expired' | 'stopped') {
+  private clear(phase: 'off' | 'expired' | 'stopped' | 'timeout', recovery?: Grant) {
     this.resetRecovery();
     clearTimeout(this.timer);
-    clearTimeout(this.expiry);
     this.stopRequest();
     this.channel = undefined;
+    this.remember(recovery);
     for (const [id, state] of this.readings) if (!state.answer) this.readings.delete(id);
     this.update({ phase });
   }
@@ -124,24 +199,41 @@ export class AgentLink {
   }
 
   async connect(invite: Invitation) {
+    const previous = this.recoveryGrant();
+    if (previous?.invite === invite) return this.pair(previous);
+    return this.pair({ invite, expires: Date.now() + 300000, accepted: [] });
+  }
+
+  private async pair(grant: Grant, retrying = false) {
+    const { invite } = grant;
     const page = currentPage();
     if (!page || !target(page) || !validPublicKey(invite.publicKey) || this.channel || this.pending)
       return false;
+    this.remember(grant);
+    void prepareReload().then((relay) => {
+      if (this.copied?.invite === invite) this.relay = relay;
+    });
     const pending = new AbortController();
     this.pending = pending;
-    const deadline = setTimeout(() => {
-      if (this.pending !== pending) return;
-      this.pending = undefined;
-      pending.abort();
-      this.update({ phase: 'timeout' });
-    }, 300000);
+    const current = () => {
+      if (this.pending === pending) this.checkExpiry();
+      return this.pending === pending;
+    };
+    const deadline = grant.peer
+      ? setTimeout(() => {
+          if (!current()) return;
+          this.pending = undefined;
+          pending.abort();
+          this.update({ phase: 'timeout' });
+        }, 95000)
+      : undefined;
     pending.signal.addEventListener('abort', () => clearTimeout(deadline), { once: true });
-    this.update({ phase: 'pairing' });
+    this.update({ phase: 'pairing', ...(retrying ? { retrying: true } : {}) });
     try {
-      while (this.pending === pending) {
-        const response = await welcome(invite, pending.signal);
-        if (this.pending !== pending) {
-          if (response && response !== 'expired') response.release();
+      while (current()) {
+        const response = await welcome(invite, pending.signal, grant.peer);
+        if (!current()) {
+          if (!grant.peer && response && response !== 'expired') response.release();
           return false;
         }
         if (response) {
@@ -151,7 +243,7 @@ export class AgentLink {
             this.clear('expired');
             return false;
           }
-          const { key, expires, agent, release } = response;
+          const { key, expires, agent, release, peer } = response;
           const channel: Channel = {
             key,
             expires,
@@ -161,10 +253,16 @@ export class AgentLink {
             materials: response.materials,
             jobs: new Map(),
           };
+          for (const [recordId, id] of grant.accepted) {
+            if (this.readings.get(recordId)?.answer) continue;
+            channel.jobs.set(recordId, { id });
+            this.readings.set(recordId, { recordId, agent, phase: 'waiting' });
+          }
+          this.remember({ invite, peer, expires, accepted: grant.accepted });
           this.channel = channel;
-          this.expiry = setTimeout(() => this.clear('expired'), expires - now);
           this.update({ phase: 'ready', agent, generation: channel.generation });
-          this.schedule(channel);
+          if (channel.jobs.size) void this.sync(channel);
+          else this.schedule(channel);
           return true;
         }
         await new Promise<void>((resolve) => {
@@ -177,10 +275,17 @@ export class AgentLink {
           pending.signal.addEventListener('abort', finish, { once: true });
         });
       }
-    } catch {
-      if (this.pending === pending) {
+    } catch (error) {
+      if (current()) {
         this.pending = undefined;
-        this.update({ phase: 'invalid' });
+        const reason = error instanceof Error ? error.message : undefined;
+        const phase =
+          reason === 'Different session'
+            ? 'occupied'
+            : reason === 'Incompatible bridge'
+              ? 'incompatible'
+              : 'invalid';
+        this.update({ phase });
       }
     } finally {
       clearTimeout(deadline);
@@ -222,7 +327,11 @@ export class AgentLink {
     // recovery window, but stop sooner when the service itself is unreachable.
     const { phase } = this.state;
     channel.failures = phase === 'failed' ? channel.failures + 1 : 0;
-    if (channel.failures >= 5) return this.stopRetry();
+    if (channel.failures >= 5) {
+      // A local access interruption is not proof that the authorized listener died.
+      this.clear('stopped', this.recoveryGrant());
+      return;
+    }
     if (phase === 'ready') this.resetRecovery();
     else this.recovery ??= setTimeout(() => this.stopRetry(), 95000);
     const idle = !channel.jobs.size && phase === 'ready';
@@ -290,6 +399,9 @@ export class AgentLink {
             if (result.accepted === job.id) {
               packet?.commit();
               delete job.reading;
+              // Keep only the lookup pair for this session after polling completes.
+              // A reload asks the original bridge for status, never for a new delivery.
+              this.copied?.accepted.push([recordId, job.id]);
             } else if (result.accepted !== undefined || result.waiting !== false) throw new Error();
             if (typeof result.waiting !== 'boolean') throw new Error();
             if (result.waiting) this.report('ready', recordId, 'waiting');
@@ -349,6 +461,7 @@ export class AgentLink {
     this.stopRequest();
     for (const id of channel.jobs.keys()) this.readings.delete(id);
     channel.jobs.clear();
+    this.copied = undefined;
     this.update({ ...this.state, phase: 'closing' });
     try {
       const result = await send(channel.key, '/disconnect', null, AbortSignal.timeout(10000));
@@ -359,6 +472,9 @@ export class AgentLink {
     }
   }
   removeRecord(id?: string) {
+    if (this.copied)
+      this.copied.accepted =
+        id === undefined ? [] : this.copied.accepted.filter(([local]) => local !== id);
     if (id === undefined) {
       this.channel?.jobs.clear();
       this.readings.clear();

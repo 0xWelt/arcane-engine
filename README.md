@@ -21,9 +21,9 @@ Choose **Copy for AI** and paste into your own AI. No skill or account is requir
 
 On the [official desk](https://0xwelt.github.io/arcane-engine/), choose **Connect local agent**. Choose **Copy instructions** and paste them into your local agent. The agent reads the [connection guide](https://0xwelt.github.io/arcane-engine/connect/) and verifies a single self-contained `bridge.js`. It needs a compatible local Node.js runtime. No checkout, package installation or preinstalled skills are needed.
 
-Keep the dialog open, allow local access if you choose and wait for **Connected · Codex** or your agent’s own label. Until disconnect or expiry, this tab sends each new question and result on completion. Switch between Zhouyi and Tarot or start another reading while the agent is working. Open History to see earlier replies in this tab. Replies stay in memory. The instructions contain no question. The agent may use a cloud model. History, imports and replays are never sent automatically.
+Keep the dialog open, allow local access if you choose and wait for **Connected · Codex** or your agent’s own label. Until disconnect or expiry, this tab sends each new question and result on completion. Switch between Zhouyi and Tarot or start another reading while the agent is working. Open History to see earlier replies in this tab. Replies stay in memory and can be retrieved when a reload resumes the same session. The instructions contain no question. The agent may use a cloud model. History, imports and replays are never sent automatically.
 
-The agent needs permission to run commands locally and stay active. If Node.js is missing, your agent can ask about a verified temporary runtime. For remote agents or blocked access, use **Copy for AI**. The desk has no built-in model or account.
+The agent needs permission to run commands locally and stay active. Reloading the same tab tries to resume the connection. On Windows the bridge requires an existing compatible [WSL environment](docs/usage.md#新机--first-use). For remote agents or blocked access, use **Copy for AI**. The desk has no built-in model or account.
 
 ## CLI and development
 

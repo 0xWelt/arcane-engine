@@ -1,5 +1,12 @@
 import { afterEach, expect, it, vi } from 'vite-plus/test';
-import { PORT, createInvitation, openBox, seal, sharedKey } from '../lib/channel.ts';
+import {
+  BRIDGE_VERSION,
+  PORT,
+  createInvitation,
+  openBox,
+  seal,
+  sharedKey,
+} from '../lib/channel.ts';
 import { AgentLink } from './agent.ts';
 import { send, welcome } from './bridge.ts';
 
@@ -37,6 +44,8 @@ it.each(['codex', 'claude-code', 'local', 'arbitrary name', null])(
       if (url === 'http://127.0.0.1:' + PORT + '/hello') {
         expect(Object.keys(packet)).toEqual(['nonce']);
         const proof = await seal(key, 'hello ' + (stale ? 'old' : packet.nonce), {
+          version: BRIDGE_VERSION,
+          active: false,
           agent,
           waiting,
           expires: Date.now() + 10000,
@@ -45,12 +54,14 @@ it.each(['codex', 'claude-code', 'local', 'arbitrary name', null])(
       }
       expect(url).toBe('http://127.0.0.1:' + PORT + '/activate');
       expect(await openBox(key, 'request /activate', packet)).toEqual({
+        version: BRIDGE_VERSION,
         scope: 'session-with-questions',
       });
       changes++;
       return json(
         await seal(key, 'response /activate ' + packet.iv, {
           ready: true,
+          version: BRIDGE_VERSION,
           scope: 'session-with-questions',
         }),
       );
@@ -110,6 +121,8 @@ it('never announces a connection if the authenticated activation arrives at expi
       const packet = JSON.parse(init.body as string);
       if (path === '/hello') {
         const proof = await seal(key, 'hello ' + packet.nonce, {
+          version: BRIDGE_VERSION,
+          active: false,
           agent: 'codex',
           waiting: true,
           expires: now + 5000,
@@ -118,6 +131,7 @@ it('never announces a connection if the authenticated activation arrives at expi
       }
       const reply = await seal(key, 'response /activate ' + packet.iv, {
         ready: true,
+        version: BRIDGE_VERSION,
         scope: 'session-with-questions',
       });
       clock.mockReturnValue(now + 5000);
@@ -144,6 +158,8 @@ it('rejects a legacy activation receipt before sending any reading', async () =>
     const packet = JSON.parse(init.body as string);
     if (path === '/hello') {
       const proof = await seal(key, 'hello ' + packet.nonce, {
+        version: BRIDGE_VERSION,
+        active: false,
         agent: 'local',
         waiting: true,
         expires: Date.now() + 10000,
@@ -181,6 +197,8 @@ it.each(['pagehide', 'network'])(
           return json({
             publicKey: peer.publicKey,
             proof: await seal(key, 'hello ' + packet.nonce, {
+              version: BRIDGE_VERSION,
+              active: false,
               agent: 'codex',
               waiting: true,
               expires: Date.now() + 60000,
@@ -227,6 +245,8 @@ it('fails closed on an incompatible bridge edition before activation', async () 
     return json({
       publicKey: peer.publicKey,
       proof: await seal(key, 'hello ' + nonce, {
+        version: BRIDGE_VERSION,
+        active: false,
         agent: 'local',
         waiting: true,
         expires: Date.now() + 60000,
@@ -236,6 +256,61 @@ it('fails closed on an incompatible bridge edition before activation', async () 
   });
   const link = new AgentLink();
   expect(await link.connect(tab)).toBe(false);
-  expect(link.snapshot().phase).toBe('invalid');
+  expect(link.snapshot().phase).toBe('incompatible');
   expect(paths).toEqual(['/hello']);
 });
+
+it('distinguishes an authenticated old protocol from an unknown service and a different invitation', async () => {
+  vi.stubGlobal('location', new URL(origin + '/arcane-engine/'));
+  const tab = await createInvitation();
+  const peer = await createInvitation();
+  const key = await sharedKey(peer, tab.publicKey, origin);
+  const calls: string[] = [];
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    calls.push(new URL(url).pathname);
+    if (calls.length === 1) return json({ occupied: true });
+    const { nonce } = JSON.parse(init.body as string);
+    return json({
+      publicKey: peer.publicKey,
+      proof: await seal(key, 'hello ' + nonce, {
+        agent: 'codex',
+        waiting: true,
+        expires: Date.now() + 10000,
+      }),
+    });
+  });
+  const link = new AgentLink();
+  expect(await link.connect(tab)).toBe(false);
+  expect(link.snapshot().phase).toBe('invalid');
+  expect(await link.connect(tab)).toBe(false);
+  expect(link.snapshot().phase).toBe('incompatible');
+  expect(await link.connect(await createInvitation())).toBe(false);
+  expect(link.snapshot().phase).toBe('occupied');
+  expect(calls).toEqual(['/hello', '/hello', '/hello']);
+});
+
+it.each([
+  ['text/plain', 'busy', 409],
+  ['application/json', 'null', 409],
+  ['application/json', '{"publicKey":"other","proof":{}}', 200],
+] as const)(
+  'does not infer another session from an unrelated %s response (%s)',
+  async (type, body, status) => {
+    vi.stubGlobal('location', new URL(origin + '/arcane-engine/'));
+    const fetch = vi.fn(
+      async () =>
+        new Response(body, {
+          status,
+          headers: {
+            'Content-Type': type,
+            'Content-Length': String(body.length),
+          },
+        }),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const tab = new AgentLink();
+    expect(await tab.connect(await createInvitation())).toBe(false);
+    expect(tab.snapshot().phase).toBe('invalid');
+    expect(fetch).toHaveBeenCalledTimes(1);
+  },
+);
