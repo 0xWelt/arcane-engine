@@ -52,7 +52,9 @@ This project exists thanks to all the people who contribute.
 
 ## Star History
 
-[![Star History Chart](https://api.star-history.com/svg?repos=0xWelt/arcane-engine&type=Date)](https://star-history.com/#0xWelt/arcane-engine&Date)
+<a href="https://star-history.com/#0xWelt/arcane-engine&amp;Date">
+  <img src="docs/assets/star-history.png" alt="GitHub star history for 0xWelt/arcane-engine" width="880" />
+</a>
 
 ## License
 
