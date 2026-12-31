@@ -52,7 +52,9 @@ vp exec node bin/arcane-engine.js cast -q "这件事可做吗"
 
 ## 星标历史
 
-[![Star History Chart](https://api.star-history.com/svg?repos=0xWelt/arcane-engine&type=Date)](https://star-history.com/#0xWelt/arcane-engine&Date)
+<a href="https://star-history.com/#0xWelt/arcane-engine&amp;Date">
+  <img src="docs/assets/star-history.png" alt="0xWelt/arcane-engine 的 GitHub 星标历史" width="880" />
+</a>
 
 ## 许可
 
